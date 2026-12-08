@@ -8,7 +8,6 @@ import DhenBioHero from './components/DhenBioHero';
 
 // Subcomponents
 import Header from './components/Header';
-import HomeBannerSlider from './components/HomeBannerSlider';
 import StoreSidebar from './components/StoreSidebar';
 import StoreInfoPage from './components/StoreInfoPage';
 import CookieConsent from './components/CookieConsent';
@@ -957,7 +956,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Spacing Offset for Fixed Header */}
-      <div className="h-[151px] md:h-[103px]"></div>
+      <div className="h-[156px] md:h-[151px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
