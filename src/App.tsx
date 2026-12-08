@@ -49,7 +49,7 @@ import PromoCampSection from './components/PromoCampSection';
 import EconomicPacksSection from './components/EconomicPacksSection';
 import Under99Section from './components/Under99Section';
 import FreeDeliverySection from './components/FreeDeliverySection';
-import WhyChooseJDOOR from './components/WhyChooseJDOOR';
+import WhyChooseGlobabox from './components/WhyChooseGlobabox';
 import CustomerReviews from './components/CustomerReviews';
 import FAQSection from './components/FAQSection';
 import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
@@ -213,14 +213,14 @@ export default function App() {
   // Restore the language selector and remember the customer's choice.
   const [language, setLanguage] = useState<Language>(() => {
     try {
-      const savedLanguage = localStorage.getItem('globabox_language');
+      const savedLanguage = localStorage.getItem('jdoor_language') || localStorage.getItem('globabox_language');
       if (savedLanguage === 'fr' || savedLanguage === 'ar' || savedLanguage === 'en') {
         return savedLanguage;
       }
     } catch (error) {
       console.warn('[JDOOR LANGUAGE] Could not read saved language:', error);
     }
-    return 'fr';
+    return 'ar';
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -234,7 +234,7 @@ export default function App() {
   // Persist the selected language and keep document-level accessibility direction in sync.
   useEffect(() => {
     try {
-      localStorage.setItem('globabox_language', language);
+      localStorage.setItem('jdoor_language', language);
     } catch (error) {
       console.warn('[JDOOR LANGUAGE] Could not save language preference:', error);
     }
