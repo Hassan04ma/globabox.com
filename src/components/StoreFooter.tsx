@@ -18,8 +18,8 @@ interface StoreFooterProps {
 
 const messages = {
   fr: {
-    tagline:'Le quotidien, en mieux.',
-    intro:'Une boutique en ligne marocaine pensée pour vos besoins de tous les jours, avec des achats simples et des informations claires.',
+    tagline:'Les racines du goût marocain.',
+    intro:'Une sélection de produits du terroir marocain, présentée avec soin et commandée simplement.',
     policy:'Informations & politiques',about:'À propos de nous',shipping:'Livraison et frais',returns:'Retours & échanges',
     terms:'Conditions de vente',privacy:'Confidentialité',contactPolicy:'Informations de contact',
     shop:'Votre boutique',home:'Accueil',browse:'Tous les produits',track:'Suivre mon colis',cart:'Mon panier',faq:'Questions fréquentes',
@@ -28,8 +28,8 @@ const messages = {
     notice:'Paiement à la livraison · Frais indiqués avant validation',rights:'Tous droits réservés.'
   },
   ar: {
-    tagline:'كل يوم، اختيارات أفضل.',
-    intro:'جلوبابوكس متجر مغربي للتسوق عبر الإنترنت، بمنتجات متنوعة وخطوات شراء واضحة وسهلة.',
+    tagline:'من خيرات الأرض المغربية.',
+    intro:'جذور علامة مغربية تجمع منتجات مجالية من مناطق المغرب، وتقرّب خيرات الأرض من بيتك.',
     policy:'السياسات والمعلومات',about:'من نحن',shipping:'سياسة التوصيل',returns:'الإرجاع والتبديل',
     terms:'شروط البيع',privacy:'سياسة الخصوصية',contactPolicy:'معلومات التواصل',
     shop:'التسوق والخدمات',home:'الرئيسية',browse:'جميع المنتجات',track:'تتبع الطرد',cart:'سلة التسوق',faq:'الأسئلة الشائعة',
@@ -38,8 +38,8 @@ const messages = {
     notice:'الدفع عند الاستلام · مصاريف التوصيل كتظهر قبل التأكيد',rights:'جميع الحقوق محفوظة.'
   },
   en: {
-    tagline:'Better choices, every day.',
-    intro:'A Moroccan online store for everyday shopping, with useful finds and a clear, simple ordering experience.',
+    tagline:'Rooted in Morocco.',
+    intro:'A curated selection of Moroccan regional products, presented with care and easy ordering.',
     policy:'Policies & information',about:'About us',shipping:'Delivery information',returns:'Returns & exchanges',
     terms:'Terms of sale',privacy:'Privacy policy',contactPolicy:'Contact information',
     shop:'Shop & services',home:'Home',browse:'All products',track:'Track my parcel',cart:'My cart',faq:'Frequently asked questions',
@@ -51,21 +51,21 @@ const messages = {
 
 export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onLegal}:StoreFooterProps) {
   const c=messages[language];
-  const linkClass='group flex w-full items-center gap-2.5 rounded-lg py-2 text-start text-[13px] text-white/70 transition-colors hover:text-[#f4c75a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4c75a]';
-  const iconClass='shrink-0 text-[#b5d5c7] transition-colors group-hover:text-[#f4c75a]';
+  const linkClass='group flex w-full items-center gap-2.5 rounded-lg py-2 text-start text-[13px] text-white/70 transition-colors hover:text-[#d5b37d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d5b37d]';
+  const iconClass='shrink-0 text-[#c5d0b2] transition-colors group-hover:text-[#d5b37d]';
   const openFAQ=()=>document.getElementById('faq-section')?.scrollIntoView({behavior:'smooth',block:'start'});
   return (
-    <footer className="border-t border-[#164f43] bg-[#103e35] text-white" dir={language==='ar'?'rtl':'ltr'}>
+    <footer className="border-t border-[#3b5438] bg-[#294b35] text-white" dir={language==='ar'?'rtl':'ltr'}>
       <div className="grid w-full max-w-none gap-10 px-5 pb-12 pt-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.2fr_1fr_1fr_1.15fr] lg:gap-8 lg:px-8">
-        <section aria-label="GLOBABOX" className="max-w-sm">
+        <section aria-label="JDOOR" className="max-w-sm">
           <div className="mb-4 flex items-center gap-3">
-            <img src="/brand/globabox-mark.svg" alt="" className="h-12 w-12 shrink-0 rounded-xl" loading="lazy" />
-            <span className="text-[23px] font-black tracking-tight">GLOBA<span className="text-[#f4c75a]">BOX</span></span>
+            <img src="/brand/jdoor-mark.svg" alt="" className="h-12 w-12 shrink-0 rounded-xl" loading="lazy" />
+            <span className="text-[23px] font-black tracking-tight">GLOBA<span className="text-[#d5b37d]">BOX</span></span>
           </div>
-          <p className="text-sm font-bold text-[#f4c75a]">{c.tagline}</p>
+          <p className="text-sm font-bold text-[#d5b37d]">{c.tagline}</p>
           <p className="mt-3 text-[13px] leading-7 text-white/70">{c.intro}</p>
           <div className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[11px] font-medium text-white/80">
-            <ShieldCheck size={17} className="shrink-0 text-[#f4c75a]" />
+            <ShieldCheck size={17} className="shrink-0 text-[#d5b37d]" />
             {c.notice}
           </div>
         </section>
@@ -98,30 +98,30 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
           <h2 className="mb-4 border-b border-white/15 pb-3 text-sm font-extrabold text-white">{c.contact}</h2>
           <div className="space-y-3">
             <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer"
-              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#3b7666] bg-[#1a5849] px-4 transition hover:border-[#f4c75a] hover:bg-[#206856]"
+              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#758465] bg-[#3b5b3b] px-4 transition hover:border-[#d5b37d] hover:bg-[#536b3f]"
               aria-label={c.whatsapp}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#25d366] text-white"><WhatsAppIcon className="h-5 w-5"/></span>
               <span className="min-w-0 flex-1 text-[13px] font-semibold">{c.whatsapp}</span><ArrowUpRight size={16} className="text-white/70"/>
             </a>
             <a href={'tel:'+ORDER_SUPPORT_NUMBER}
-              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#3b7666] bg-[#1a5849] px-4 transition hover:border-[#f4c75a] hover:bg-[#206856]">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f4c75a]"><PhoneCall size={19}/></span>
+              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#758465] bg-[#3b5b3b] px-4 transition hover:border-[#d5b37d] hover:bg-[#536b3f]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#d5b37d]"><PhoneCall size={19}/></span>
               <span className="min-w-0 flex-1"><span className="block text-[11px] text-white/60">{c.call}</span><span className="block text-sm font-bold" dir="ltr">{ORDER_SUPPORT_NUMBER}</span></span>
             </a>
-            {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#3b7666] bg-[#1a5849] px-4 transition hover:border-[#f4c75a] hover:bg-[#206856]">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f4c75a]"><Mail size={19}/></span>
+            {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#758465] bg-[#3b5b3b] px-4 transition hover:border-[#d5b37d] hover:bg-[#536b3f]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#d5b37d]"><Mail size={19}/></span>
               <span className="min-w-0 flex-1"><span className="block text-[11px] text-white/60">{c.email}</span><span dir="ltr" className="block break-all text-[13px] font-bold">{CONTACT_EMAIL}</span></span>
             </a>}
             <div className="flex items-start gap-3 rounded-xl border border-white/10 px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f4c75a]"><MapPin size={20}/></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#d5b37d]"><MapPin size={20}/></span>
               <div><p className="text-[12px] font-bold">{c.zone}</p><p className="mt-1 text-xs leading-5 text-white/65">{c.morocco}</p></div>
             </div>
           </div>
         </section>
       </div>
-      <div className="border-t border-white/10 bg-[#0c332b]">
+      <div className="border-t border-white/10 bg-[#203b2a]">
         <div className="flex w-full max-w-none flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-white/60 sm:flex-row sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} GLOBABOX. {c.rights}</p>
+          <p>© {new Date().getFullYear()} JDOOR. {c.rights}</p>
           <p>{c.notice}</p>
         </div>
       </div>
