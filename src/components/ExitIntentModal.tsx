@@ -22,9 +22,9 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
       en: "Before you go!"
     },
     message: {
-      fr: "Profitez de nos offres Globabox avec paiement à la livraison partout au Maroc.",
-      ar: "استفد من عروض Globabox المميزة مع الدفع عند الاستلام في جميع أنحاء المغرب.",
-      en: "Enjoy our Globabox offers with cash on delivery anywhere in Morocco."
+      fr: "Profitez de nos offres JDOOR avec paiement à la livraison partout au Maroc.",
+      ar: "استفد من عروض JDOOR المميزة مع الدفع عند الاستلام في جميع أنحاء المغرب.",
+      en: "Enjoy our JDOOR offers with cash on delivery anywhere in Morocco."
     },
     btnExplore: {
       fr: "Voir les offres",
@@ -122,7 +122,7 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
 
   const handleWhatsAppClick = () => {
     setIsOpen(false);
-    const text = "Bonjour, je souhaite profiter des offres Globabox avec paiement à la livraison";
+    const text = "Bonjour, je souhaite profiter des offres JDOOR avec paiement à la livraison";
     if (onWhatsAppOrder) {
       onWhatsAppOrder({
         customMessage: text,
