@@ -971,13 +971,13 @@ Merci de confirmer la disponibilité et la livraison.`;
 
       {!selectedCategory && !searchTerm && (
         <>
+          <TrustBadges language={language} />
           <CategoryGrid
             language={language}
             categories={categories}
             selectedCategory={selectedCategory}
             setSelectedCategory={(id) => {setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
           />
-          <JDOORStorySection language={language} />
           {activeProducts.length > 0 && <BestSellersSection
             language={language}
             products={activeProducts}
@@ -994,6 +994,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             onInstantOrder={(product) => handleInstantCheckout(product,1)}
             onExploreMore={handleScrollToCatalog}
           />}
+          <JDOORStorySection language={language} />
         </>
       )}
 
@@ -1145,8 +1146,6 @@ Merci de confirmer la disponibilité et la livraison.`;
           </div>
         )}
 
-        {/* 5. Reassurance Giga Trust Badges */}
-        <TrustBadges language={language} />
         </div>
       </main>
       </div>
