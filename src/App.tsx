@@ -5,6 +5,7 @@ import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHA
 import { TRANSLATIONS } from './translations';
 import CategoryGrid from './components/CategoryGrid';
 import DhenBioHero from './components/DhenBioHero';
+import JDOORStorySection from './components/JDOORStorySection';
 
 // Subcomponents
 import Header from './components/Header';
@@ -976,22 +977,23 @@ Merci de confirmer la disponibilité et la livraison.`;
             selectedCategory={selectedCategory}
             setSelectedCategory={(id) => {setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
           />
-          <BestSellersSection
+          <JDOORStorySection language={language} />
+          {activeProducts.length > 0 && <BestSellersSection
             language={language}
             products={activeProducts}
             onViewDetails={setSelectedProduct}
             onAddToCart={(product) => handleAddToCart(product,1)}
             onInstantOrder={(product) => handleInstantCheckout(product,1)}
             onExploreMore={handleScrollToCatalog}
-          />
-          <NewArrivalsSection
+          />}
+          {activeProducts.length > 0 && <NewArrivalsSection
             language={language}
             products={activeProducts}
             onViewDetails={setSelectedProduct}
             onAddToCart={(product) => handleAddToCart(product,1)}
             onInstantOrder={(product) => handleInstantCheckout(product,1)}
             onExploreMore={handleScrollToCatalog}
-          />
+          />}
         </>
       )}
 
