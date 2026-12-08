@@ -28,7 +28,7 @@ export default function ProductCard({ product, language, onViewDetails }: Produc
         className="relative block w-full overflow-hidden bg-[#f5f3eb] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#26735a]">
         <div className="aspect-square w-full overflow-hidden p-2 sm:p-3">
           <ProductImage src={product.image} fallbackSrc={product.fallbackImage}
-            alt={product.name[language] || product.name.fr || 'GLOBABOX product'} loading="lazy"
+            alt={product.name[language] || product.name.fr || 'JDOOR product'} loading="lazy"
             language={language} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.045]"
             containerClassName="h-full w-full"/>
         </div>
