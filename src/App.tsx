@@ -948,7 +948,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
+        setSelectedCategory={(id) => {setSelectedCategory(id);setSelectedSubcategory('');}}
         cart={cart}
         setIsCartOpen={setIsCartOpen}
         categories={categories}
