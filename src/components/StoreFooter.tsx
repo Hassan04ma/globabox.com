@@ -57,9 +57,9 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
   return (
     <footer className="border-t border-[#3b5438] bg-[#294b35] text-white" dir={language==='ar'?'rtl':'ltr'}>
       <div className="grid w-full max-w-none gap-10 px-5 pb-12 pt-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.2fr_1fr_1fr_1.15fr] lg:gap-8 lg:px-8">
-        <section aria-label="JDOOR" className="max-w-sm">
+        <section aria-label="GLOBABOX" className="max-w-sm">
           <div className="mb-4 flex items-center gap-3">
-            <img src="/brand/jdoor-mark.svg" alt="" className="h-12 w-12 shrink-0 rounded-xl" loading="lazy" />
+            
             <span className="text-[23px] font-black tracking-tight">GLOBA<span className="text-[#d5b37d]">BOX</span></span>
           </div>
           <p className="text-sm font-bold text-[#d5b37d]">{c.tagline}</p>
@@ -121,7 +121,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
       </div>
       <div className="border-t border-white/10 bg-[#203b2a]">
         <div className="flex w-full max-w-none flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-white/60 sm:flex-row sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} JDOOR. {c.rights}</p>
+          <p>© {new Date().getFullYear()} GLOBABOX. {c.rights}</p>
           <p>{c.notice}</p>
         </div>
       </div>
