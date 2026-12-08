@@ -13,7 +13,7 @@ const copy = {
   ]
  },
  fr:{
-  eyebrow:'JDOOR · LES TRÉSORS DU MAROC',
+  eyebrow:'GLOBABOX · LES TRÉSORS DU MAROC',
   title:'Au plus près des richesses de nos régions',
   intro:'Un espace pour découvrir les produits du terroir marocain : huiles, miel, épices, céréales et savoir-faire artisanal.',
   cards:[
@@ -23,7 +23,7 @@ const copy = {
   ]
  },
  en:{
-  eyebrow:'JDOOR · ROOTED IN MOROCCO',
+  eyebrow:'GLOBABOX · ROOTED IN MOROCCO',
   title:'Closer to the richness of our regions',
   intro:'A place to discover Moroccan regional products, from oils and honey to spices, grains and traditional crafts.',
   cards:[
@@ -34,7 +34,7 @@ const copy = {
  }
 } as const;
 
-export default function JDOORStorySection({language}:{language:Language}){
+export default function GLOBABOXStorySection({language}:{language:Language}){
  const c=copy[language];
  return <section dir={language==='ar'?'rtl':'ltr'} className="bg-[#f7f3e8] px-4 py-14 sm:px-6 lg:px-8">
   <div className="mx-auto max-w-[1280px]">
