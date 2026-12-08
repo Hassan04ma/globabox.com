@@ -5,7 +5,7 @@ import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHA
 import { TRANSLATIONS } from './translations';
 import CategoryGrid from './components/CategoryGrid';
 import DhenBioHero from './components/DhenBioHero';
-import JDOORStorySection from './components/JDOORStorySection';
+import GLOBABOXStorySection from './components/GLOBABOXStorySection';
 
 // Subcomponents
 import Header from './components/Header';
@@ -214,12 +214,12 @@ export default function App() {
   // Restore the language selector and remember the customer's choice.
   const [language, setLanguage] = useState<Language>(() => {
     try {
-      const savedLanguage = localStorage.getItem('jdoor_language') || localStorage.getItem('globabox_language');
+      const savedLanguage = localStorage.getItem('globabox_language') || localStorage.getItem('globabox_language');
       if (savedLanguage === 'fr' || savedLanguage === 'ar' || savedLanguage === 'en') {
         return savedLanguage;
       }
     } catch (error) {
-      console.warn('[JDOOR LANGUAGE] Could not read saved language:', error);
+      console.warn('[GLOBABOX LANGUAGE] Could not read saved language:', error);
     }
     return 'ar';
   });
@@ -235,9 +235,9 @@ export default function App() {
   // Persist the selected language and keep document-level accessibility direction in sync.
   useEffect(() => {
     try {
-      localStorage.setItem('jdoor_language', language);
+      localStorage.setItem('globabox_language', language);
     } catch (error) {
-      console.warn('[JDOOR LANGUAGE] Could not save language preference:', error);
+      console.warn('[GLOBABOX LANGUAGE] Could not save language preference:', error);
     }
     document.documentElement.lang = language;
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
@@ -261,7 +261,7 @@ export default function App() {
         return response.json();
       })
       .then(data => { if (Array.isArray(data)) setCategories(data); })
-      .catch(error => console.warn('[JDOOR CATEGORIES] Using bundled fallback:',error));
+      .catch(error => console.warn('[GLOBABOX CATEGORIES] Using bundled fallback:',error));
   }, []);
 
   // Admin-only order state: never hydrate customers' private orders from browser storage.
@@ -385,7 +385,7 @@ export default function App() {
         setIsOrdersApiConfigured(configured);
       })
       .catch(err => {
-        console.warn('[JDOOR CONFIG] Failed to load server config info:', err);
+        console.warn('[GLOBABOX CONFIG] Failed to load server config info:', err);
       });
   }, []);
 
@@ -405,7 +405,7 @@ export default function App() {
         }
       })
       .catch(err => {
-        console.warn('[JDOOR CATALOG SYNC] Could not load products from API, staying with initial client fallback:', err);
+        console.warn('[GLOBABOX CATALOG SYNC] Could not load products from API, staying with initial client fallback:', err);
       });
   }, []);
 
@@ -448,87 +448,87 @@ export default function App() {
   useEffect(() => {
     const categoryMetaDescriptions: Record<string, Record<Language, string>> = {
       camping: {
-        fr: "Equipements de camping JDOOR Maroc. Tentes, sacs d'expédition et matériel de bivouac professionnel au Maroc. Commandez maintenant avec paiement à la livraison.",
-        ar: "مستلزمات التخييم من جذور المغرب. خيام، حقائب نوم ومعدات كشتات احترافية بالمغرب مع خدمة الدفع عند الاستلام.",
-        en: "Outdoor camping gear by JDOOR Morocco. Best quality tents, sleeping bags, and survival backpacks in Morocco. Order with Cash on Delivery."
+        fr: "Equipements de camping GLOBABOX Maroc. Tentes, sacs d'expédition et matériel de bivouac professionnel au Maroc. Commandez maintenant avec paiement à la livraison.",
+        ar: "مستلزمات التخييم من GLOBABOX المغرب. خيام، حقائب نوم ومعدات كشتات احترافية بالمغرب مع خدمة الدفع عند الاستلام.",
+        en: "Outdoor camping gear by GLOBABOX Morocco. Best quality tents, sleeping bags, and survival backpacks in Morocco. Order with Cash on Delivery."
       },
       tentes: {
-        fr: "Tentes imperméables haut de gamme chez JDOOR Maroc. Idéal pour le camping de groupe, la randonnée en dôme et les bivouacs extrêmes.",
-        ar: "أفضل خامات الخيام المقاومة للمطر والرياح بالمغرب من جذور. مخصصة للتخييم العائلي والرحلات الطويلة.",
-        en: "Premium waterproof tents at JDOOR Morocco. Perfect for group camping, dome treks, and extreme night bivouacs."
+        fr: "Tentes imperméables haut de gamme chez GLOBABOX Maroc. Idéal pour le camping de groupe, la randonnée en dôme et les bivouacs extrêmes.",
+        ar: "أفضل خامات الخيام المقاومة للمطر والرياح بالمغرب من GLOBABOX. مخصصة للتخييم العائلي والرحلات الطويلة.",
+        en: "Premium waterproof tents at GLOBABOX Morocco. Perfect for group camping, dome treks, and extreme night bivouacs."
       },
       sacs_de_couchage: {
-        fr: "Sacs de couchage et matelas de bivouac pour des nuits au chaud de -5°C à 15°C. Produits de confiance chez JDOOR Maroc.",
-        ar: "أكياس نوم دافئة ومقاومة للبرد القارس من جذور المغرب. استمتع بنوم مريح في الهواء الطلق.",
-        en: "Keep warm with sleeping bags and camping mats, rated for -5°C to 15°C from JDOOR Morocco."
+        fr: "Sacs de couchage et matelas de bivouac pour des nuits au chaud de -5°C à 15°C. Produits de confiance chez GLOBABOX Maroc.",
+        ar: "أكياس نوم دافئة ومقاومة للبرد القارس من GLOBABOX المغرب. استمتع بنوم مريح في الهواء الطلق.",
+        en: "Keep warm with sleeping bags and camping mats, rated for -5°C to 15°C from GLOBABOX Morocco."
       },
       casquettes: {
-        fr: "Sélection de casquettes robustes anti-UV de style tactique ou décontracté chez JDOOR Maroc. Livraison express.",
-        ar: "تشكيلة قبعات متينة واقية من الشمس وأنيقة من جذور المغرب. شحن وتوصيل سريع وعاجل.",
-        en: "Shop high durability anti-UV sun caps and tactical headwear at JDOOR Morocco."
+        fr: "Sélection de casquettes robustes anti-UV de style tactique ou décontracté chez GLOBABOX Maroc. Livraison express.",
+        ar: "تشكيلة قبعات متينة واقية من الشمس وأنيقة من GLOBABOX المغرب. شحن وتوصيل سريع وعاجل.",
+        en: "Shop high durability anti-UV sun caps and tactical headwear at GLOBABOX Morocco."
       },
       chaussures: {
-        fr: "Chaussures de randonnée antidérapantes, étanches et robustes pour tous vos treks. Par JDOOR Maroc.",
-        ar: "أحذية تسلق ومشي جبلية مانعة للانزلاق ومقاومة للماء من جذور المغرب.",
-        en: "Waterproof, slip-resistant trail hiking shoes for secure grip. Curated by JDOOR Morocco."
+        fr: "Chaussures de randonnée antidérapantes, étanches et robustes pour tous vos treks. Par GLOBABOX Maroc.",
+        ar: "أحذية تسلق ومشي جبلية مانعة للانزلاق ومقاومة للماء من GLOBABOX المغرب.",
+        en: "Waterproof, slip-resistant trail hiking shoes for secure grip. Curated by GLOBABOX Morocco."
       },
       rechauds: {
-        fr: "Réchauds à gaz compacts, vaisselle de camping et ustensiles de cuisine d'extérieur chez JDOOR.",
-        ar: "مواقد غاز محمولة وأواني طبخ ذكية للتخييم والرحلات من جذور المغرب.",
-        en: "Compact camping stoves, portable gas cookers, and thermal outdoor cookware by JDOOR."
+        fr: "Réchauds à gaz compacts, vaisselle de camping et ustensiles de cuisine d'extérieur chez GLOBABOX.",
+        ar: "مواقد غاز محمولة وأواني طبخ ذكية للتخييم والرحلات من GLOBABOX المغرب.",
+        en: "Compact camping stoves, portable gas cookers, and thermal outdoor cookware by GLOBABOX."
       },
       tables_chaises: {
-        fr: "Tables pliantes et chaises de camping ultra-légères en aluminium. Robustesse garantie chez JDOOR Maroc.",
-        ar: "طاولات قابلة للطي وكراسي تخييم خفيفة ومريحة من الألمنيوم من جذور.",
-        en: "Heavy-duty aluminum folding tables and lightweight camping chairs by JDOOR Morocco."
+        fr: "Tables pliantes et chaises de camping ultra-légères en aluminium. Robustesse garantie chez GLOBABOX Maroc.",
+        ar: "طاولات قابلة للطي وكراسي تخييم خفيفة ومريحة من الألمنيوم من GLOBABOX.",
+        en: "Heavy-duty aluminum folding tables and lightweight camping chairs by GLOBABOX Morocco."
       },
       chasse: {
-        fr: "Matériel professionnel de chasse et d'observation de la nature au Maroc chez JDOOR. Jumelles, sacs de camouflage.",
-        ar: "معدات صيد بري احترافية وأدوات مراقبة الطبيعة بالمغرب. مناظير وألبسة تمويه من جذور.",
-        en: "Professional hunting accessories, waterproof binoculars, and camouflage items by JDOOR Morocco."
+        fr: "Matériel professionnel de chasse et d'observation de la nature au Maroc chez GLOBABOX. Jumelles, sacs de camouflage.",
+        ar: "معدات صيد بري احترافية وأدوات مراقبة الطبيعة بالمغرب. مناظير وألبسة تمويه من GLOBABOX.",
+        en: "Professional hunting accessories, waterproof binoculars, and camouflage items by GLOBABOX Morocco."
       },
       peche: {
-        fr: "Equipement de pêche de précision au Maroc chez JDOOR. Cannes, moulinets et appâts certifiés.",
-        ar: "لوازم صيد سمك دقيقة وعالية الجود بالمغرب من جذور. قصبات ومحركات صيد معتمدة.",
-        en: "High precision fishing gear in Morocco by JDOOR. Rods, reels, and premium lures."
+        fr: "Equipement de pêche de précision au Maroc chez GLOBABOX. Cannes, moulinets et appâts certifiés.",
+        ar: "لوازم صيد سمك دقيقة وعالية الجود بالمغرب من GLOBABOX. قصبات ومحركات صيد معتمدة.",
+        en: "High precision fishing gear in Morocco by GLOBABOX. Rods, reels, and premium lures."
       },
       accessoires: {
-        fr: "Accessoires indispensables d'outdoor, lampes torches solaires et outils multifonctions par JDOOR Maroc.",
-        ar: "أكسسوارات رحلات يعتمد عليها، مصابيح طاقة شمسية ومعدات حتمية متنوعة من جذور.",
-        en: "Essential multipurpose survival tools, compasses, and solar LED torches from JDOOR Morocco."
+        fr: "Accessoires indispensables d'outdoor, lampes torches solaires et outils multifonctions par GLOBABOX Maroc.",
+        ar: "أكسسوارات رحلات يعتمد عليها، مصابيح طاقة شمسية ومعدات حتمية متنوعة من GLOBABOX.",
+        en: "Essential multipurpose survival tools, compasses, and solar LED torches from GLOBABOX Morocco."
       },
       maison: {
-        fr: "Ameublement et luminaires d'extérieur pour équiper votre jardin ou votre terrasse au Maroc, par JDOOR.",
-        ar: "أثاث خارجي مريح وإضاءات مميزة للحديقة والشرفات بالمغرب من جذور.",
-        en: "Comfortable outdoor furniture, hammocks, and decor lights for your house terrace by JDOOR."
+        fr: "Ameublement et luminaires d'extérieur pour équiper votre jardin ou votre terrasse au Maroc, par GLOBABOX.",
+        ar: "أثاث خارجي مريح وإضاءات مميزة للحديقة والشرفات بالمغرب من GLOBABOX.",
+        en: "Comfortable outdoor furniture, hammocks, and decor lights for your house terrace by GLOBABOX."
       },
       sport_loisirs: {
-        fr: "Equipement sportif, fitness d'extérieur et loisirs de plein air de qualité supérieure chez JDOOR Maroc.",
-        ar: "أجهزة رياضية وترفيهية وأدوات كشتة للأنشطة البدنية المفتوحة بالمغرب من جذور.",
-        en: "Premium active outdoor fitness sports gear and health leisure accessories by JDOOR Morocco."
+        fr: "Equipement sportif, fitness d'extérieur et loisirs de plein air de qualité supérieure chez GLOBABOX Maroc.",
+        ar: "أجهزة رياضية وترفيهية وأدوات كشتة للأنشطة البدنية المفتوحة بالمغرب من GLOBABOX.",
+        en: "Premium active outdoor fitness sports gear and health leisure accessories by GLOBABOX Morocco."
       }
     };
 
     let titleText = language === "ar" 
-      ? "جذور | متجر إلكتروني عام بالمغرب" 
-      : "JDOOR | Boutique en ligne multi-catégories au Maroc";
+      ? "GLOBABOX | متجر إلكتروني عام بالمغرب" 
+      : "GLOBABOX | Boutique en ligne multi-catégories au Maroc";
     
     let metaDesc = language === "ar"
-      ? "اكتشف منتجات مجالية مغربية من جذور، مع معلومات واضحة عن المصدر والتوصيل والدفع عند الاستلام."
-      : "Découvrez les produits du terroir marocain avec JDOOR : spécialités régionales, informations claires et commande avec paiement à la livraison.";
+      ? "اكتشف منتجات مجالية مغربية من GLOBABOX، مع معلومات واضحة عن المصدر والتوصيل والدفع عند الاستلام."
+      : "Découvrez les produits du terroir marocain avec GLOBABOX : spécialités régionales, informations claires et commande avec paiement à la livraison.";
 
     if (selectedProduct) {
       if (selectedProduct.id === "tente-dome-camping-2-3-personnes") {
-        titleText = "Tente Dôme Camping 2-3 Personnes | JDOOR Maroc";
-        metaDesc = "Commandez la tente dôme camping 2-3 personnes chez JDOOR Maroc. Montage rapide, design pratique, idéale pour camping, pêche et voyage. Prix 400 DH au lieu de 499 DH avec paiement à la livraison.";
+        titleText = "Tente Dôme Camping 2-3 Personnes | GLOBABOX Maroc";
+        metaDesc = "Commandez la tente dôme camping 2-3 personnes chez GLOBABOX Maroc. Montage rapide, design pratique, idéale pour camping, pêche et voyage. Prix 400 DH au lieu de 499 DH avec paiement à la livraison.";
       } else {
         const prodName = selectedProduct.name[language] || selectedProduct.name['fr'];
-        titleText = `${prodName} | ${language === "ar" ? "جذور المغرب" : "JDOOR Maroc"}`;
+        titleText = `${prodName} | ${language === "ar" ? "GLOBABOX المغرب" : "GLOBABOX Maroc"}`;
         
         const prodDesc = selectedProduct.description[language] || selectedProduct.description['fr'];
         metaDesc = language === "ar"
-          ? `${prodDesc.substring(0, 150)}... اطلب الآن على جذور مع الدفع الآمن عند الاستلام وتأكيد فوري لطلبيتك.`
-          : `${prodDesc.substring(0, 150)}... Commandez sur JDOOR avec les modalités de livraison et de paiement indiquées avant validation.`;
+          ? `${prodDesc.substring(0, 150)}... اطلب الآن على GLOBABOX مع الدفع الآمن عند الاستلام وتأكيد فوري لطلبيتك.`
+          : `${prodDesc.substring(0, 150)}... Commandez sur GLOBABOX avec les modalités de livraison et de paiement indiquées avant validation.`;
       }
     } else if (selectedCategory) {
       const categoryTranslations: Record<string, string> = {
@@ -547,7 +547,7 @@ export default function App() {
       };
       
       const catFriendlyName = categoryTranslations[selectedCategory] || selectedCategory;
-      titleText = `${catFriendlyName} | ${language === "ar" ? "جذور المغرب" : "JDOOR Maroc"}`;
+      titleText = `${catFriendlyName} | ${language === "ar" ? "GLOBABOX المغرب" : "GLOBABOX Maroc"}`;
       
       const catMeta = categoryMetaDescriptions[selectedCategory];
       if (catMeta && catMeta[language]) {
@@ -682,10 +682,10 @@ export default function App() {
     let whatsappMessage = customMessage || "";
     if (!whatsappMessage && activeItems.length === 0) {
       whatsappMessage = language === 'ar'
-        ? 'سلام جذور، بغيت نستفسر على المنتجات المتوفرة والتوصيل.'
+        ? 'سلام GLOBABOX، بغيت نستفسر على المنتجات المتوفرة والتوصيل.'
         : language === 'en'
-        ? 'Hello JDOOR, I would like information about your available products and delivery.'
-        : 'Bonjour JDOOR, je souhaite des informations sur vos produits disponibles et la livraison.';
+        ? 'Hello GLOBABOX, I would like information about your available products and delivery.'
+        : 'Bonjour GLOBABOX, je souhaite des informations sur vos produits disponibles et la livraison.';
     }
     if (!whatsappMessage) {
       const productBlocks = activeItems.map((it, idx) => {
@@ -700,7 +700,7 @@ export default function App() {
         return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
       }).join('\n\n');
 
-      whatsappMessage = `Bonjour JDOOR, je souhaite confirmer ma commande.
+      whatsappMessage = `Bonjour GLOBABOX, je souhaite confirmer ma commande.
 
 INFORMATIONS CLIENT:
 Nom: ${finalForm.fullName}
@@ -755,7 +755,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
 
-    const whatsappMessage = `Bonjour JDOOR, je souhaite confirmer ma commande.
+    const whatsappMessage = `Bonjour GLOBABOX, je souhaite confirmer ma commande.
 
 INFORMATIONS CLIENT:
 Nom: ${successData.form.fullName}
@@ -977,7 +977,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             selectedCategory={selectedCategory}
             setSelectedCategory={(id) => {setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
           />
-          <JDOORStorySection language={language} />
+          <GLOBABOXStorySection language={language} />
           {activeProducts.length > 0 && <BestSellersSection
             language={language}
             products={activeProducts}
@@ -1272,8 +1272,8 @@ Merci de confirmer la disponibilité et la livraison.`;
           href={WHATSAPP_LINK}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter JDOOR sur WhatsApp'}
-          title={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter JDOOR sur WhatsApp'}
+          aria-label={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
+          title={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
           className="fixed bottom-5 end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-[#25D366] text-white shadow-[0_8px_26px_rgba(37,211,102,.38)] transition duration-200 hover:-translate-y-1 hover:bg-[#1ebe5d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] sm:bottom-6 sm:end-6"
         >
           <WhatsAppIcon className="h-7 w-7" />
