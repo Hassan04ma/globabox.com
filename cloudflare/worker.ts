@@ -128,7 +128,7 @@ async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<
   const now = new Date().toISOString();
   const record = {
     ...priced.order,
-    id, reference: 'GB-' + id.slice(0,8).toUpperCase(),
+    id, reference: 'JD-' + id.slice(0,8).toUpperCase(),
     date:now, createdAt:now, status:'pending',
     paymentMethod:'Cash on delivery', source:diagnostic ? 'admin-checkout-diagnostic' : 'website',
     syncStatus:'synced', ...(diagnostic ? {diagnostic:true} : {})
@@ -482,7 +482,7 @@ export default {
         const body = await readBody(request);
         const reference = typeof body?.reference === 'string' ? body.reference.trim().toUpperCase() : '';
         const rawPhone = typeof body?.phone === 'string' ? body.phone.trim() : '';
-        if (!/^GB-[A-Z0-9-]{6,36}$/.test(reference) || rawPhone.length > 32)
+        if (!/^(?:GB|JD)-[A-Z0-9-]{6,36}$/.test(reference) || rawPhone.length > 32)
           return json({error:'Invalid order reference or phone number'},400);
         const normalisePhone = (value:string) => {
           const digits=value.replace(/[^0-9]/g,'');
