@@ -1,43 +1,42 @@
-# GLOBABOX — Brand & storefront guide
+# GLOBABOX — DhenBio-inspired natural products storefront
 
-## Brand
-GLOBABOX is a general online store for Morocco. It must never be presented as a camping-only retailer or a replica of another store.
+## Store identity
+- Public store name: **GLOBABOX**.
+- Do not introduce a new brand name, logo, symbol, or visual identity.
+- Do not display DhenBio's logo, wordmark, brand name, or copied marketing text.
+- Keep the existing GLOBABOX project, Admin, order records, and Cloudflare infrastructure.
 
-- Wordmark: `/brand/globabox-logo.svg` (public/brand)
-- Symbol/favicon: `/brand/globabox-mark.svg`
-- Primary deep green: `#104D43`
-- Dark text: `#193E38`
-- Warm yellow accent: `#F4C75A`
-- Secondary accent: `#25776B`
-- Background: `#FFFFFF`; neutral sections `#F6F8F6`
-- Tone: clear, helpful, trustworthy, practical, never exaggerated.
-- Strapline: "Votre shopping, simplifié" / "اختيارات ذكية لكل يوم" / "Smart finds, everyday".
-- Typography: existing site Inter, with Arabic fallback.
+## Reference experience
+Use https://dhenbio.com/ as the reference for the storefront's page rhythm and shopping experience:
+1. Delivery announcement strip.
+2. Compact store header with navigation, search, language selector, cart and order tracking.
+3. Large editorial hero with natural-product photography and clear shopping actions.
+4. Trust/value highlights.
+5. Featured collection or bundle only when supported by real active products.
+6. Category discovery.
+7. Featured products and the full product catalogue.
+8. Why shop here / quality and sourcing information.
+9. Store story.
+10. FAQ and delivery/payment information.
+11. Footer with store links and contact details.
 
-## Catalog principles
-- New general categories: technology, kitchen, beauty, auto, fashion and home organization.
-- Keep all existing outdoor categories, product IDs and order data, including old D1 category overrides.
-- Merchandising sections must show actual available stock rather than filler/demo products.
-- A newly created category with no products must display an honest empty state, not fake inventory.
-- Do not import product pictures or text from competitor stores without permission.
+Match the reference's warm natural backgrounds, generous spacing, image-led sections, card proportions, and responsive behavior as closely as practical, while keeping original GLOBABOX content and code. This is a design/UX reference, not permission to copy DhenBio's protected assets, logo, exact text, or product photography.
 
-## Commerce and trust
-- Morocco COD checkout stays backed by Cloudflare Workers + D1; do not change auth or orders schema as part of visual work.
-- Shipping is manually organized until the AMEEX integration is verified.
-- Existing policies: 35 MAD delivery below 500 MAD; free from 500 MAD unless order quote policy is intentionally revised and tested.
-- Never show fake testimonials, unverified reviews, simulated order notifications or fake countdowns.
-- Never claim courier handoff, delivery times or cancellation windows without policy confirmation.
+## Catalog and photography
+- Public departments are natural and regional products: honey and bee products, amlou and nuts, olive oil and other oils, argan products, dates and dried fruit, spices and herbs, grains/couscous, and regional crafts.
+- Use original or properly licensed photography showing Moroccan natural/organic-style products, ingredients, jars, oils, honey, nuts, herbs and regional foods.
+- Do not claim a product is certified organic/biological unless the specific product has verified certification.
+- Do not invent products, prices, stock, reviews, suppliers, origins, ingredients, weights, or health claims.
+- Category imagery may illustrate a department, but product cards must show only actual product photos entered and approved through Admin.
+- Keep unrelated legacy catalog items hidden from public browsing while retaining their Admin/order history.
 
-## Before merging
-1. npm install --no-audit --no-fund
-2. npm run lint
-3. npx tsx tests/orderQuote.test.ts
-4. npx tsx tests/workerApi.test.ts
-5. npm run build:cloudflare
-6. bash scripts/test-local-d1.sh
-7. npx wrangler deploy --dry-run
-8. Manual browser/mobile review, incl. Arabic RTL, cart, checkout, admin and categories.
-9. Verify staging checkout and product images before production deployment.
+## Commerce and operations
+- Preserve existing cart, checkout, cash-on-delivery flow, order persistence, order tracking, Cloudflare Worker + D1 pipeline, Admin authentication, and Admin workspaces.
+- Do not change order/auth database schemas as part of this visual update.
+- Keep old order references trackable.
+- Do not merge to production, change DNS/domain, or deploy production without explicit approval.
 
-## Ownership
-GLOBABOX brand artwork here is original and editable SVG; reference store layouts are for broad UX inspiration only.
+## Release checks
+- Run lint, unit tests, local D1 tests, Cloudflare build and deploy dry-run.
+- Verify Arabic RTL and responsive layouts.
+- Manually test product details, cart, COD checkout, order tracking and Admin on Cloudflare Staging before release.

@@ -22,7 +22,7 @@ export default function FinalWhatsAppCTA({language}:{language:Language}){
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="group flex min-h-[104px] items-center gap-4 rounded-2xl border border-[#c5e6d0] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#25d366] hover:shadow-md">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#25d366] text-white"><WhatsAppIcon className="h-6 w-6"/></span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#143f32]">{t.wa}</span><span className="mt-1 block text-[11px] text-slate-500">GLOBABOX Support</span></span><ArrowUpRight size={18} className="text-[#104d43]"/>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#143f32]">{t.wa}</span><span className="mt-1 block text-[11px] text-slate-500">JDOOR Support</span></span><ArrowUpRight size={18} className="text-[#104d43]"/>
       </a>
       <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="group flex min-h-[104px] items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#104d43] hover:shadow-md">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e7f2ec] text-[#104d43]"><PhoneCall size={23}/></span>

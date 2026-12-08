@@ -12,9 +12,9 @@ interface Props {
  onBackToShop:()=>void;
 }
 const l={
- fr:{back:'Retour à la boutique',title:'Informations et politiques',subtitle:'Toutes les informations utiles pour commander chez GLOBABOX.',contact:'Parler au service client',call:'Appeler',email:'E-mail',area:'Zone de livraison : Maroc',updated:'Ces informations restent soumises aux conditions applicables à chaque commande.'},
- ar:{back:'الرجوع للمتجر',title:'المعلومات والسياسات',subtitle:'المعلومات اللي كتحتاج قبل ما تطلب من جلوبابوكس.',contact:'التواصل مع خدمة الزبناء',call:'اتصل بنا',email:'البريد الإلكتروني',area:'منطقة التوصيل: المغرب',updated:'تطبق كذلك الشروط والحقوق القانونية الخاصة بكل طلبية.'},
- en:{back:'Back to store',title:'Information and policies',subtitle:'Key information for shopping at GLOBABOX.',contact:'Contact customer support',call:'Call us',email:'Email',area:'Delivery area: Morocco',updated:'The applicable order terms and statutory rights also apply.'}
+ fr:{back:'Retour à la boutique',title:'Informations et politiques',subtitle:'Toutes les informations utiles pour commander chez JDOOR.',contact:'Parler au service client',call:'Appeler',email:'E-mail',area:'Zone de livraison : Maroc',updated:'Ces informations restent soumises aux conditions applicables à chaque commande.'},
+ ar:{back:'الرجوع للمتجر',title:'المعلومات والسياسات',subtitle:'المعلومات اللي كتحتاج قبل ما تطلب من جذور.',contact:'التواصل مع خدمة الزبناء',call:'اتصل بنا',email:'البريد الإلكتروني',area:'منطقة التوصيل: المغرب',updated:'تطبق كذلك الشروط والحقوق القانونية الخاصة بكل طلبية.'},
+ en:{back:'Back to store',title:'Information and policies',subtitle:'Key information for shopping at JDOOR.',contact:'Contact customer support',call:'Call us',email:'Email',area:'Delivery area: Morocco',updated:'The applicable order terms and statutory rights also apply.'}
 } as const;
 
 export default function StoreInfoPage({language,page,onSelectPage,onBackToShop}:Props){

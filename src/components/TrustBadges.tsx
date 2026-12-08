@@ -30,11 +30,11 @@ export default function TrustBadges({language}:{language:Language}) {
     {icon:PackageCheck,title:t.c,description:t.cd},
     {icon:Headphones,title:t.d,description:t.dd}
   ];
-  return <section dir={language==='ar'?'rtl':'ltr'} aria-label="GLOBABOX service" className="my-10 w-full max-w-none rounded-2xl border border-slate-200 bg-[#f6f8f6] px-5 py-6">
+  return <section dir={language==='ar'?'rtl':'ltr'} aria-label="GLOBABOX service" className="mx-auto my-8 w-full max-w-[1440px] rounded-2xl border border-[#e5e0d3] bg-[#f7f3e8] px-5 py-6 sm:px-7">
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((item,i)=><div key={i} className="flex gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#104d43] shadow-sm"><item.icon size={21}/></div>
-        <div><h3 className="text-sm font-bold text-[#193e38]">{item.title}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{item.description}</p></div>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#536b3f] shadow-sm"><item.icon size={21}/></div>
+        <div><h3 className="text-sm font-bold text-[#294b35]">{item.title}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{item.description}</p></div>
       </div>)}
     </div>
   </section>;

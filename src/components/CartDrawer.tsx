@@ -218,7 +218,7 @@ export default function CartDrawer({
       setNotes('');
       setAcceptedTerms(false);
     } catch (err) {
-      console.error('[GLOBABOX] Order completion error:', err);
+      console.error('[JDOOR] Order completion error:', err);
       setFormErrors({ submit: err instanceof Error ? err.message : (language === 'ar' ? 'تعذر تسجيل الطلب. حاول مرة أخرى.' : 'Commande non enregistrée. Réessayez.') });
     } finally {
       submissionLock.current = false;

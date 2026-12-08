@@ -95,8 +95,8 @@ assert.equal((await request('/api/admin/categories', {
 const publicCategories=await request('/api/categories');
 assert.equal(publicCategories.status,200,'Public category list is readable');
 const publicCategoryItems=await publicCategories.json() as any[];
-assert.equal(publicCategoryItems.length,13,'Public catalog shows thirteen active main store departments');
-assert.equal(publicCategoryItems.some(c=>c.id==='cuisine'),true);
+assert.equal(publicCategoryItems.length,8,'JDOOR public catalog shows eight regional-product departments');
+assert.equal(publicCategoryItems.some(c=>c.id==='huiles'),true,'JDOOR oil category is public');
 assert.equal(publicCategoryItems.some(c=>c.id==='camping'),false,'Legacy camping categories remain private in admin');
 assert.equal((await request('/api/products/demo', {method:'DELETE'})).status, 401,
   'Public visitors cannot remove products');
@@ -201,6 +201,7 @@ const track=async (body:unknown, customEnv=env) =>
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }),customEnv);
 const savedRef=data.order.reference;
+assert.match(savedRef,/^JD-[A-Z0-9]{8}$/,'New JDOOR orders use the JD reference prefix');
 const validTracking=await track({reference:savedRef.toLowerCase(),phone:'+212612345678'});
 assert.equal(validTracking.status,200,'Valid order reference + same telephone can track');
 const tracked=await validTracking.json() as any;

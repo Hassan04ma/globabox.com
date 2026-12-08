@@ -11,7 +11,7 @@ interface CategoryGridProps {
 
 const label = {
   fr: { title: 'Nos univers', subtitle: 'Explorez les catégories de notre boutique', explore: 'Découvrir' },
-  ar: { title: 'تسوق حسب القسم', subtitle: 'اكتشف أقسام متجر جلوبابوكس', explore: 'تصفح القسم' },
+  ar: { title: 'تسوق حسب القسم', subtitle: 'اكتشف أقسام المتجر', explore: 'تصفح القسم' },
   en: { title: 'Shop by category', subtitle: 'Find the products you need', explore: 'Explore' }
 } as const;
 
@@ -23,7 +23,7 @@ export default function CategoryGrid({
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8" dir={language === 'ar' ? 'rtl' : 'ltr'} aria-label={c.title}>
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-[#104d43]"><Grid2X2 size={18}/><span className="text-xs font-extrabold uppercase tracking-[.15em]">GLOBABOX</span></div>
+          <div className="mb-2 flex items-center gap-2 text-[#294b35]"><Grid2X2 size={18}/><span className="text-xs font-extrabold uppercase tracking-[.15em]">GLOBABOX</span></div>
           <h2 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{c.title}</h2>
           <p className="mt-2 text-sm text-slate-500">{c.subtitle}</p>
         </div>
@@ -35,7 +35,7 @@ export default function CategoryGrid({
             <button
               type="button" key={cat.id}
               onClick={() => {setSelectedCategory(cat.id); window.requestAnimationFrame(() => document.getElementById('product-catalog')?.scrollIntoView({behavior:'smooth',block:'start'}));}}
-              className={'group overflow-hidden rounded-2xl border bg-white text-start shadow-[0_3px_18px_rgba(0,0,0,.035)] transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#104d43] ' + (selected ? 'border-[#104d43] ring-2 ring-[#104d43]/15' : 'border-slate-200 hover:border-[#a1c1b6]')}
+              className={'group overflow-hidden rounded-2xl border bg-white text-start shadow-[0_3px_18px_rgba(0,0,0,.035)] transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294b35] ' + (selected ? 'border-[#294b35] ring-2 ring-[#294b35]/15' : 'border-slate-200 hover:border-[#b7b995]')}
               aria-pressed={selected}
             >
               <div className="relative aspect-[1.35/1] overflow-hidden bg-[#eef2ee]">
@@ -46,8 +46,8 @@ export default function CategoryGrid({
                 )}
               </div>
               <div className="flex min-h-[76px] flex-col justify-center px-3 py-3 sm:px-4">
-                <span className="line-clamp-2 text-sm font-bold text-[#193e38]">{cat.name[language] || cat.name.fr}</span>
-                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#25776b]">{c.explore}<ArrowUpRight size={13}/></span>
+                <span className="line-clamp-2 text-sm font-bold text-[#294b35]">{cat.name[language] || cat.name.fr}</span>
+                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#667a43]">{c.explore}<ArrowUpRight size={13}/></span>
               </div>
             </button>
           );
