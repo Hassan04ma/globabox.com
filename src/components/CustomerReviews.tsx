@@ -86,7 +86,7 @@ export default function CustomerReviews({ language }: CustomerReviewsProps) {
       <div className="bg-gradient-to-r from-blue-950 to-[#0B1528] rounded-3xl p-8 border border-blue-900 text-white mb-12 flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
         <div className="space-y-2 text-center md:text-left">
           <div className="inline-block bg-orange-600 text-white font-sans text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
-            {isRtl ? "آراء زبنائنا بالمغرب" : "EXPÉRIENCE CLIENT GLOBABOX"}
+            {isRtl ? "آراء زبنائنا بالمغرب" : "EXPÉRIENCE CLIENT JDOOR"}
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
             {isRtl ? "أكثر من +1,400 زبون يثق بنا" : "Plus de 1400 clients satisfaits au Maroc"}
