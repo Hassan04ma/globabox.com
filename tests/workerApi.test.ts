@@ -201,6 +201,7 @@ const track=async (body:unknown, customEnv=env) =>
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }),customEnv);
 const savedRef=data.order.reference;
+assert.match(savedRef,/^JD-[A-Z0-9]{8}$/,'New JDOOR orders use the JD reference prefix');
 const validTracking=await track({reference:savedRef.toLowerCase(),phone:'+212612345678'});
 assert.equal(validTracking.status,200,'Valid order reference + same telephone can track');
 const tracked=await validTracking.json() as any;
