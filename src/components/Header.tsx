@@ -40,8 +40,8 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
       </div>
     </div>
     <div className="mx-auto flex h-[68px] w-full items-center gap-3 px-4 sm:h-[76px] sm:gap-5 sm:px-6 lg:px-8">
-      <a href="/" onClick={e=>{e.preventDefault();setSelectedCategory('');onSearchChange('');window.scrollTo({top:0,behavior:'smooth'});}} aria-label="JDOOR — home" className="shrink-0">
-        <img src="/brand/jdoor-logo.svg" alt="JDOOR — جذور" className="h-9 w-[132px] object-contain sm:h-11 sm:w-[175px] lg:w-[195px]"/>
+      <a href="/" onClick={e=>{e.preventDefault();setSelectedCategory('');onSearchChange('');window.scrollTo({top:0,behavior:'smooth'});}} aria-label="GLOBABOX — home" className="shrink-0">
+        <span className="text-2xl font-black tracking-tight text-[#294b35] sm:text-3xl">GLOBA<span className="text-[#a66a42]">BOX</span></span>
       </a>
       <div className="hidden min-w-0 max-w-2xl flex-1 md:block">{searchInput()}</div>
       <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3">
