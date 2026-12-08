@@ -513,8 +513,8 @@ export default function App() {
       : "JDOOR | Boutique en ligne multi-catégories au Maroc";
     
     let metaDesc = language === "ar"
-      ? "تسوق منتجات متنوعة للمنزل والتكنولوجيا والحياة اليومية من جذور، مع الدفع عند الاستلام بالمغرب."
-      : "Découvrez des produits pour la maison, les accessoires, la technologie et le quotidien au Maroc, avec paiement à la livraison.";
+      ? "اكتشف منتجات مجالية مغربية من جذور، مع معلومات واضحة عن المصدر والتوصيل والدفع عند الاستلام."
+      : "Découvrez les produits du terroir marocain avec JDOOR : spécialités régionales, informations claires et commande avec paiement à la livraison.";
 
     if (selectedProduct) {
       if (selectedProduct.id === "tente-dome-camping-2-3-personnes") {
@@ -527,7 +527,7 @@ export default function App() {
         const prodDesc = selectedProduct.description[language] || selectedProduct.description['fr'];
         metaDesc = language === "ar"
           ? `${prodDesc.substring(0, 150)}... اطلب الآن على جذور مع الدفع الآمن عند الاستلام وتأكيد فوري لطلبيتك.`
-          : `${prodDesc.substring(0, 150)}... Commandez sur JDOOR avec paiement à la livraison sécurisé et confirmation instantanée.`;
+          : `${prodDesc.substring(0, 150)}... Commandez sur JDOOR avec les modalités de livraison et de paiement indiquées avant validation.`;
       }
     } else if (selectedCategory) {
       const categoryTranslations: Record<string, string> = {
