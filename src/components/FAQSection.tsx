@@ -11,7 +11,7 @@ const copy: Record<Language,{title:string;subtitle:string;questions:Q[]}> = {
       {q:'Quels sont les frais de livraison ?',a:'La livraison coûte 35 DH pour une commande inférieure à 500 DH. Elle est offerte à partir de 500 DH. Le total est affiché avant validation.'},
       {q:'Où livrez-vous ?',a:'Nous organisons la livraison au Maroc. La disponibilité pour votre adresse et le délai estimé sont confirmés avec vous avant expédition.'},
       {q:'Comment puis-je suivre ma commande ?',a:'Utilisez « Suivre ma commande » sur le site avec votre référence, ou contactez notre service client.'},
-      {q:'Puis-je commander sur WhatsApp ?',a:'Oui, vous pouvez contacter GLOBABOX sur WhatsApp pour demander des informations. Une conversation WhatsApp seule ne constitue pas une commande enregistrée sur le site.'}
+      {q:'Puis-je commander sur WhatsApp ?',a:'Oui, vous pouvez contacter JDOOR sur WhatsApp pour demander des informations. Une conversation WhatsApp seule ne constitue pas une commande enregistrée sur le site.'}
     ]
   },
   ar: {
