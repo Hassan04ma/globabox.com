@@ -73,7 +73,7 @@ export default function AdminPanel({
       const sessionInfo:any=await sessionResponse.json();
       if (!sessionInfo?.authenticated) {
         setIsAuthenticated(false);
-        setAmeexStatus('Session expirée : reconnectez-vous à GLOBABOX.');
+        setAmeexStatus('Session expirée : reconnectez-vous à JDOOR.');
         return;
       }
       const statusResponse=await fetch('/api/admin/ameex-sandbox-status',{credentials:'same-origin',cache:'no-store'});
@@ -99,7 +99,7 @@ export default function AdminPanel({
           ' | cities: '+String(shape.citiesType ?? '?')+
           ' | Nombre entrées: '+String(shape.citiesCount ?? '?')
         : ' (aucun diagnostic de format disponible)';
-      setAmeexStatus(cities.authenticationUnverified ? 'AMEEX renvoie login/api au lieu des villes : authentification ou accès API à vérifier dans le compte GLOBABOX (clé TEST et API ID de la même entreprise). Aucun colis créé.' : citiesResponse.ok && cities.success
+      setAmeexStatus(cities.authenticationUnverified ? 'AMEEX renvoie login/api au lieu des villes : authentification ou accès API à vérifier dans le compte JDOOR (clé TEST et API ID de la même entreprise). Aucun colis créé.' : citiesResponse.ok && cities.success
         ? 'Sandbox connecté ! Lecture villes validée (nombre : '+(cities.citiesCount ?? 'non fourni')+'). Aucun colis créé.'
         : (cities.reachable ? 'AMEEX accessible, format des villes non reconnu. '+summary : 'Clés détectées, mais lecture villes échouée (HTTP '+citiesResponse.status+', AMEEX '+(cities.upstreamStatus??'indisponible')+').'));
     } catch(e) {setAmeexStatus('Erreur de connexion : '+(e instanceof Error?e.message:'inconnue'));}
@@ -415,7 +415,7 @@ export default function AdminPanel({
       setOrders(updated);
 
     } catch (err) {
-      console.error('[GLOBABOX] Order status could not be saved', err);
+      console.error('[JDOOR] Order status could not be saved', err);
       alert("La modification n'a pas été enregistrée. Veuillez actualiser les commandes.");
       setRefreshError("Modification non enregistrée sur le serveur");
     }
@@ -666,8 +666,8 @@ export default function AdminPanel({
         }
         alert("Import terminé : " + created + " brouillon(s) enregistré(s), " + duplicate + " doublon(s) ignoré(s), " + (invalid + failed) + " ligne(s) invalide(s) ou rejetée(s).");
       } catch (error) {
-        console.error("[GLOBABOX] Excel import failed", error);
-        alert("Impossible de lire le fichier Excel. Utilisez le modèle GLOBABOX.");
+        console.error("[JDOOR] Excel import failed", error);
+        alert("Impossible de lire le fichier Excel. Utilisez le modèle JDOOR.");
       }
     };
     reader.readAsArrayBuffer(file);
@@ -1455,7 +1455,7 @@ export default function AdminPanel({
           <button type="button" onClick={onClose} title="Fermer" aria-label="Fermer" className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-[#f1f7f3]"><X size={19}/></button>
           <div className="mb-8 text-center">
             <img src="/brand/globabox-mark.svg" alt="" className="mx-auto h-16 w-16 rounded-2xl shadow-sm"/>
-            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#38866e]">GLOBABOX · ESPACE SÉCURISÉ</p>
+            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#38866e]">JDOOR · ESPACE SÉCURISÉ</p>
             <h2 className="mt-2 text-2xl font-black text-[#173e34]">Administration</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Connectez-vous pour gérer vos produits, commandes et expéditions.</p>
           </div>
@@ -1473,7 +1473,7 @@ export default function AdminPanel({
             {errorMessage&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-6 font-semibold text-red-700">{errorMessage}</p>}
             <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#104d43] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b3931]"><ShieldCheck size={18}/>Se connecter</button>
           </form>
-          <p className="mt-6 text-center text-xs leading-6 text-slate-500">Accès réservé aux administrateurs autorisés de GLOBABOX.</p>
+          <p className="mt-6 text-center text-xs leading-6 text-slate-500">Accès réservé aux administrateurs autorisés de JDOOR.</p>
         </div>
       </div>
     );
