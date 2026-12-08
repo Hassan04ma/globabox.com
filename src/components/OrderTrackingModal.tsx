@@ -11,7 +11,7 @@ interface TrackingResult {reference:string;status:Stage;date:string|null;total:n
 const stages:Exclude<Stage,'cancelled'>[]=['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned'];
 const labels={
  fr:{
-  title:'Suivi de commande',intro:'Retrouvez les informations de votre commande GLOBABOX.',
+  title:'Suivi de commande',intro:'Retrouvez les informations de votre commande JDOOR.',
   secure:'Recherche sécurisée',ref:'Référence de commande',phone:'Téléphone utilisé pour la commande',
   refHint:'Exemple : GB-FEEF2AA6',phoneHint:'Exemple : 0612345678',
   explain:'Saisissez la référence et le numéro de téléphone utilisés lors de votre achat.',
@@ -20,14 +20,14 @@ const labels={
   notFound:'Commande introuvable. Vérifiez la référence et le téléphone, puis réessayez.',
   unavailable:'Le suivi est temporairement indisponible. Réessayez ou contactez le support.',
   ready:'Votre commande',current:'Statut actuel',placed:'Date de commande',items:'Articles',total:'Total enregistré',
-  noCourier:'Ce statut est mis à jour par GLOBABOX. Le suivi GPS du transporteur n’est pas disponible ici.',
+  noCourier:'Ce statut est mis à jour par JDOOR. Le suivi GPS du transporteur n’est pas disponible ici.',
   contact:'Besoin d’aide ?',whatsapp:'Nous écrire sur WhatsApp',call:'Appeler',again:'Nouvelle recherche',
   privacy:'Vos coordonnées et votre adresse ne sont pas affichées.',
   pending:'En attente',no_answer:'Client injoignable',confirmed:'Confirmée',processing:'En préparation',picked_up:'Pris en charge par le transporteur',shipped:'Expédiée',out_for_delivery:'En cours de livraison',delivered:'Livrée',returned:'Retournée',cancelled:'Annulée',
   dateUnknown:'Date indisponible'
  },
  ar:{
-  title:'تتبع الطلبية',intro:'شوف آخر حالة ديال الطلبية المسجلة عند GLOBABOX.',
+  title:'تتبع الطلبية',intro:'شوف آخر حالة ديال الطلبية المسجلة عند JDOOR.',
   secure:'تتبع آمن',ref:'مرجع الطلبية',phone:'رقم الهاتف اللي طلبتي به',
   refHint:'مثال: GB-FEEF2AA6',phoneHint:'مثال: 0612345678',
   explain:'دخل مرجع الطلبية ورقم الهاتف المستعمل عند الشراء باش تشوف الحالة.',
@@ -36,14 +36,14 @@ const labels={
   notFound:'ما لقيناش الطلبية بهاد المرجع ورقم الهاتف. تأكد من المعلومات وعاود.',
   unavailable:'التتبع غير متوفر مؤقتاً. عاود المحاولة أو تواصل مع خدمة الزبناء.',
   ready:'طلبيتك',current:'الحالة الحالية',placed:'تاريخ الطلبية',items:'عدد المنتجات',total:'المجموع المسجل',
-  noCourier:'هاد الحالة كيتحكم فيها فريق GLOBABOX، وماشي تتبع مباشر GPS ديال شركة التوصيل.',
+  noCourier:'هاد الحالة كيتحكم فيها فريق JDOOR، وماشي تتبع مباشر GPS ديال شركة التوصيل.',
   contact:'محتاج مساعدة؟',whatsapp:'تواصل عبر واتساب',call:'اتصل بنا',again:'بحث جديد',
   privacy:'ما كنظهروش العنوان والمعلومات الشخصية ديالك.',
   pending:'في انتظار التأكيد',no_answer:'لم يتم الرد على الهاتف',confirmed:'تم التأكيد',processing:'قيد التجهيز',picked_up:'تسلّمتها شركة الشحن',shipped:'تم الشحن',out_for_delivery:'خرجت للتوصيل',delivered:'تم التسليم',returned:'تم إرجاع الطلبية',cancelled:'ملغاة',
   dateUnknown:'التاريخ غير متوفر'
  },
  en:{
-  title:'Track your order',intro:'Check the latest GLOBABOX order status.',
+  title:'Track your order',intro:'Check the latest JDOOR order status.',
   secure:'Secure lookup',ref:'Order reference',phone:'Phone used at checkout',
   refHint:'Example: GB-FEEF2AA6',phoneHint:'Example: 0612345678',
   explain:'Enter both the order reference and phone number used at checkout.',
@@ -52,7 +52,7 @@ const labels={
   notFound:'Order not found. Please double-check the reference and phone number.',
   unavailable:'Tracking is temporarily unavailable. Please retry or contact support.',
   ready:'Your order',current:'Current status',placed:'Order date',items:'Items',total:'Recorded total',
-  noCourier:'This status is updated by GLOBABOX. Live courier GPS tracking is not available here.',
+  noCourier:'This status is updated by JDOOR. Live courier GPS tracking is not available here.',
   contact:'Need help?',whatsapp:'Message us on WhatsApp',call:'Call support',again:'New search',
   privacy:'Your address and private contact details are not shown.',
   pending:'Pending',no_answer:'No answer by phone',confirmed:'Confirmed',processing:'Preparing',picked_up:'Received by courier',shipped:'Shipped',out_for_delivery:'Out for delivery',delivered:'Delivered',returned:'Returned',cancelled:'Cancelled',
@@ -113,7 +113,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
     <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-[#f8faf8] px-5 py-5 sm:px-8">
       <div className="flex items-start gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e5f1e9] text-[#104d43]"><PackageCheck size={25}/></span>
-        <div><p className="mb-1 text-[11px] font-bold uppercase tracking-[.14em] text-[#25766b]">GLOBABOX · {t.secure}</p>
+        <div><p className="mb-1 text-[11px] font-bold uppercase tracking-[.14em] text-[#25766b]">JDOOR · {t.secure}</p>
          <h2 className="text-xl font-black text-[#193e38] sm:text-2xl">{t.title}</h2>
          <p className="mt-1 text-xs leading-6 text-slate-500">{t.intro}</p>
         </div>
