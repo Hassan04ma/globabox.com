@@ -3,6 +3,7 @@ import { MessageSquare, Phone, ArrowUp, ShoppingBag, ShieldCheck, Check, Shoppin
 import { Language, CartItem, CheckoutForm, Order, Product } from './types';
 import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHATSAPP_NUMBER, WHATSAPP_LINK } from './data';
 import { TRANSLATIONS } from './translations';
+import DhenBioStorefrontPreview from './components/DhenBioStorefrontPreview';
 
 // Subcomponents
 import Header from './components/Header';
@@ -934,6 +935,14 @@ Merci de confirmer la disponibilité et la livraison.`;
   const activeCategoryObj = STORE_DEPARTMENTS.find(cat => cat.id === selectedCategory) || categories.find(cat => cat.id === selectedCategory);
   const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
   const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? (activeCategoryObj.name[language] || activeCategoryObj.name['fr']) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
+
+  // Isolated visual prototype: normal storefront and the existing Admin remain unchanged.
+  const isDhenBioStorefrontPreview =
+    new URLSearchParams(window.location.search).get('storefront-preview') === 'dhenbio' &&
+    new URLSearchParams(window.location.search).get('admin') !== 'true';
+  if (isDhenBioStorefrontPreview) {
+    return <DhenBioStorefrontPreview language={language} setLanguage={setLanguage} />;
+  }
 
   return (
     <div 
