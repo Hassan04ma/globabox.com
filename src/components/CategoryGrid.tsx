@@ -11,7 +11,7 @@ interface CategoryGridProps {
 
 const label = {
   fr: { title: 'Nos univers', subtitle: 'Explorez les catégories de notre boutique', explore: 'Découvrir' },
-  ar: { title: 'تسوق حسب القسم', subtitle: 'اكتشف أقسام جذور', explore: 'تصفح القسم' },
+  ar: { title: 'تسوق حسب القسم', subtitle: 'اكتشف أقسام المتجر', explore: 'تصفح القسم' },
   en: { title: 'Shop by category', subtitle: 'Find the products you need', explore: 'Explore' }
 } as const;
 
@@ -23,7 +23,7 @@ export default function CategoryGrid({
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8" dir={language === 'ar' ? 'rtl' : 'ltr'} aria-label={c.title}>
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-[#294b35]"><Grid2X2 size={18}/><span className="text-xs font-extrabold uppercase tracking-[.15em]">JDOOR</span></div>
+          <div className="mb-2 flex items-center gap-2 text-[#294b35]"><Grid2X2 size={18}/><span className="text-xs font-extrabold uppercase tracking-[.15em]">GLOBABOX</span></div>
           <h2 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{c.title}</h2>
           <p className="mt-2 text-sm text-slate-500">{c.subtitle}</p>
         </div>
