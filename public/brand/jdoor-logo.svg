@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" role="img" aria-labelledby="title desc">
+  <title id="title">JDOOR — جذور</title>
+  <desc id="desc">Original JDOOR Moroccan terroir brand mark with a stylized root and leaf symbol</desc>
+  <rect x="5" y="6" width="108" height="108" rx="30" fill="#294B35"/>
+  <path d="M59 28c-16 0-28 12-28 28 0 13 9 23 22 25v11m6-64c0 13 9 21 22 21 0-13-8-21-22-21Zm0 37-10 18m10-18 12 17m-12-17v29" fill="none" stroke="#F7F3E8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M78 24c-2 10-9 16-19 18 1-10 7-16 19-18Z" fill="#C4A36B"/>
+  <text x="137" y="65" font-family="Inter,Arial,Helvetica,sans-serif" font-size="48" font-weight="850" letter-spacing="1" fill="#294B35">JDOOR</text>
+  <text x="139" y="91" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#667A43">جذور · خيرات من أرض المغرب</text>
+</svg>
