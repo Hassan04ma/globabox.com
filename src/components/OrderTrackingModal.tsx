@@ -13,10 +13,10 @@ const labels={
  fr:{
   title:'Suivi de commande',intro:'Retrouvez les informations de votre commande JDOOR.',
   secure:'Recherche sécurisée',ref:'Référence de commande',phone:'Téléphone utilisé pour la commande',
-  refHint:'Exemple : GB-FEEF2AA6',phoneHint:'Exemple : 0612345678',
+  refHint:'Exemple : JD-FEEF2AA6',phoneHint:'Exemple : 0612345678',
   explain:'Saisissez la référence et le numéro de téléphone utilisés lors de votre achat.',
   action:'Consulter ma commande',busy:'Recherche en cours…',
-  invalid:'Saisissez une référence GB-… et un numéro marocain valide.',
+  invalid:'Saisissez une référence JD-… et un numéro marocain valide.',
   notFound:'Commande introuvable. Vérifiez la référence et le téléphone, puis réessayez.',
   unavailable:'Le suivi est temporairement indisponible. Réessayez ou contactez le support.',
   ready:'Votre commande',current:'Statut actuel',placed:'Date de commande',items:'Articles',total:'Total enregistré',
@@ -29,10 +29,10 @@ const labels={
  ar:{
   title:'تتبع الطلبية',intro:'شوف آخر حالة ديال الطلبية المسجلة عند JDOOR.',
   secure:'تتبع آمن',ref:'مرجع الطلبية',phone:'رقم الهاتف اللي طلبتي به',
-  refHint:'مثال: GB-FEEF2AA6',phoneHint:'مثال: 0612345678',
+  refHint:'مثال: JD-FEEF2AA6',phoneHint:'مثال: 0612345678',
   explain:'دخل مرجع الطلبية ورقم الهاتف المستعمل عند الشراء باش تشوف الحالة.',
   action:'تتبع الطلبية',busy:'جاري البحث…',
-  invalid:'دخل مرجع GB-… ورقم هاتف مغربي صحيح.',
+  invalid:'دخل مرجع JD-… ورقم هاتف مغربي صحيح.',
   notFound:'ما لقيناش الطلبية بهاد المرجع ورقم الهاتف. تأكد من المعلومات وعاود.',
   unavailable:'التتبع غير متوفر مؤقتاً. عاود المحاولة أو تواصل مع خدمة الزبناء.',
   ready:'طلبيتك',current:'الحالة الحالية',placed:'تاريخ الطلبية',items:'عدد المنتجات',total:'المجموع المسجل',
@@ -45,10 +45,10 @@ const labels={
  en:{
   title:'Track your order',intro:'Check the latest JDOOR order status.',
   secure:'Secure lookup',ref:'Order reference',phone:'Phone used at checkout',
-  refHint:'Example: GB-FEEF2AA6',phoneHint:'Example: 0612345678',
+  refHint:'Example: JD-FEEF2AA6',phoneHint:'Example: 0612345678',
   explain:'Enter both the order reference and phone number used at checkout.',
   action:'Track my order',busy:'Searching…',
-  invalid:'Enter your GB-… reference and a valid Moroccan phone number.',
+  invalid:'Enter your JD-… reference and a valid Moroccan phone number.',
   notFound:'Order not found. Please double-check the reference and phone number.',
   unavailable:'Tracking is temporarily unavailable. Please retry or contact support.',
   ready:'Your order',current:'Current status',placed:'Order date',items:'Items',total:'Recorded total',
@@ -83,7 +83,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
   event.preventDefault();
   setResult(null);setError('');
   const ref=reference.trim().toUpperCase(),number=phone.trim();
-  if(!/^GB-[A-Z0-9-]{6,36}$/.test(ref)||!validPhone(number)){setError(t.invalid);return;}
+  if(!/^JD-[A-Z0-9-]{6,36}$/.test(ref)||!validPhone(number)){setError(t.invalid);return;}
   abort.current?.abort();
   const controller=new AbortController();abort.current=controller;
   setLoading(true);
