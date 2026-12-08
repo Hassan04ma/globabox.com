@@ -5,7 +5,7 @@ import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHA
 import { TRANSLATIONS } from './translations';
 import CategoryGrid from './components/CategoryGrid';
 import DhenBioHero from './components/DhenBioHero';
-import GLOBABOXStorySection from './components/GLOBABOXStorySection';
+import JDOORStorySection from './components/JDOORStorySection';
 
 // Subcomponents
 import Header from './components/Header';
@@ -977,7 +977,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             selectedCategory={selectedCategory}
             setSelectedCategory={(id) => {setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
           />
-          <GLOBABOXStorySection language={language} />
+          <JDOORStorySection language={language} />
           {activeProducts.length > 0 && <BestSellersSection
             language={language}
             products={activeProducts}
