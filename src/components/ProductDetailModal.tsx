@@ -108,7 +108,7 @@ export default function ProductDetailModal({
       orderSpec += ` (${parts.join(', ')})`;
     }
 
-    const messageText = `Bonjour Globabox, je souhaite confirmer ma commande.
+    const messageText = `Bonjour JDOOR, je souhaite confirmer ma commande.
 
 INFORMATIONS CLIENT:
 Nom: WhatsApp Customer
@@ -215,7 +215,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               <ProductImage
                 src={selectedImage}
                 fallbackSrc={getFallbackForImage(selectedImage)}
-                alt={`${product.name[language] || product.name.fr || ''} | ${product.category} | ${product.price} MAD - Globabox`}
+                alt={`${product.name[language] || product.name.fr || ''} | ${product.category} | ${product.price} MAD - JDOOR`}
                 loading="eager"
                 language={language}
                 className="w-full h-full object-cover select-none"
