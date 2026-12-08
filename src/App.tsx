@@ -3,7 +3,8 @@ import { MessageSquare, Phone, ArrowUp, ShoppingBag, ShieldCheck, Check, Shoppin
 import { Language, CartItem, CheckoutForm, Order, Product } from './types';
 import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHATSAPP_NUMBER, WHATSAPP_LINK } from './data';
 import { TRANSLATIONS } from './translations';
-import DhenBioStorefrontPreview from './components/DhenBioStorefrontPreview';
+import CategoryGrid from './components/CategoryGrid';
+import DhenBioHero from './components/DhenBioHero';
 
 // Subcomponents
 import Header from './components/Header';
@@ -936,17 +937,9 @@ Merci de confirmer la disponibilité et la livraison.`;
   const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
   const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? (activeCategoryObj.name[language] || activeCategoryObj.name['fr']) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
 
-  // Isolated visual prototype: normal storefront and the existing Admin remain unchanged.
-  const isDhenBioStorefrontPreview =
-    new URLSearchParams(window.location.search).get('storefront-preview') === 'dhenbio' &&
-    new URLSearchParams(window.location.search).get('admin') !== 'true';
-  if (isDhenBioStorefrontPreview) {
-    return <DhenBioStorefrontPreview language={language} setLanguage={setLanguage} />;
-  }
-
   return (
     <div 
-      className="min-h-screen bg-white text-slate-900 selection:bg-teal-700 selection:text-white transition-colors duration-300"
+      className="min-h-screen bg-[#fbfaf6] text-[#24372e] selection:bg-[#26735a] selection:text-white transition-colors duration-300"
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
       {/* 1. Header */}
@@ -973,15 +966,37 @@ Merci de confirmer la disponibilité et la livraison.`;
       ) : (<>
       {/* Store hero: rotating home-and-lifestyle promotions, each with a working catalog action. */}
       {!selectedCategory && !searchTerm && (
-        <HomeBannerSlider
-          language={language}
-          categories={categories}
-          onShopAll={handleScrollToCatalog}
-          onSelectDepartment={(id) => {setSelectedCategory(id);setSelectedSubcategory(''); window.requestAnimationFrame(handleScrollToCatalog);}}
-        />
+        <DhenBioHero language={language} categories={categories} onShopAll={handleScrollToCatalog} />
       )}
 
-      {/* Single category navigation, always on the left beside catalog on desktop. */}
+      {!selectedCategory && !searchTerm && (
+        <>
+          <CategoryGrid
+            language={language}
+            categories={categories}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={(id) => {setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
+          />
+          <BestSellersSection
+            language={language}
+            products={activeProducts}
+            onViewDetails={setSelectedProduct}
+            onAddToCart={(product) => handleAddToCart(product,1)}
+            onInstantOrder={(product) => handleInstantCheckout(product,1)}
+            onExploreMore={handleScrollToCatalog}
+          />
+          <NewArrivalsSection
+            language={language}
+            products={activeProducts}
+            onViewDetails={setSelectedProduct}
+            onAddToCart={(product) => handleAddToCart(product,1)}
+            onInstantOrder={(product) => handleInstantCheckout(product,1)}
+            onExploreMore={handleScrollToCatalog}
+          />
+        </>
+      )}
+
+      {/* Functional category browsing and live catalog remain connected to the existing store state. */}
       <div className="flex w-full max-w-none flex-col gap-6 px-4 pb-10 sm:px-6 lg:flex-row lg:items-start lg:gap-8 lg:px-8 2xl:gap-10 2xl:px-10" dir="ltr">
         <StoreSidebar
           language={language}
