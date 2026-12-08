@@ -9,7 +9,7 @@ interface Props {
 
 const copy = {
   ar: {
-    eyebrow: 'JDOOR · خيرات من أرض المغرب',
+    eyebrow: 'GLOBABOX · خيرات من أرض المغرب',
     title: 'خيرات من أرض المغرب، مختارة لتصل إلى مائدتك.',
     body: 'تعرّف على منتجات مجالية مغربية من خيرات الأرض، وتصفح تشكيلتنا واطلب بسهولة.',
     cta: 'اكتشف المنتجات',
@@ -19,7 +19,7 @@ const copy = {
     imageLabel: 'اكتشف اختياراتنا'
   },
   fr: {
-    eyebrow: 'JDOOR · LES TRÉSORS DU TERROIR MAROCAIN',
+    eyebrow: 'GLOBABOX · LES TRÉSORS DU TERROIR MAROCAIN',
     title: 'Les trésors du terroir marocain, près de chez vous.',
     body: 'Découvrez une sélection de produits du terroir marocain. Explorez nos catégories et commandez simplement.',
     cta: 'Découvrir les produits',
@@ -29,7 +29,7 @@ const copy = {
     imageLabel: 'Nos sélections'
   },
   en: {
-    eyebrow: 'JDOOR · ROOTED IN MOROCCO',
+    eyebrow: 'GLOBABOX · ROOTED IN MOROCCO',
     title: 'Moroccan terroir, brought closer to home.',
     body: 'Discover a selection of Moroccan regional products. Explore our collections and order with ease.',
     cta: 'Discover products',
@@ -68,7 +68,7 @@ export default function DhenBioHero({ language, categories, onShopAll }: Props) 
           {imageCategory?.image ? <img src={imageCategory.image} alt={imageCategory.name[language] || imageCategory.name.fr || c.imageLabel} className="absolute inset-0 h-full w-full object-cover" fetchPriority="high"/> : <div className="absolute inset-0 bg-gradient-to-br from-[#c9c8a8] via-[#eee2c7] to-[#87946a]"/>}
           <div className="absolute inset-0 bg-gradient-to-t from-[#294b35]/45 via-transparent to-transparent"/>
           <div className="absolute bottom-5 start-5 rounded-2xl border border-white/60 bg-white/85 px-5 py-3 shadow-lg backdrop-blur">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#a66a42]">JDOOR</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#a66a42]">GLOBABOX</p>
             <p className="mt-1 text-sm font-extrabold text-[#294b35]">{c.imageLabel}</p>
           </div>
         </div>
