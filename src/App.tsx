@@ -1126,8 +1126,11 @@ Merci de confirmer la disponibilité et la livraison.`;
       </main>
       </div>
 
-      {/* 5.1 Real Moroccan Customer Reviews Section (Social Proof) */}
+      {/* Full-width delivery information banner */}
+      <DeliveryBanner language={language} />
 
+      {/* Real positive customer reviews only; no seeded testimonials */}
+      <CustomerReviews language={language} products={activeProducts} />
 
       {/* 5.2 Comprehensive Interactive FAQs */}
       <FAQSection language={language} />
