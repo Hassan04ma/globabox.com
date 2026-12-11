@@ -25,10 +25,10 @@ export default function PromoOffersSection({language, products, onViewDetails, o
       <div className="mb-7 flex items-end justify-between gap-4">
         <div>
           <span className="mb-2 inline-flex items-center gap-2 rounded-full bg-[#fff5d8] px-3 py-1.5 text-[11px] font-bold tracking-wider text-[#98701c]"><BadgePercent size={15} />{c.eyebrow}</span>
-          <h2 className="mt-2 text-2xl font-black text-[#193e38] sm:text-3xl">{c.title}</h2>
+          <h2 className="mt-2 text-2xl font-black text-[#292524] sm:text-3xl">{c.title}</h2>
           <p className="mt-2 max-w-lg text-sm leading-6 text-slate-500">{c.desc}</p>
         </div>
-        <ArrowUpRight size={20} className="hidden text-[#104d43] sm:block" aria-hidden="true"/>
+        <ArrowUpRight size={20} className="hidden text-[#171717] sm:block" aria-hidden="true"/>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {offers.map(product=>(
