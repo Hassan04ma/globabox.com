@@ -86,7 +86,7 @@ export default function CartDrawer({
   const money = (value: number) => new Intl.NumberFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', {maximumFractionDigits:2}).format(value) + ' DH';
   const orderCount = cart.reduce((sum,item)=>sum+item.quantity,0);
   const freeDeliveryRemaining = Math.max(0, 500 - cart.reduce((sum,item)=>sum+item.product.price*item.quantity,0));
-  const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#153e34] placeholder:text-slate-400 outline-none transition focus:border-[#104d43] focus:ring-2 focus:ring-[#104d43]/10';
+  const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#292524] placeholder:text-slate-400 outline-none transition focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/10';
   
   const t = (key: string) => {
     return TRANSLATIONS[key]?.[language] || key;
@@ -242,7 +242,7 @@ export default function CartDrawer({
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#dce9e1] bg-white px-5 py-4 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e5f2ea] text-[#104d43]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f4] text-[#171717]">
               <ShoppingBag size={23}/>
             </span>
             <div className="min-w-0">
@@ -251,7 +251,7 @@ export default function CartDrawer({
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label={copy.close}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-[#f0f6f2] hover:text-[#104d43]">
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-[#f5f5f4] hover:text-[#171717]">
             <X size={20}/>
           </button>
         </header>
@@ -259,12 +259,12 @@ export default function CartDrawer({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
           {cart.length===0 ? (
             <div className="flex min-h-[420px] flex-col items-center justify-center gap-4 text-center">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-[#c8e0d3] bg-[#eaf4ed] text-[#104d43]">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-[#e7e5e4] bg-[#f5f5f4] text-[#171717]">
                 <ShoppingCart size={36}/>
               </span>
               <h3 className="text-xl font-black text-[#163f36]">{copy.empty}</h3>
               <p className="max-w-xs text-sm leading-7 text-slate-500">{copy.emptyHint}</p>
-              <button type="button" onClick={onClose} className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#104d43] px-7 text-sm font-extrabold text-white transition hover:bg-[#0b3931]">
+              <button type="button" onClick={onClose} className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#171717] px-7 text-sm font-extrabold text-white transition hover:bg-[#292524]">
                 {copy.continue}{isRtl?<ArrowLeft size={17}/>:<ArrowRight size={17}/>}
               </button>
             </div>
@@ -273,7 +273,7 @@ export default function CartDrawer({
               <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(21,61,49,.04)] sm:p-5">
                 <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-2 text-sm font-extrabold text-[#163f36]">
-                    <ShoppingBag size={18} className="text-[#104d43]"/>{copy.yourItems}
+                    <ShoppingBag size={18} className="text-[#171717]"/>{copy.yourItems}
                   </div>
                   <button type="button" onClick={onClearCart} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
                     <Trash2 size={14}/>{copy.clear}
@@ -294,21 +294,21 @@ export default function CartDrawer({
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-[13px] font-bold leading-5 text-[#193e38]">{item.product.name[language]||item.product.name.fr}</p>
+                        <p className="line-clamp-2 text-[13px] font-bold leading-5 text-[#292524]">{item.product.name[language]||item.product.name.fr}</p>
                         <p className="mt-1 text-[11px] font-medium text-slate-500">{copy.unitPrice}: {money(item.product.price)}</p>
                         {(item.selectedSize||item.selectedColor)&&<p className="mt-1 text-[11px] text-slate-500">
                           {[item.selectedSize,item.selectedColor].filter(Boolean).join(' · ')}
                         </p>}
-                        <p className="mt-2 text-sm font-black text-[#104d43]">{money(item.product.price * item.quantity)}</p>
+                        <p className="mt-2 text-sm font-black text-[#171717]">{money(item.product.price * item.quantity)}</p>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="inline-flex h-9 items-center overflow-hidden rounded-xl border border-slate-200 bg-white" role="group" aria-label={copy.quantity}>
                             <button type="button" disabled={item.quantity<=1} aria-label={copy.quantity+' -'}
                               onClick={()=>onUpdateQuantity(item.product.id,Math.max(1,item.quantity-1),item.selectedSize,item.selectedColor)}
-                              className="flex h-9 w-9 items-center justify-center text-[#104d43] hover:bg-[#edf5ef] disabled:opacity-30"><Minus size={15}/></button>
-                            <span className="min-w-8 px-1 text-center text-xs font-black text-[#193e38]" aria-live="polite">{item.quantity}</span>
+                              className="flex h-9 w-9 items-center justify-center text-[#171717] hover:bg-[#f5f5f4] disabled:opacity-30"><Minus size={15}/></button>
+                            <span className="min-w-8 px-1 text-center text-xs font-black text-[#292524]" aria-live="polite">{item.quantity}</span>
                             <button type="button" disabled={item.quantity>=99} aria-label={copy.quantity+' +'}
                               onClick={()=>onUpdateQuantity(item.product.id,Math.min(99,item.quantity+1),item.selectedSize,item.selectedColor)}
-                              className="flex h-9 w-9 items-center justify-center text-[#104d43] hover:bg-[#edf5ef] disabled:opacity-30"><Plus size={15}/></button>
+                              className="flex h-9 w-9 items-center justify-center text-[#171717] hover:bg-[#f5f5f4] disabled:opacity-30"><Plus size={15}/></button>
                           </div>
                           <button type="button" onClick={()=>onRemoveFromCart(item.product.id,item.selectedSize,item.selectedColor)} aria-label={copy.remove} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
                             <Trash2 size={15}/><span>{copy.remove}</span>
@@ -322,60 +322,60 @@ export default function CartDrawer({
 
               <div className="rounded-2xl border border-[#d5e7da] bg-[#eef7ef] px-4 py-4">
                 {freeShipping ? (
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#104d43]">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
                     <CheckCircle2 size={19}/>{copy.unlocked}
                   </div>
                 ) : (
                   <>
-                    <div className="mb-2 flex items-center justify-between gap-3 text-xs font-bold text-[#104d43]">
+                    <div className="mb-2 flex items-center justify-between gap-3 text-xs font-bold text-[#171717]">
                       <span>{copy.next} <strong>{money(freeDeliveryRemaining)}</strong> {copy.toFree}</span>
                       <span className="shrink-0">{Math.round(Math.min(100,subtotal/500*100))}%</span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuenow={Math.min(500,subtotal)} aria-valuemin={0} aria-valuemax={500}>
-                      <div className="h-full rounded-full bg-[#104d43] transition-all" style={{width:Math.min(100,subtotal/500*100)+'%'}}/>
+                      <div className="h-full rounded-full bg-[#171717] transition-all" style={{width:Math.min(100,subtotal/500*100)+'%'}}/>
                     </div>
                   </>
                 )}
               </div>
 
               <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-[0_5px_20px_rgba(21,61,49,.04)]">
-                <h3 className="mb-4 flex items-center gap-2 text-sm font-black text-[#193e38]"><PackageCheck size={19} className="text-[#104d43]"/>{copy.details}</h3>
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-black text-[#292524]"><PackageCheck size={19} className="text-[#171717]"/>{copy.details}</h3>
                 <div className="space-y-3 text-sm">
-                  <div className="flex justify-between gap-4 text-slate-600"><span>{copy.subtotal}</span><span dir="ltr" className="font-semibold text-[#193e38]">{money(subtotal)}</span></div>
-                  <div className="flex justify-between gap-4 text-slate-600"><span>{copy.delivery}</span><span dir="ltr" className={'font-semibold '+(freeShipping?'text-[#187851]':'text-[#193e38]')}>{freeShipping?copy.free:money(deliveryCost)}</span></div>
-                  <div className="flex justify-between gap-4 border-t border-slate-100 pt-4 text-base font-extrabold text-[#193e38]">
-                    <span>{copy.total}</span><span dir="ltr" className="text-[#104d43]">{money(total)}</span>
+                  <div className="flex justify-between gap-4 text-slate-600"><span>{copy.subtotal}</span><span dir="ltr" className="font-semibold text-[#292524]">{money(subtotal)}</span></div>
+                  <div className="flex justify-between gap-4 text-slate-600"><span>{copy.delivery}</span><span dir="ltr" className={'font-semibold '+(freeShipping?'text-[#187851]':'text-[#292524]')}>{freeShipping?copy.free:money(deliveryCost)}</span></div>
+                  <div className="flex justify-between gap-4 border-t border-slate-100 pt-4 text-base font-extrabold text-[#292524]">
+                    <span>{copy.total}</span><span dir="ltr" className="text-[#171717]">{money(total)}</span>
                   </div>
                 </div>
                 <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#f4f8f5] p-3 text-xs leading-6 text-[#47675a]">
-                  <Truck size={18} className="mt-1 shrink-0 text-[#104d43]"/>{copy.deliveryMessage}
+                  <Truck size={18} className="mt-1 shrink-0 text-[#171717]"/>{copy.deliveryMessage}
                 </div>
               </div>
 
               <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(21,61,49,.04)] sm:p-5">
                 <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf4ed] text-[#104d43]"><MapPin size={21}/></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f4] text-[#171717]"><MapPin size={21}/></span>
                   <div>
-                    <h3 className="text-sm font-black text-[#193e38]">{copy.customer}</h3>
+                    <h3 className="text-sm font-black text-[#292524]">{copy.customer}</h3>
                     <p className="mt-1 text-xs leading-6 text-slate-500">{copy.customerHelp}</p>
                   </div>
                 </div>
                 <form onSubmit={handleSubmitOrder} className="space-y-4" noValidate>
                   {formErrors.submit&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold leading-6 text-red-700">{formErrors.submit}</p>}
                   <div className="space-y-1.5">
-                    <label htmlFor="cart-fullname" className="flex items-center gap-2 text-xs font-extrabold text-[#193e38]"><UserRound size={15} className="text-[#104d43]"/>{copy.name} *</label>
+                    <label htmlFor="cart-fullname" className="flex items-center gap-2 text-xs font-extrabold text-[#292524]"><UserRound size={15} className="text-[#171717]"/>{copy.name} *</label>
                     <input id="cart-fullname" type="text" autoComplete="name" maxLength={120} value={fullName}
                       placeholder={copy.namePlaceholder} onChange={e=>handleFullNameChange(e.target.value)} className={inputClass} required aria-invalid={!!formErrors.fullName}/>
                     {formErrors.fullName&&<p role="alert" className="text-xs text-red-600">{formErrors.fullName}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="cart-phone" className="flex items-center gap-2 text-xs font-extrabold text-[#193e38]"><PhoneCall size={15} className="text-[#104d43]"/>{copy.phone} *</label>
+                    <label htmlFor="cart-phone" className="flex items-center gap-2 text-xs font-extrabold text-[#292524]"><PhoneCall size={15} className="text-[#171717]"/>{copy.phone} *</label>
                     <input id="cart-phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" maxLength={32} value={phoneNumber}
                       placeholder={copy.phonePlaceholder} onChange={e=>handlePhoneChange(e.target.value)} className={inputClass} required aria-invalid={!!formErrors.phoneNumber}/>
                     {formErrors.phoneNumber&&<p role="alert" className="text-xs text-red-600">{formErrors.phoneNumber}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="cart-city" className="flex items-center gap-2 text-xs font-extrabold text-[#193e38]"><MapPin size={15} className="text-[#104d43]"/>{copy.city} *</label>
+                    <label htmlFor="cart-city" className="flex items-center gap-2 text-xs font-extrabold text-[#292524]"><MapPin size={15} className="text-[#171717]"/>{copy.city} *</label>
                     <select id="cart-city" value={city} onChange={e=>handleCityChange(e.target.value)} className={inputClass} required aria-invalid={!!formErrors.city}>
                       <option value="" disabled>{copy.cityPlaceholder}</option>
                       {MOROCCAN_CITIES.map(item=><option key={item} value={item}>{item}</option>)}
@@ -383,31 +383,31 @@ export default function CartDrawer({
                     {formErrors.city&&<p role="alert" className="text-xs text-red-600">{formErrors.city}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="cart-address" className="flex items-center gap-2 text-xs font-extrabold text-[#193e38]"><MapPin size={15} className="text-[#104d43]"/>{copy.address} *</label>
+                    <label htmlFor="cart-address" className="flex items-center gap-2 text-xs font-extrabold text-[#292524]"><MapPin size={15} className="text-[#171717]"/>{copy.address} *</label>
                     <textarea id="cart-address" rows={2} maxLength={300} autoComplete="street-address"
                       value={deliveryAddress} placeholder={copy.addressPlaceholder} onChange={e=>handleAddressChange(e.target.value)}
                       className={inputClass+' resize-y'} required aria-invalid={!!formErrors.deliveryAddress}/>
                     {formErrors.deliveryAddress&&<p role="alert" className="text-xs text-red-600">{formErrors.deliveryAddress}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="cart-notes" className="flex items-center gap-2 text-xs font-extrabold text-[#193e38]"><MessageSquare size={15} className="text-[#104d43]"/>{copy.notes}</label>
+                    <label htmlFor="cart-notes" className="flex items-center gap-2 text-xs font-extrabold text-[#292524]"><MessageSquare size={15} className="text-[#171717]"/>{copy.notes}</label>
                     <textarea id="cart-notes" rows={2} maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)}
                       placeholder={copy.notesPlaceholder} className={inputClass+' resize-y'}/>
                   </div>
                   {formErrors.quantity&&<p role="alert" className="text-xs text-red-600">{formErrors.quantity}</p>}
                   <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-[#f8faf8] p-4">
                     <input id="cart-terms" type="checkbox" checked={acceptedTerms} onChange={e=>setAcceptedTerms(e.target.checked)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-[#104d43]"/>
+                      className="mt-1 h-4 w-4 shrink-0 accent-[#171717]"/>
                     <label htmlFor="cart-terms" className="text-xs leading-6 text-slate-600">
                       {copy.terms}{' '}
-                      <a href="/?page=cgv" className="font-bold text-[#104d43] underline underline-offset-2 hover:text-[#0b3d32]">{copy.termsLink}</a>
+                      <a href="/?page=cgv" className="font-bold text-[#171717] underline underline-offset-2 hover:text-[#0b3d32]">{copy.termsLink}</a>
                       {' '}{copy.and}{' '}
-                      <a href="/?page=returns" className="font-bold text-[#104d43] underline underline-offset-2 hover:text-[#0b3d32]">{copy.returnsLink}</a>.
+                      <a href="/?page=returns" className="font-bold text-[#171717] underline underline-offset-2 hover:text-[#0b3d32]">{copy.returnsLink}</a>.
                     </label>
                   </div>
                   <div className="sticky bottom-0 z-10 -mx-4 border-t border-[#dce9e1] bg-white/95 px-4 pb-4 pt-3 shadow-[0_-8px_24px_rgba(18,57,44,.08)] backdrop-blur sm:-mx-5 sm:px-5">
                     <button type="submit" disabled={isSubmitting}
-                      className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#104d43] px-5 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#0b3931] focus:outline-none focus:ring-4 focus:ring-[#104d43]/20 disabled:cursor-wait disabled:opacity-60">
+                      className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#292524] focus:outline-none focus:ring-4 focus:ring-[#171717]/20 disabled:cursor-wait disabled:opacity-60">
                       {isSubmitting?<LoaderCircle size={18} className="animate-spin"/>:<CheckCircle2 size={19}/>}
                       {isSubmitting?copy.processing:copy.confirm} <span dir="ltr" className="ms-auto font-extrabold">{!isSubmitting&&money(total)}</span>
                     </button>
