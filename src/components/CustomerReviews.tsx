@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Star, Quote } from 'lucide-react';
 import type { Language, Product } from '../types';
 
@@ -17,10 +17,11 @@ interface ReviewEntry {
 
 export default function CustomerReviews({ language, products }: CustomerReviewsProps) {
   const [reviews, setReviews] = useState<ReviewEntry[]>([]);
-  const eligible = useMemo(() => products.filter(product => product.isActive !== false && product.reviewsCount > 0).slice(0, 24), [products]);
+  const reviewProductsJson = JSON.stringify(products.filter(product => product.isActive !== false && product.reviewsCount > 0).slice(0, 24).map(product => ({ id: product.id, name: product.name })));
 
   useEffect(() => {
     let active = true;
+    const eligible = JSON.parse(reviewProductsJson) as Array<{id:string;name:{fr:string;ar:string;en:string}}>;
     if (!eligible.length) {
       setReviews([]);
       return () => { active = false; };
@@ -49,7 +50,7 @@ export default function CustomerReviews({ language, products }: CustomerReviewsP
     });
 
     return () => { active = false; };
-  }, [eligible, language]);
+  }, [reviewProductsJson, language]);
 
   if (!reviews.length) return null;
 
