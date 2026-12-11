@@ -31,7 +31,7 @@ export default function CustomerReviews({ language, products }: CustomerReviewsP
       try {
         const response = await fetch(`/api/products/${encodeURIComponent(product.id)}/reviews`);
         if (!response.ok) return [];
-        const data = await response.json();
+        const data: any = await response.json();
         if (!Array.isArray(data?.reviews)) return [];
         return data.reviews
           .filter((review: any) => review?.verified === true && Number(review.rating) >= 4 && typeof review.comment === 'string' && review.comment.trim())
