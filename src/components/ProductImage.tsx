@@ -11,6 +11,7 @@ interface ProductImageProps {
   loading?: 'lazy' | 'eager';
   language?: Language;
   onError?: () => void;
+  onClick?: () => void;
 }
 
 export default function ProductImage({
@@ -21,7 +22,8 @@ export default function ProductImage({
   containerClassName = 'aspect-[4/3] w-full overflow-hidden bg-[#0b1528] relative',
   loading = 'lazy',
   language = 'fr',
-  onError
+  onError,
+  onClick
 }: ProductImageProps) {
   const [currentSrc, setCurrentSrc] = useState(src);
   const [isUsingFallback, setIsUsingFallback] = useState(false);
@@ -100,6 +102,11 @@ export default function ProductImage({
       onError={handleImageError}
       className={className}
       referrerPolicy="no-referrer"
+      onClick={onClick}
+      onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(); } } : undefined}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? alt : undefined}
     />
   );
 }
