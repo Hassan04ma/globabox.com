@@ -13,87 +13,87 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
 
   const content = {
     fr: {
-      tag: "SERVICE DE LIVRAISON OFFICIEL MAROC",
-      title: "Expédition Sécurisée & Rapide à Domicile",
-      desc: "Nous expédions vos colis avec le plus grand soin depuis notre point d'expédition pour garantir une livraison sans soucis.",
+      tag: "LIVRAISON AU MAROC",
+      title: "Livraison organisée avec paiement à réception",
+      desc: "Les modalités et le délai estimé sont confirmés avec vous avant l’expédition.",
       items: [
         {
           icon: <Clock className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "Livraison selon la destination",
-          desc: "Les délais de livraison sont confirmés lors de la validation de votre commande."
+          title: "Délai confirmé selon la destination",
+          desc: "Le délai estimé est confirmé avec vous avant l’expédition."
         },
         {
           icon: <Truck className="w-5 h-5 text-orange-500 shrink-0" />,
           title: "Toutes les villes desservies",
-          desc: "Casablanca, Rabat, Marrakech, Agadir, Tanger, Fès, Meknès, Oujda, Laâyoune, etc. et centres limitrophes."
+          desc: "Delivery availability is confirmed for your destination before dispatch."
         },
         {
           icon: <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0" />,
           title: "Paiement à la livraison",
-          desc: "Aucun paiement en ligne requis. Vous payez en toute sécurité en espèces lors de la réception de votre colis."
+          desc: "Aucun paiement en ligne requis : le règlement se fait à la réception de la commande."
         },
         {
           icon: <Send className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "Confirmation par appel ou WhatsApp",
-          desc: "Après votre commande, notre service client valide rapidement vos détails par appel vocal ou message WhatsApp."
+          title: "Confirmation par téléphone ou WhatsApp",
+          desc: "Après votre commande, notre équipe vous contacte pour confirmer les informations avant expédition."
         }
       ],
       supportLabel: "Support direct par Téléphone & WhatsApp :",
       supportTitle: "CONSEILS OU COMMANDES ?"
     },
     ar: {
-      tag: "خدمة التوصيل الرسمية بالمغرب",
-      title: "شحن آمن وضمان كامل حتى باب منزلك",
-      desc: "نقوم بتجهيز وشحن طلبياتكم بكل عناية من مستودعنا المركزي بالدار البيضاء لضمان وصولها سليمة.",
+      tag: "التوصيل داخل المغرب",
+      title: "توصيل داخل المغرب مع الدفع عند الاستلام",
+      desc: "كنأكدو معاك تفاصيل التوصيل والمدة المتوقعة حسب المدينة قبل إرسال الطلب.",
       items: [
         {
           icon: <Clock className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "توصيل خلال 24/48 ساعة حسب المدينة",
-          desc: "شحن سريع لجميع الطلبيات. التوصيل في غضون 24 ساعة للدار البيضاء والرباط، و48 ساعة كأقصى حد لباقي المدن."
+          title: "مدة التوصيل حسب المدينة",
+          desc: "كنحددو معاك المدة المتوقعة حسب المدينة قبل إرسال الطلب."
         },
         {
           icon: <Truck className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "تغطية شاملة لجميع المدن المغربية",
-          desc: "الدار البيضاء، الرباط، مراكش، أكادير، طنجة، فاس، مكناس، وجدة، العيون وغيرها من المناطق."
+          title: "التوصيل حسب المدينة",
+          desc: "كنأكدو معاك إمكانية التوصيل للمدينة والعنوان ديالك قبل الإرسال."
         },
         {
           icon: <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0" />,
           title: "الدفع عند الاستلام نقداً",
-          desc: "لا داعي للدفع المسبق عبر الإنترنت. ادفع نقداً بأمان للموزع بعد استلام ومعاينة طلبيتك."
+          desc: "لا حاجة للدفع المسبق عبر الإنترنت؛ خلّص نقداً عند استلام الطلب."
         },
         {
           icon: <Send className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "تأكيد فوري عبر اتصال أو واتساب",
-          desc: "بعد تقديم طلبك، يتصل بك فريقنا هاتفياً أو عبر واتساب لتأكيد معلومات التوصيل والعنوان."
+          title: "تأكيد الطلب عبر الهاتف أو واتساب",
+          desc: "بعد الطلب، كيتواصل معاك الفريق عبر الهاتف أو واتساب لتأكيد معلومات التوصيل."
         }
       ],
       supportLabel: "الدعم المباشر عبر الهاتف والواتساب :",
       supportTitle: "استفسار أو طلب مباشر؟"
     },
     en: {
-      tag: "OFFICIAL MOROCCO SHIPPING SERVICE",
-      title: "Secure & Swift Courier Delivery Directly to Your Door",
-      desc: "Your packages are inspected and shipped with utmost care from our dispatch location.",
+      tag: "DELIVERY ACROSS MOROCCO",
+      title: "Delivery Across Morocco, Pay on Receipt",
+      desc: "Delivery options and the estimated timing are confirmed with you before dispatch.",
       items: [
         {
           icon: <Clock className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "Delivery timing by destination",
+          title: "Timing confirmed by destination",
           desc: "We confirm delivery timings before dispatch."
         },
         {
           icon: <Truck className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "All cities & provinces covered",
-          desc: "Casablanca, Rabat, Marrakech, Agadir, Tanger, Fès, Meknès, Oujda, Laâyoune, etc."
+          title: "Delivery options by destination",
+          desc: "Delivery availability is confirmed for your destination before dispatch."
         },
         {
           icon: <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0" />,
           title: "Cash on delivery (COD)",
-          desc: "No online payment or deposit needed. Pay safely in cash to the courier only when you receive your box."
+          desc: "No online payment is required; pay in cash when your order is delivered."
         },
         {
           icon: <Send className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "Confirmation by call or WhatsApp",
-          desc: "Every order is verified immediately via voice phone call or WhatsApp before dispatching."
+          title: "Order confirmation by phone or WhatsApp",
+          desc: "Our team contacts you by phone or WhatsApp to confirm order details before dispatch."
         }
       ],
       supportLabel: "Live support via Phone & WhatsApp:",
