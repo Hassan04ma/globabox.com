@@ -24,8 +24,8 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
         },
         {
           icon: <Truck className="w-5 h-5 text-orange-500 shrink-0" />,
-          title: "Toutes les villes desservies",
-          desc: "Delivery availability is confirmed for your destination before dispatch."
+          title: "Couverture selon la destination",
+          desc: "La disponibilité de la livraison est confirmée selon votre destination avant l’expédition."
         },
         {
           icon: <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0" />,
