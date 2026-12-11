@@ -15,6 +15,8 @@ interface ProductDetailModalProps {
   onAddToCart: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string) => void;
   onInstantCheckout: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string) => void;
   onWhatsAppOrder?: (params: any) => void;
+  allProducts?: Product[];
+  onSelectProduct?: (product: Product) => void;
 }
 
 export default function ProductDetailModal({
@@ -24,6 +26,8 @@ export default function ProductDetailModal({
   onAddToCart,
   onInstantCheckout,
   onWhatsAppOrder,
+  allProducts = [],
+  onSelectProduct,
 }: ProductDetailModalProps) {
   if (!product) return null;
 
@@ -186,11 +190,11 @@ Merci de confirmer la disponibilité et la livraison.`;
   return (
     <div
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-sm shadow-2xl flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 overflow-y-auto bg-white shadow-2xl"
     >
-      <div className="relative w-full max-w-5xl bg-white border border-slate-200 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[94vh] flex flex-col">
+      <div className="relative mx-auto min-h-screen w-full max-w-[1440px] bg-white flex flex-col">
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 shrink-0 bg-white">
+        <div className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8 py-4 border-b border-slate-200 shrink-0 bg-white/95 backdrop-blur">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#104d43]" aria-hidden="true" />
             <span className="text-xs uppercase font-extrabold tracking-widest text-[#0B1528] font-sans">
@@ -206,12 +210,12 @@ Merci de confirmer la disponibilité et la livraison.`;
         </div>
 
         {/* Modal Body Container */}
-        <div className="p-5 md:p-6 overflow-y-auto flex-1 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="p-4 sm:p-6 lg:p-8 overflow-visible flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-6 lg:gap-10">
           
           {/* Left Side: Images Section */}
           <div className="space-y-4">
             {/* Main Stage Image */}
-            <div className="aspect-[4/3] rounded-2xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center relative group">
+            <div className="aspect-[4/3] lg:aspect-[5/4] rounded-2xl sm:rounded-3xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center relative group">
               <ProductImage
                 src={selectedImage}
                 fallbackSrc={getFallbackForImage(selectedImage)}
@@ -334,9 +338,18 @@ Merci de confirmer la disponibilité et la livraison.`;
               </div>
 
               {/* Title */}
-              <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight leading-snug">
-                {product.name[language]}
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
+                <span className="rounded-full bg-slate-100 px-3 py-1">{product.category.replace(/[_-]+/g, ' ')}</span>
+                {product.subcategory && <span className="rounded-full bg-slate-100 px-3 py-1">{product.subcategory.replace(/[_-]+/g, ' ')}</span>}
+              </div>
+              <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-black text-slate-900 tracking-tight leading-snug">
+                {product.name[language] || product.name.fr}
               </h2>
+              {!!product.tags?.length && (
+                <div className="mt-3 flex flex-wrap gap-1.5" aria-label={language === 'ar' ? 'كلمات مفتاحية' : language === 'en' ? 'Product tags' : 'Mots-clés'}>
+                  {product.tags.slice(0, 8).map(tag => <span key={tag} className="rounded-full border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-500">#{tag}</span>)}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => document.getElementById('product-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
@@ -647,6 +660,44 @@ Merci de confirmer la disponibilité et la livraison.`;
           </div>
 
         </div>
+        {(() => {
+          const candidates = allProducts.filter(candidate => {
+            if (candidate.id === product.id || candidate.isActive === false || candidate.inStock === false || candidate.stockStatus === 'out_of_stock') return false;
+            const sameCategory = candidate.category === product.category;
+            const sameSubcategory = !!product.subcategory && candidate.subcategory === product.subcategory;
+            const productTags = new Set((product.tags || []).map(tag => tag.toLowerCase()));
+            const sharedTag = (candidate.tags || []).some(tag => productTags.has(tag.toLowerCase()));
+            return sameCategory || sameSubcategory || sharedTag;
+          }).sort((a, b) => {
+            const score = (candidate: Product) => (candidate.subcategory && candidate.subcategory === product.subcategory ? 5 : 0) + (candidate.category === product.category ? 3 : 0) + (candidate.tags || []).filter(tag => (product.tags || []).some(current => current.toLowerCase() === tag.toLowerCase())).length;
+            return score(b) - score(a);
+          }).slice(0, 6);
+          if (!candidates.length) return null;
+          return (
+            <section className="px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14" aria-label={language === 'ar' ? 'منتجات مشابهة' : language === 'en' ? 'You may also like' : 'Produits similaires'}>
+              <div className="mb-5 flex items-end justify-between gap-3 border-t border-slate-200 pt-7">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#176b5c]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
+                  <h3 className="mt-1 text-xl sm:text-2xl font-black text-slate-900">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
+                </div>
+                <span className="text-xs font-semibold text-slate-400">{candidates.length} / 6</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:gap-4">
+                {candidates.map(relatedProduct => (
+                  <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start transition hover:-translate-y-0.5 hover:border-[#176b5c]/40 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b5c]">
+                    <div className="aspect-square overflow-hidden bg-slate-100">
+                      <ProductImage src={relatedProduct.image} fallbackSrc={relatedProduct.fallbackImage} alt={relatedProduct.name[language] || relatedProduct.name.fr} loading="lazy" language={language} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" containerClassName="h-full w-full" />
+                    </div>
+                    <div className="p-2.5 sm:p-3">
+                      <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-slate-800">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
+                      <p className="mt-2 text-sm font-black text-[#104d43]">{relatedProduct.price} DH</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
       </div>
     </div>
   );
