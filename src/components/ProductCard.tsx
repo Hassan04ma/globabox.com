@@ -22,10 +22,10 @@ export default function ProductCard({ product, language, onViewDetails }: Produc
 
   return (
     <article id={`product-card-${product.id}`} dir={isRtl ? 'rtl' : 'ltr'}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-[#e8eee9] bg-white shadow-[0_3px_16px_rgba(20,55,43,.045)] transition duration-300 hover:-translate-y-1 hover:border-[#c6d9cd] hover:shadow-[0_16px_35px_rgba(20,55,43,.12)]">
+      className="group flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-[#e7e5e4] bg-white shadow-[0_3px_16px_rgba(23,23,23,.045)] transition duration-300 hover:-translate-y-1 hover:border-[#d6d3d1] hover:shadow-[0_16px_35px_rgba(23,23,23,.12)]">
       <button type="button" onClick={() => onViewDetails(product)}
         aria-label={`${t('btnViewingProduct')}: ${product.name[language] || product.name.fr || ''}`}
-        className="relative block w-full overflow-hidden bg-[#f8faf8] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#104d43]">
+        className="relative block w-full overflow-hidden bg-[#f7f7f5] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#171717]">
         <div className="aspect-square w-full overflow-hidden p-2 sm:p-3">
           <ProductImage src={product.image} fallbackSrc={product.fallbackImage}
             alt={product.name[language] || product.name.fr || 'GLOBABOX product'} loading="lazy"
@@ -33,20 +33,20 @@ export default function ProductCard({ product, language, onViewDetails }: Produc
             containerClassName="h-full w-full"/>
         </div>
         {discountPercent > 0 && <span className="absolute start-3 top-3 rounded-full bg-[#b94735] px-3 py-1.5 text-[10px] font-black tracking-wide text-white shadow-sm">-{discountPercent}%</span>}
-        <span className="absolute bottom-3 end-3 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-white/95 text-[#17483c] opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><ArrowUpRight size={17}/></span>
+        <span className="absolute bottom-3 end-3 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-white/95 text-[#171717] opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><ArrowUpRight size={17}/></span>
       </button>
 
       <div className="flex flex-1 flex-col gap-2.5 p-3 sm:p-4">
         <button type="button" onClick={() => onViewDetails(product)}
-          className="min-h-[2.7rem] text-start text-[13px] font-semibold leading-5 text-[#263d35] line-clamp-2 transition-colors hover:text-[#0e5949] focus-visible:outline-none focus-visible:underline sm:text-sm">
+          className="min-h-[2.7rem] text-start text-[13px] font-semibold leading-5 text-[#292524] line-clamp-2 transition-colors hover:text-[#171717] focus-visible:outline-none focus-visible:underline sm:text-sm">
           {product.name[language] || product.name.fr}
         </button>
-        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-[#edf1ed] pt-3">
-          <span className="text-lg font-black tracking-tight text-[#123f34] sm:text-xl">{product.price.toLocaleString('fr-MA')} <small className="text-[11px] font-bold">DH</small></span>
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-[#e7e5e4] pt-3">
+          <span className="text-lg font-black tracking-tight text-[#171717] sm:text-xl">{product.price.toLocaleString('fr-MA')} <small className="text-[11px] font-bold">DH</small></span>
           {discountPercent > 0 && product.originalPrice && <del className="text-xs font-medium text-slate-400">{product.originalPrice.toLocaleString('fr-MA')} DH</del>}
         </div>
         <button type="button" onClick={() => onViewDetails(product)}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#edf5ef] px-3 py-2 text-xs font-extrabold text-[#17483c] transition-colors hover:bg-[#104d43] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#104d43] focus-visible:ring-offset-2">
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#f5f5f4] px-3 py-2 text-xs font-extrabold text-[#171717] transition-colors hover:bg-[#171717] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171717] focus-visible:ring-offset-2">
           <ShoppingBag size={15}/>{language === 'ar' ? 'اكتشف المنتج' : language === 'en' ? 'View product' : 'Voir le produit'}
         </button>
       </div>
