@@ -19,17 +19,17 @@ export default function FreeDeliverySection({ language }: FreeDeliverySectionPro
       cities: ["Casablanca", "Rabat", "Marrakech", "Agadir", "Tanger", "Fès", "Meknès", "Oujda", "Laâyoune", "Et partout au Maroc"],
       stats: [
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "0 DH de frais de livraison",
           sub: "Pour tous les articles éligibles"
         },
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "Paiement à réception",
           sub: "Payez cash après avoir vérifié le colis"
         },
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "Expédition après confirmation",
           sub: "Traitement ultra-rapide"
         }
@@ -61,17 +61,17 @@ export default function FreeDeliverySection({ language }: FreeDeliverySectionPro
       cities: ["الدار البيضاء", "الرباط", "مراكش", "أكادير", "طنجة", "فاس", "مكناس", "وجدة", "العيون", "وجميع المدن الأخرى المغربية"],
       stats: [
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "0 درهم رسوم شحن",
           sub: "لكافة الطلبات المؤهلة والباقات"
         },
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "الدفع كاش عند الاستلام",
           sub: "افحص طلبيتك بيدك أولاً ثم ادفع"
         },
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "مستعد للشحن خلال 24 ساعة",
           sub: "خروج فوري وتتبع مباشر"
         }
@@ -103,17 +103,17 @@ export default function FreeDeliverySection({ language }: FreeDeliverySectionPro
       cities: ["Casablanca", "Rabat", "Marrakech", "Agadir", "Tanger", "Fes", "Meknes", "Oujda", "Laayoune", "And anywhere in Morocco"],
       stats: [
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "0 DH Shipping Fees",
           sub: "On all qualifying orders and packs"
         },
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "Cash on Delivery",
           sub: "Verify first and pay only when physically secure"
         },
         {
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          icon: <CheckCircle className="w-5 h-5 text-orange-500" />,
           label: "Dispatched after confirmation",
           sub: "Ultra express handling"
         }
@@ -150,13 +150,13 @@ export default function FreeDeliverySection({ language }: FreeDeliverySectionPro
       <div className="bg-gradient-to-br from-[#0c1626] to-[#12233f] text-white rounded-3xl p-6 sm:p-10 shadow-2xl relative overflow-hidden border border-blue-900/40">
         {/* Absolute glowing orbs */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute bottom-0 right-0 w-80 h-80 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
  
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           
           {/* Main Info */}
           <div className="lg:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase px-3 py-1.5 rounded-full tracking-wider border border-emerald-500/10">
+            <div className="inline-flex items-center gap-2 bg-orange-500/20 text-orange-400 text-[10px] font-bold uppercase px-3 py-1.5 rounded-full tracking-wider border border-orange-500/10">
               <Truck className="w-3.5 h-3.5 animate-bounce" />
               <span>{current.badge}</span>
             </div>
@@ -173,7 +173,7 @@ export default function FreeDeliverySection({ language }: FreeDeliverySectionPro
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-4">
               {current.stats.map((stat, idx) => (
                 <div key={idx} className="bg-white/5 border border-white/10 rounded-xl p-3 flex flex-col justify-between">
-                  <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-xs">
+                  <div className="flex items-center gap-1.5 text-orange-400 font-bold text-xs">
                     {stat.icon}
                     <span>{stat.label}</span>
                   </div>
