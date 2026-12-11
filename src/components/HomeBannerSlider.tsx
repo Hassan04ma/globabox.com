@@ -72,7 +72,7 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
 
   return (
     <section className="w-full px-3 pb-5 pt-5 sm:px-5 lg:px-8 lg:pb-7" dir={rtl ? 'rtl' : 'ltr'} aria-label="GLOBABOX featured collections">
-      <div className="relative isolate mx-auto max-w-[1680px] overflow-hidden rounded-[28px] bg-[#171717] shadow-[0_22px_65px_rgba(15,55,45,.16)] sm:rounded-[34px]">
+      <div className="relative isolate mx-auto max-w-[1680px] overflow-hidden rounded-[28px] bg-[#171717] shadow-[0_22px_65px_rgba(23,23,23,.16)] sm:rounded-[34px]">
         <div className="pointer-events-none absolute -start-28 -top-32 h-96 w-96 rounded-full bg-[#f97316]/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 end-1/4 h-96 w-96 rounded-full bg-[#f97316]/20 blur-3xl" />
         <div key={slide.id} className="relative grid min-h-[620px] grid-cols-1 items-center gap-8 px-5 py-7 sm:px-8 sm:py-9 lg:min-h-[570px] lg:grid-cols-[.88fr_1.12fr] lg:gap-10 lg:px-12 lg:py-10 xl:px-16">
@@ -86,7 +86,7 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
             </h1>
             <p className="mt-6 max-w-[530px] text-sm leading-7 text-white/75 sm:text-base sm:leading-8">{copy.description}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <button type="button" onClick={onShopAll} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f97316] px-5 py-3 text-sm font-extrabold text-[#171717] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-[#ffdf8c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <button type="button" onClick={onShopAll} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f97316] px-5 py-3 text-sm font-extrabold text-[#171717] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-[#fb923c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <ShoppingBag size={18} />{copy.primary}<ArrowDownRight size={17} className={rtl ? 'rotate-90' : ''}/>
               </button>
               <button type="button" onClick={() => go(slide.categories[0])} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:border-white/60 hover:bg-white/10">
@@ -126,9 +126,9 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
         </div>
       </div>
       <div className="mx-auto mt-4 grid max-w-[1680px] grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-[#e7e5e4] bg-white px-4 py-3 text-xs font-bold text-[#292524] shadow-[0_3px_15px_rgba(18,55,43,.035)]"><Truck size={19}/>{rtl ? 'التوصيل داخل المغرب' : language === 'en' ? 'Delivery across Morocco' : 'Livraison au Maroc'}</div>
-        <div className="flex items-center gap-3 rounded-2xl border border-[#e7e5e4] bg-white px-4 py-3 text-xs font-bold text-[#292524] shadow-[0_3px_15px_rgba(18,55,43,.035)]"><Banknote size={19}/>{rtl ? 'الدفع عند الاستلام' : language === 'en' ? 'Cash on delivery' : 'Paiement à la livraison'}</div>
-        <div className="flex items-center gap-3 rounded-2xl border border-[#e7e5e4] bg-white px-4 py-3 text-xs font-bold text-[#292524] shadow-[0_3px_15px_rgba(18,55,43,.035)]"><PackageCheck size={19}/>{rtl ? 'مصاريف التوصيل واضحة' : language === 'en' ? 'Clear delivery fees' : 'Frais de livraison clairs'}</div>
+        <div className="flex items-center gap-3 rounded-2xl border border-[#e7e5e4] bg-white px-4 py-3 text-xs font-bold text-[#292524] shadow-[0_3px_15px_rgba(23,23,23,.035)]"><Truck size={19}/>{rtl ? 'التوصيل داخل المغرب' : language === 'en' ? 'Delivery across Morocco' : 'Livraison au Maroc'}</div>
+        <div className="flex items-center gap-3 rounded-2xl border border-[#e7e5e4] bg-white px-4 py-3 text-xs font-bold text-[#292524] shadow-[0_3px_15px_rgba(23,23,23,.035)]"><Banknote size={19}/>{rtl ? 'الدفع عند الاستلام' : language === 'en' ? 'Cash on delivery' : 'Paiement à la livraison'}</div>
+        <div className="flex items-center gap-3 rounded-2xl border border-[#e7e5e4] bg-white px-4 py-3 text-xs font-bold text-[#292524] shadow-[0_3px_15px_rgba(23,23,23,.035)]"><PackageCheck size={19}/>{rtl ? 'مصاريف التوصيل واضحة' : language === 'en' ? 'Clear delivery fees' : 'Frais de livraison clairs'}</div>
       </div>
     </section>
   );
