@@ -2,7 +2,7 @@ name: Verify Cloudflare build
 on:
   pull_request:
   push:
-    branches: [security-and-import-prep]
+    branches: [main, security-and-import-prep]
 jobs:
   build:
     runs-on: ubuntu-latest
