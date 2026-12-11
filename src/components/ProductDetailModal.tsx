@@ -35,6 +35,7 @@ export default function ProductDetailModal({
   const [selectedImage, setSelectedImage] = useState<string>(product.image);
   const [quantity, setQuantity] = useState<number>(1);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -222,8 +223,9 @@ Merci de confirmer la disponibilité et la livraison.`;
                 alt={`${product.name[language] || product.name.fr || ''} | ${product.category} | ${product.price} MAD - Globabox`}
                 loading="eager"
                 language={language}
-                className="w-full h-full object-cover select-none"
-                containerClassName="aspect-[4/3] w-full"
+                className="w-full h-full object-contain select-none cursor-zoom-in"
+                containerClassName="aspect-square w-full bg-white"
+                onClick={() => setZoomOpen(true)}
                 onError={() => {
                   setFailedImages((prev) => ({ ...prev, [selectedImage]: true }));
                 }}
@@ -276,8 +278,8 @@ Merci de confirmer la disponibilité et la livraison.`;
                       alt={`${product.name[language] || product.name.fr || ''} | ${product.category} | ${product.price} MAD - Galerie ${idx + 1}`}
                       loading="lazy"
                       language={language}
-                      className="w-full h-full object-cover"
-                      containerClassName="aspect-square w-full"
+                      className="w-full h-full object-contain bg-white"
+                      containerClassName="aspect-square w-full bg-white"
                       onError={() => {
                         setFailedImages((prev) => ({ ...prev, [img]: true }));
                       }}
@@ -671,7 +673,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           }).sort((a, b) => {
             const score = (candidate: Product) => (candidate.subcategory && candidate.subcategory === product.subcategory ? 5 : 0) + (candidate.category === product.category ? 3 : 0) + (candidate.tags || []).filter(tag => (product.tags || []).some(current => current.toLowerCase() === tag.toLowerCase())).length;
             return score(b) - score(a);
-          }).slice(0, 6);
+          });
           if (!candidates.length) return null;
           return (
             <section className="px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14" aria-label={language === 'ar' ? 'منتجات مشابهة' : language === 'en' ? 'You may also like' : 'Produits similaires'}>
@@ -680,13 +682,13 @@ Merci de confirmer la disponibilité et la livraison.`;
                   <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#176b5c]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
                   <h3 className="mt-1 text-xl sm:text-2xl font-black text-slate-900">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
                 </div>
-                <span className="text-xs font-semibold text-slate-400">{candidates.length} / 6</span>
+                <span className="text-xs font-semibold text-slate-400">{candidates.length}</span>
               </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:gap-4">
+              <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:gap-4">
                 {candidates.map(relatedProduct => (
-                  <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start transition hover:-translate-y-0.5 hover:border-[#176b5c]/40 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b5c]">
+                  <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group w-[46%] min-w-[46%] snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white text-start transition hover:-translate-y-0.5 hover:border-[#176b5c]/40 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b5c] sm:w-[30%] sm:min-w-[30%] lg:w-[18%] lg:min-w-[18%]">
                     <div className="aspect-square overflow-hidden bg-slate-100">
-                      <ProductImage src={relatedProduct.image} fallbackSrc={relatedProduct.fallbackImage} alt={relatedProduct.name[language] || relatedProduct.name.fr} loading="lazy" language={language} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" containerClassName="h-full w-full" />
+                      <ProductImage src={relatedProduct.image} fallbackSrc={relatedProduct.fallbackImage} alt={relatedProduct.name[language] || relatedProduct.name.fr} loading="lazy" language={language} className="h-full w-full object-contain bg-white transition duration-300 group-hover:scale-[1.03]" containerClassName="h-full w-full" />
                     </div>
                     <div className="p-2.5 sm:p-3">
                       <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-slate-800">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
@@ -699,6 +701,25 @@ Merci de confirmer la disponibilité et la livraison.`;
           );
         })()}
       </div>
+      {zoomOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/95 p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === 'ar' ? 'تكبير صورة المنتج' : language === 'en' ? 'Product image zoom' : 'Zoom sur le produit'}
+          onClick={() => setZoomOpen(false)}
+        >
+          <button type="button" onClick={() => setZoomOpen(false)} className="absolute right-4 top-4 z-10 rounded-full bg-white/15 p-3 text-white hover:bg-white/25" aria-label="Close image zoom"><X size={24}/></button>
+          {visibleGallery.length > 1 && (
+            <>
+              <button type="button" onClick={(event) => { event.stopPropagation(); handlePrevImage(); }} className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/15 p-3 text-white hover:bg-white/25" aria-label="Previous image"><ChevronLeft size={26}/></button>
+              <button type="button" onClick={(event) => { event.stopPropagation(); handleNextImage(); }} className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/15 p-3 text-white hover:bg-white/25" aria-label="Next image"><ChevronRight size={26}/></button>
+            </>
+          )}
+          <img src={selectedImage} alt={product.name[language] || product.name.fr} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] max-w-[92vw] select-none object-contain" />
+          <p className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-xs text-white">{language === 'ar' ? 'اضغط خارج الصورة للإغلاق' : language === 'en' ? 'Click outside to close' : 'Cliquez à l’extérieur pour fermer'}</p>
+        </div>
+      )}
     </div>
   );
 function ProductReviews({ productId, product, language }: { productId: string; product: Product; language: Language }) {
