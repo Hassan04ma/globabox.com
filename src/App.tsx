@@ -1034,20 +1034,20 @@ Merci de confirmer la disponibilité et la livraison.`;
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-[#f6f8f6] p-1">
               <button type="button" onClick={() => setFilterType('all')}
                 aria-pressed={filterType==='all'}
-                className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='all'?'bg-[#104d43] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
+                className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='all'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
                 {t('filterAll')}
               </button>
               {activeProducts.some(p=>p.bestSeller) && (
                 <button type="button" onClick={() => setFilterType('bestsellers')}
                   aria-pressed={filterType==='bestsellers'}
-                  className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='bestsellers'?'bg-[#104d43] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
+                  className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='bestsellers'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
                   {t('filterBestSellers')}
                 </button>
               )}
               {activeProducts.some(p=>p.newArrival) && (
                 <button type="button" onClick={() => setFilterType('newarrivals')}
                   aria-pressed={filterType==='newarrivals'}
-                  className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='newarrivals'?'bg-[#104d43] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
+                  className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='newarrivals'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
                   {t('filterNewArrivals')}
                 </button>
               )}
@@ -1056,7 +1056,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               <span>{language==='ar'?'ترتيب':language==='en'?'Sort by':'Trier'}</span>
               <select value={sortOption} onChange={e=>setSortOption(e.target.value as typeof sortOption)}
                 aria-label={language==='ar'?'ترتيب المنتجات':'Sort products'}
-                className="max-w-[175px] bg-transparent py-2 text-xs font-semibold text-[#104d43] outline-none">
+                className="max-w-[175px] bg-transparent py-2 text-xs font-semibold text-[#171717] outline-none">
                 <option value="newest">{language==='ar'?'الأحدث':language==='en'?'Newest':'Nouveautés'}</option>
                 <option value="price_low_high">{language==='ar'?'الثمن: من الأقل للأعلى':language==='en'?'Price: low to high':'Prix croissant'}</option>
                 <option value="price_high_low">{language==='ar'?'الثمن: من الأعلى للأقل':language==='en'?'Price: high to low':'Prix décroissant'}</option>
@@ -1099,7 +1099,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                   setSearchTerm('');
                   setFilterType('all');
                 }}
-                className="mt-6 rounded-xl bg-[#104d43] px-5 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#0c3730]">
+                className="mt-6 rounded-xl bg-[#171717] px-5 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#292524]">
                 {language === 'ar' ? 'عرض جميع المنتجات' : language === 'en' ? 'View all products' : 'Voir tous les produits'}
               </button>
             )}
@@ -1266,7 +1266,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           onClick={() => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})}
           aria-label={language === 'ar' ? 'الرجوع لأعلى الصفحة' : language === 'en' ? 'Back to top' : 'Retour en haut'}
           title={language === 'ar' ? 'الرجوع للفوق' : language === 'en' ? 'Back to top' : 'Retour en haut'}
-          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#b9dbc7] bg-[#104d43] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#0b382f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#104d43] sm:bottom-24 sm:end-7">
+          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#b9dbc7] bg-[#171717] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#292524] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717] sm:bottom-24 sm:end-7">
           <ArrowUp size={21} strokeWidth={2.5}/>
         </button>
       )}
