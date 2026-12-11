@@ -346,7 +346,8 @@ Merci de confirmer la disponibilité et la livraison.`;
               </div>
               <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-black text-slate-900 tracking-tight leading-snug">
                 {product.name[language] || product.name.fr}
-              </h2>\n              <button
+              </h2>
+              <button
                 type="button"
                 onClick={() => document.getElementById('product-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
                 className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#f97316] hover:text-[#171717] underline underline-offset-2"
