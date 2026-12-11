@@ -1169,6 +1169,11 @@ Merci de confirmer la disponibilité et la livraison.`;
             onAddToCart={handleAddToCart}
             onInstantCheckout={handleInstantCheckout}
             onWhatsAppOrder={handleWhatsAppOrderSubmit}
+            allProducts={products}
+            onSelectProduct={(relatedProduct) => {
+              setSelectedProduct(relatedProduct);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
       </Suspense>
