@@ -106,9 +106,9 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
   return (
     <section 
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 my-6"
+      className="w-full max-w-none px-0 py-4 my-6"
     >
-      <div className="bg-gradient-to-br from-slate-900 to-[#101D35] text-white rounded-3xl p-6 sm:p-8 md:p-10 shadow-xl border border-slate-800 relative overflow-hidden">
+      <div className="bg-gradient-to-br from-slate-900 to-[#101D35] text-white rounded-none sm:rounded-2xl p-6 sm:p-8 md:p-10 shadow-xl border border-slate-800 relative overflow-hidden">
         
         {/* Subtle glowing backgrounds */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-orange-600/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
