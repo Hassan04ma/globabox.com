@@ -258,7 +258,7 @@ export default function ProductFilters({
           <div className="relative z-35 shrink-0">
             <button
               onClick={() => setIsAllCategoriesOpen(!isAllCategoriesOpen)}
-              className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-extrabold rounded-full bg-[#104d43] text-white border border-[#25776b] hover:bg-teal-700 hover:text-white hover:border-teal-700 transition-all duration-300 cursor-pointer whitespace-nowrap group font-sans shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-extrabold rounded-full bg-[#171717] text-white border border-[#25776b] hover:bg-teal-700 hover:text-white hover:border-teal-700 transition-all duration-300 cursor-pointer whitespace-nowrap group font-sans shadow-sm"
             >
               <Grid size={11} className="text-white group-hover:text-white transition-colors" />
               <span>{language === 'ar' ? 'جميع الفئات' : (language === 'en' ? 'All categories' : 'Toutes les catégories')}</span>
@@ -301,7 +301,7 @@ export default function ProductFilters({
                     className={`col-span-1 min-h-[44px] px-3.5 rounded-xl border transition-all flex items-center justify-center gap-2 text-xs md:text-[13px] font-extrabold cursor-pointer ${
                       selectedCategory === ''
                         ? 'bg-teal-700 text-white border-teal-700 shadow-md shadow-teal-700/30'
-                        : 'bg-[#edf5f2] text-white border-[#c8ddd5] hover:bg-[#dcece5] hover:border-teal-700/40 hover:text-white'
+                        : 'bg-[#f5f5f4] text-white border-[#c8ddd5] hover:bg-[#dcece5] hover:border-teal-700/40 hover:text-white'
                     }`}
                   >
                     <Compass className="w-4 h-4 text-teal-700 shrink-0 animate-pulse" />
@@ -319,7 +319,7 @@ export default function ProductFilters({
                         } ${
                           isSelected
                             ? 'bg-teal-700 text-white border-teal-700 shadow-md shadow-teal-700/30'
-                            : 'bg-[#edf5f2] text-white border-[#c8ddd5] hover:bg-[#dcece5] hover:border-[#25776b] hover:text-white'
+                            : 'bg-[#f5f5f4] text-white border-[#c8ddd5] hover:bg-[#dcece5] hover:border-[#25776b] hover:text-white'
                         }`}
                         dir={isRtl ? 'rtl' : 'ltr'}
                       >
@@ -341,7 +341,7 @@ export default function ProductFilters({
           {isOverflowing && (
             <button
               onClick={() => handleScrollClick('left')}
-              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[#104d43] text-white border-2 border-teal-700 hover:bg-teal-700 hover:border-teal-700 active:scale-95 transition-all shadow-md z-20 cursor-pointer"
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[#171717] text-white border-2 border-teal-700 hover:bg-teal-700 hover:border-teal-700 active:scale-95 transition-all shadow-md z-20 cursor-pointer"
               aria-label="Scroll left"
             >
               <ChevronLeft size={16} strokeWidth={3} className="text-white" />
@@ -366,7 +366,7 @@ export default function ProductFilters({
                 className={`px-3.5 py-1.5 text-[11px] font-extrabold rounded-full transition-all duration-300 whitespace-nowrap uppercase tracking-wider flex items-center justify-center shrink-0 cursor-pointer ${
                   selectedCategory === ''
                     ? 'bg-teal-700 text-white border border-teal-700 shadow-md shadow-teal-700/20 scale-[1.01]'
-                    : 'bg-[#edf5f2] text-white border border-[#c8ddd5] hover:bg-[#dcece5] hover:border-teal-700/40 hover:text-white hover:scale-[1.01]'
+                    : 'bg-[#f5f5f4] text-white border border-[#c8ddd5] hover:bg-[#dcece5] hover:border-teal-700/40 hover:text-white hover:scale-[1.01]'
                 }`}
               >
                 {t.allCategories}
@@ -382,7 +382,7 @@ export default function ProductFilters({
                     className={`px-3.5 py-1.5 text-[11px] font-extrabold rounded-full transition-all duration-300 whitespace-nowrap uppercase tracking-wider flex items-center justify-center shrink-0 cursor-pointer ${
                       isSelected
                         ? 'bg-teal-700 text-white border border-teal-700 shadow-md shadow-teal-700/20 scale-[1.01]'
-                        : 'bg-[#edf5f2] text-white border border-[#c8ddd5] hover:bg-[#dcece5] hover:border-teal-700/50 hover:text-white hover:scale-[1.01]'
+                        : 'bg-[#f5f5f4] text-white border border-[#c8ddd5] hover:bg-[#dcece5] hover:border-teal-700/50 hover:text-white hover:scale-[1.01]'
                     }`}
                   >
                     {cat.name[language] || cat.name['fr']}
@@ -396,7 +396,7 @@ export default function ProductFilters({
           {isOverflowing && (
             <button
               onClick={() => handleScrollClick('right')}
-              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[#104d43] text-white border-2 border-teal-700 hover:bg-teal-700 hover:border-teal-700 active:scale-95 transition-all shadow-md z-20 cursor-pointer"
+              className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full bg-[#171717] text-white border-2 border-teal-700 hover:bg-teal-700 hover:border-teal-700 active:scale-95 transition-all shadow-md z-20 cursor-pointer"
               aria-label="Scroll right"
             >
               <ChevronRight size={16} strokeWidth={3} className="text-white" />

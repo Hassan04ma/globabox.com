@@ -48,15 +48,15 @@ export default function Hero({ language, onExploreClick, onWhatsAppOrder }: Hero
   return (
     <section className="mx-auto max-w-7xl px-4 pt-6 pb-5 sm:px-6 lg:px-8" dir={language === 'ar' ? 'rtl' : 'ltr'} aria-label={c.eyebrow}>
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <div className="relative isolate min-h-[390px] overflow-hidden rounded-[28px] bg-[#102c38] px-6 py-10 text-white sm:px-10 sm:py-14 lg:min-h-[470px]">
+        <div className="relative isolate min-h-[390px] overflow-hidden rounded-[28px] bg-[#171717] px-6 py-10 text-white sm:px-10 sm:py-14 lg:min-h-[470px]">
           <img src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1200&q=80" alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" fetchPriority="high" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#102c38]/95 via-[#102c38]/85 to-[#102c38]/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#171717]/95 via-[#171717]/85 to-[#171717]/40" />
           <div className="relative z-10 flex h-full max-w-xl flex-col justify-center">
             <p className="mb-5 w-fit rounded-full border border-white/30 bg-white/10 px-4 py-2 text-[11px] font-semibold tracking-[.1em]">{c.eyebrow}</p>
             <h1 className="max-w-[600px] text-4xl font-extrabold leading-[1.14] tracking-tight sm:text-5xl lg:text-[54px]">{c.title}</h1>
             <p className="mt-5 max-w-[500px] text-sm leading-7 text-white/85 sm:text-base">{c.subtitle}</p>
             <div className="mt-9 flex flex-wrap items-center gap-3">
-              <button onClick={onExploreClick} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f8ce46] px-6 py-3 text-sm font-bold text-[#172c33] transition hover:bg-yellow-300">
+              <button onClick={onExploreClick} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f97316] px-6 py-3 text-sm font-bold text-white transition hover:bg-orange-600">
                 {c.discover}<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button onClick={() => onWhatsAppOrder?.({source:'hero_support',customMessage: language==='ar' ? 'سلام GLOBABOX، بغيت مساعدة بخصوص المنتجات المتوفرة.' : 'Bonjour GLOBABOX, je souhaite des renseignements sur vos produits.'})} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/50 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10">

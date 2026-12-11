@@ -30,7 +30,7 @@ export default function EconomicPacksSection({
   return (
     <section 
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="py-16 px-4 sm:px-6 lg:px-8 bg-[#104d43] text-white my-10 relative overflow-hidden"
+      className="py-16 px-4 sm:px-6 lg:px-8 bg-[#171717] text-white my-10 relative overflow-hidden"
       id="economic-packs-section"
     >
       {/* Decorative vector overlays */}
