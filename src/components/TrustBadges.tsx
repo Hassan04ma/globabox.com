@@ -25,10 +25,10 @@ const content = {
 export default function TrustBadges({language}:{language:Language}) {
   const t=content[language];
   const items=[
-    {icon:ShieldCheck,title:t.a,description:t.ad},
-    {icon:Truck,title:t.b,description:t.bd},
-    {icon:PackageCheck,title:t.c,description:t.cd},
-    {icon:Headphones,title:t.d,description:t.dd}
+    {icon:ShieldCheck,title:t.a,description:t.ad,iconColor:'text-[#56836b]',iconBg:'bg-[#eaf3eb]'},
+    {icon:Truck,title:t.b,description:t.bd,iconColor:'text-[#4d83b8]',iconBg:'bg-[#eaf1fa]'},
+    {icon:PackageCheck,title:t.c,description:t.cd,iconColor:'text-[#bd8a35]',iconBg:'bg-[#fff4df]'},
+    {icon:Headphones,title:t.d,description:t.dd,iconColor:'text-[#8b70b2]',iconBg:'bg-[#f2edfa]'}
   ];
   return <section dir={language==='ar'?'rtl':'ltr'} aria-label="GLOBABOX service" className="my-10 w-full max-w-none rounded-2xl border border-stone-200 bg-[#f7f7f5] px-5 py-6">
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
