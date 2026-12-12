@@ -15,44 +15,41 @@
 
 .scrolls-offset-padding { scroll-margin-top: 130px; }
 
-@keyframes globabox-progress {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
+@keyframes globabox-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes globabox-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.animate-globabox-progress { animation: globabox-progress 7s linear both; }
+.animate-globabox-enter { animation: globabox-enter .55s cubic-bezier(.2,.75,.25,1) both; }
 
-@keyframes globabox-enter {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-globabox-progress {
-  animation: globabox-progress 6.2s linear both;
-}
-
-.animate-globabox-enter {
-  animation: globabox-enter .55s cubic-bezier(.2,.75,.25,1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-globabox-progress, .animate-globabox-enter { animation: none !important; }
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
-}
- 
-/* GLOBABOX storefront visual foundation */
 :root {
   color-scheme: light;
-  --gb-ink: #24332b;
+  --gb-ink: #243b32;
+  --gb-forest: #294b3d;
   --gb-sage: #789887;
   --gb-sage-dark: #486b59;
   --gb-sage-soft: #edf3ed;
-  --gb-canvas: #fcfcfa;
-  --gb-line: #e5eae3;
+  --gb-canvas: #fbfcf8;
+  --gb-line: #e3eae1;
+  --gb-accent: #efb85d;
 }
-html { scroll-behavior: smooth; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 132px; }
 body {
   background: var(--gb-canvas);
   color: var(--gb-ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 ::selection { background: #dce9df; color: #24332b; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline-color: #668b76;
+}
+#product-catalog { scroll-margin-top: 132px; }
+@media (max-width: 639px) {
+  #product-catalog { scroll-margin-top: 145px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-globabox-progress, .animate-globabox-enter { animation: none !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
