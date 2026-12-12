@@ -937,7 +937,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   return (
     <div 
-      className="min-h-screen bg-white text-slate-900 selection:bg-teal-700 selection:text-white transition-colors duration-300"
+      className="min-h-screen bg-[#fbfcf8] text-[#243b32] selection:bg-[#dce9df] selection:text-[#24332b] transition-colors duration-300"
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
       {/* 1. Header */}
@@ -955,7 +955,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Spacing Offset for Fixed Header */}
-      <div className="h-[151px] md:h-[103px]"></div>
+      <div className="h-[157px] md:h-[108px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
