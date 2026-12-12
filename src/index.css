@@ -37,3 +37,22 @@
   .animate-globabox-progress, .animate-globabox-enter { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+ 
+/* GLOBABOX storefront visual foundation */
+:root {
+  color-scheme: light;
+  --gb-ink: #24332b;
+  --gb-sage: #789887;
+  --gb-sage-dark: #486b59;
+  --gb-sage-soft: #edf3ed;
+  --gb-canvas: #fcfcfa;
+  --gb-line: #e5eae3;
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--gb-canvas);
+  color: var(--gb-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: #dce9df; color: #24332b; }
