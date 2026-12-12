@@ -18,22 +18,22 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
       desc: "Les modalités et le délai estimé sont confirmés avec vous avant l’expédition.",
       items: [
         {
-          icon: <Clock className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Clock className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Délai confirmé selon la destination",
           desc: "Le délai estimé est confirmé avec vous avant l’expédition."
         },
         {
-          icon: <Truck className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Truck className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Couverture selon la destination",
           desc: "La disponibilité de la livraison est confirmée selon votre destination avant l’expédition."
         },
         {
-          icon: <ShieldCheck className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <ShieldCheck className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Paiement à la livraison",
           desc: "Aucun paiement en ligne requis : le règlement se fait à la réception de la commande."
         },
         {
-          icon: <Send className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Send className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Confirmation par téléphone ou WhatsApp",
           desc: "Après votre commande, notre équipe vous contacte pour confirmer les informations avant expédition."
         }
@@ -47,22 +47,22 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
       desc: "كنأكدو معاك تفاصيل التوصيل والمدة المتوقعة حسب المدينة قبل إرسال الطلب.",
       items: [
         {
-          icon: <Clock className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Clock className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "مدة التوصيل حسب المدينة",
           desc: "كنحددو معاك المدة المتوقعة حسب المدينة قبل إرسال الطلب."
         },
         {
-          icon: <Truck className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Truck className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "التوصيل حسب المدينة",
           desc: "كنأكدو معاك إمكانية التوصيل للمدينة والعنوان ديالك قبل الإرسال."
         },
         {
-          icon: <ShieldCheck className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <ShieldCheck className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "الدفع عند الاستلام نقداً",
           desc: "لا حاجة للدفع المسبق عبر الإنترنت؛ خلّص نقداً عند استلام الطلب."
         },
         {
-          icon: <Send className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Send className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "تأكيد الطلب عبر الهاتف أو واتساب",
           desc: "بعد الطلب، كيتواصل معاك الفريق عبر الهاتف أو واتساب لتأكيد معلومات التوصيل."
         }
@@ -76,22 +76,22 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
       desc: "Delivery options and the estimated timing are confirmed with you before dispatch.",
       items: [
         {
-          icon: <Clock className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Clock className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Timing confirmed by destination",
           desc: "We confirm delivery timings before dispatch."
         },
         {
-          icon: <Truck className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Truck className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Delivery options by destination",
           desc: "Delivery availability is confirmed for your destination before dispatch."
         },
         {
-          icon: <ShieldCheck className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <ShieldCheck className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Cash on delivery (COD)",
           desc: "No online payment is required; pay in cash when your order is delivered."
         },
         {
-          icon: <Send className="w-5 h-5 text-[#789887] shrink-0" />,
+          icon: <Send className="w-5 h-5 text-[#5684b8] shrink-0" />,
           title: "Order confirmation by phone or WhatsApp",
           desc: "Our team contacts you by phone or WhatsApp to confirm order details before dispatch."
         }
@@ -158,9 +158,9 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
             {current.items.map((item, idx) => (
               <div 
                 key={idx}
-                className="bg-white/5 border border-[#dce6dc] rounded-2xl p-4 flex gap-3.5 hover:border-[#9bb7a2] hover:bg-[#fbfcfa] transition-all duration-300 group"
+                className="bg-white border border-[#dce6dc] rounded-2xl p-4 flex gap-3.5 hover:border-[#9bb7a2] hover:bg-[#fbfcfa] transition-all duration-300 group"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#edf3ed] border border-[#dce6dc] flex items-center justify-center text-[#789887] shrink-0 group-hover:bg-[#789887]/10 group-hover:text-orange-400 transition-colors">
+                <div className="w-10 h-10 rounded-xl bg-[#edf3ed] border border-[#dce6dc] flex items-center justify-center text-[#5684b8] shrink-0 group-hover:bg-[#eaf3eb] group-hover:text-[#c58b2c] transition-colors">
                   {item.icon}
                 </div>
                 <div className="space-y-1">
