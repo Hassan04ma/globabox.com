@@ -48,3 +48,25 @@ assert.equal(quoteOrder({
 // Server must not accept a product marked out of stock, even if active.
 assert.equal(quoteOrder(order,[{...product,stockStatus:'out_of_stock'}]).ok,false);
 console.log('COD quote validation: 11 cases passed');
+
+// Owner-confirmed delivery policy: < 500 DH -> 35 DH, >= 500 DH -> free.
+import { shippingFeeFor, FREE_SHIPPING_THRESHOLD_MAD, SHIPPING_FEE_MAD } from '../src/shared/shipping';
+assert.equal(FREE_SHIPPING_THRESHOLD_MAD, 500);
+assert.equal(SHIPPING_FEE_MAD, 35);
+assert.equal(shippingFeeFor(499), 35, '499 DH pays delivery');
+assert.equal(shippingFeeFor(499.99), 35, '499.99 DH pays delivery');
+assert.equal(shippingFeeFor(500), 0, '500 DH is free');
+assert.equal(shippingFeeFor(1200), 0, 'Above 500 DH is free');
+assert.equal(shippingFeeFor(1), 35, 'Small orders pay delivery');
+const p499 = {...product, id:'p499', price:499};
+const q499 = quoteOrder({...order, items:[{productId:'p499',quantity:1}], subtotal:499, shippingCost:35, total:534},[p499]);
+assert.equal(q499.ok, true);
+if (q499.ok) { assert.equal(q499.order.shippingCost, 35); assert.equal(q499.order.total, 534); }
+assert.equal(quoteOrder({...order, items:[{productId:'p499',quantity:1}], subtotal:499, shippingCost:0, total:499},[p499]).ok, false,
+  'Browser cannot claim free delivery under 500 DH');
+// City list enforcement (when the Worker passes the list).
+import { canonicalCity } from '../cloudflare/orderQuote';
+assert.equal(canonicalCity('  MEKNES ', ['Meknès','Agadir']), 'Meknès');
+assert.equal(canonicalCity('Paris', ['Meknès','Agadir']), null);
+assert.equal(quoteOrder({...order, city:'Paris'},[product],{allowedCities:['Agadir']}).ok, false);
+console.log('Delivery policy and city validation: boundaries 499 / 499.99 / 500 passed');

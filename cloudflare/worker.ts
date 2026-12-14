@@ -1,11 +1,77 @@
-import { PRODUCTS, CATEGORIES } from '../src/data';
+import { PRODUCTS, CATEGORIES, MOROCCAN_CITIES } from '../src/data';
+import { shippingFeeFor } from '../src/shared/shipping';
+import { validateVariantAttributes } from '../src/shared/variants';
 import { STORE_DEPARTMENTS } from '../src/storefrontDepartments';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
 import { isAdmin, handleAdminAuth } from './auth';
 import { quoteOrder } from './orderQuote';
 
 interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string }
-const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+// Baseline security headers for the storefront/admin HTML and static assets.
+const SECURITY_HEADERS: Record<string,string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()'
+};
+async function serveAsset(env: { ASSETS: Fetcher }, request: Request) {
+  const response = await env.ASSETS.fetch(request);
+  const headers = new Headers(response.headers);
+  for (const [k,v] of Object.entries(SECURITY_HEADERS)) if (!headers.has(k)) headers.set(k,v);
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+// Supplier/sourcing and internal workflow fields are never sent to customers.
+const PRIVATE_PRODUCT_FIELDS = ['sourceUrl','supplier','needsSupplierVerification','imageRightsConfirmed','readyToPublish','visibilityChanged','internalNote'];
+const publicView = (p: any) => {
+  const copy = {...p};
+  for (const key of PRIVATE_PRODUCT_FIELDS) delete copy[key];
+  return copy;
+};
+const ORDER_STATUSES = ['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','cancelled'];
+const REVIEW_STATUSES = ['pending','approved','rejected'];
+const SAFE_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
+const safeImageUrl = (value: unknown) => {
+  if (typeof value !== 'string' || !value || value.length > 1500) return false;
+  if (/^\/api\/product-media\/[a-f0-9-]{36}$/.test(value)) return true;
+  if (/^\/[A-Za-z0-9/_.-]+\.(png|jpe?g|webp|avif|gif)$/.test(value)) return true;
+  try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; }
+};
+type ProductCheck = {ok:true; product:any} | {ok:false; error:string};
+/** Server-side validation of an admin product payload before it is stored. */
+function validateProductPayload(p: any): ProductCheck {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return {ok:false,error:'Invalid product'};
+  if (Object.keys(p).some(k => !SAFE_KEY_RE.test(k))) return {ok:false,error:'Invalid product field name'};
+  const name = p.name;
+  if (!name || typeof name.fr !== 'string' || !name.fr.trim() || name.fr.length > 200) return {ok:false,error:'Invalid product name'};
+  for (const lang of ['ar','en']) if (name[lang] !== undefined && (typeof name[lang] !== 'string' || name[lang].length > 200)) return {ok:false,error:'Invalid product name'};
+  if (typeof p.price !== 'number' || !Number.isFinite(p.price) || p.price <= 0 || p.price > 50000) return {ok:false,error:'Invalid product price'};
+  if (p.originalPrice !== undefined && p.originalPrice !== null && (typeof p.originalPrice !== 'number' || !Number.isFinite(p.originalPrice) || p.originalPrice < 0)) return {ok:false,error:'Invalid original price'};
+  if (p.image !== undefined && p.image !== '' && !safeImageUrl(p.image)) return {ok:false,error:'Main image must be an HTTPS or uploaded image'};
+  for (const field of ['images','additionalImages','fallbackImages']) {
+    if (p[field] === undefined) continue;
+    if (!Array.isArray(p[field]) || p[field].length > 20 || !p[field].every((u:unknown) => u === '' || safeImageUrl(u)))
+      return {ok:false,error:`Invalid ${field}`};
+  }
+  if (p.category !== undefined && (typeof p.category !== 'string' || p.category.length > 64)) return {ok:false,error:'Invalid category'};
+  if (p.tags !== undefined && (!Array.isArray(p.tags) || p.tags.length > 40 || !p.tags.every((t:unknown)=>typeof t==='string' && t.length<=60))) return {ok:false,error:'Invalid tags'};
+  const variants = validateVariantAttributes(p.variantOptions);
+  if ('error' in variants) return {ok:false,error:variants.error};
+  const product = {...p};
+  if (variants.attributes.length) product.variantOptions = variants.attributes; else delete product.variantOptions;
+  return {ok:true,product};
+}
+/** Recalculate a product's public rating from approved reviews only. */
+async function refreshReviewAggregate(db: D1Database, productId: string) {
+  const aggregate = await db.prepare("SELECT AVG(rating) AS average, COUNT(*) AS count FROM product_reviews WHERE product_id=? AND status='approved'")
+    .bind(productId).first<{average:number|null,count:number}>();
+  const stored = await db.prepare('SELECT data_json FROM products WHERE id=?').bind(productId).first<{data_json:string}>();
+  if (!stored) return;
+  const product = JSON.parse(stored.data_json);
+  const count = Number(aggregate?.count || 0);
+  const next = {...product, rating: count ? Math.round(Number(aggregate?.average || 0) * 10) / 10 : 0, reviewsCount: count};
+  await db.prepare('UPDATE products SET data_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(JSON.stringify(next),productId).run();
+}
 const MAX_JSON_BYTES = 64 * 1024;
 const readBody = async (request: Request) => {
   try {
@@ -129,7 +195,7 @@ async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<
   const record = {
     ...priced.order,
     id, reference: 'GB-' + id.slice(0,8).toUpperCase(),
-    date:now, createdAt:now, status:'pending',
+    date:now, createdAt:now, status:'pending', statusHistory:[{status:'pending',at:now}],
     paymentMethod:'Cash on delivery', source:diagnostic ? 'admin-checkout-diagnostic' : 'website',
     syncStatus:'synced', ...(diagnostic ? {diagnostic:true} : {})
   };
@@ -149,7 +215,7 @@ async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url), path = url.pathname, method = request.method;
-    if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!path.startsWith('/api/')) return serveAsset(env, request);
     const reviewSubmission = method === 'POST' && path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5;
     if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || reviewSubmission)) {
       const limiter = path === '/api/admin/login' ? env.ADMIN_RATE_LIMITER : env.CHECKOUT_RATE_LIMITER;
@@ -331,7 +397,7 @@ export default {
             product.inStock !== true || product.stockStatus === 'out_of_stock')
           return json({error:'Product price or stock not yet ready'},409);
         const subtotal = product.price;
-        const shippingCost = subtotal >= 500 ? 0 : 35;
+        const shippingCost = shippingFeeFor(subtotal);
         const data = {
           fullName:'GLOBABOX DIAGNOSTIC NE PAS LIVRER',
           phoneNumber:'0600000000',city:'Diagnostic',
@@ -468,7 +534,7 @@ export default {
           .bind(id,JSON.stringify(category),category.isActive?1:0).run();
         return saved.success ? json({success:true,category}) : json({error:'Mise à jour non confirmée'},503);
       }
-      if (path === '/api/products' && method === 'GET') return json(await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'));
+      if (path === '/api/products' && method === 'GET') return json((await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')).map(publicView));
       if (path === '/api/admin/products' && method === 'GET') {
         if (!await auth(request, env)) return json({ error: 'Unauthorized' }, 401);
         // The authenticated admin catalogue must include unpublished drafts.
@@ -498,10 +564,15 @@ export default {
         // The same response is used for both an unknown reference and a phone mismatch.
         if(!order || normalisePhone(String(order.phoneNumber || ''))!==phone)
           return json({error:'Order not found. Verify your reference and telephone.'},404);
-        const status = ['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','cancelled'].includes(order.status)
-          ? order.status : 'pending';
+        const status = ORDER_STATUSES.includes(order.status) ? order.status : 'pending';
+        // Status + timestamp only: no notes, names, addresses or carrier remarks.
+        const history = Array.isArray(order.statusHistory)
+          ? order.statusHistory
+              .filter((h:any)=>h && ORDER_STATUSES.includes(h.status) && typeof h.at==='string')
+              .slice(-20).map((h:any)=>({status:h.status,at:h.at}))
+          : [];
         return json({success:true,tracking:{
-          reference, status,
+          reference, status, history,
           date:typeof order.date==='string' ? order.date : null,
           total:Number.isFinite(order.total) ? order.total : null,
           itemCount:Array.isArray(order.items)
@@ -526,7 +597,7 @@ export default {
           return json({error:'La boutique n’accepte pas encore de commandes. Veuillez revenir bientôt.'},503);
         const requestBody = await readBody(request);
         const catalog = await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true');
-        const quote = quoteOrder(requestBody, catalog);
+        const quote = quoteOrder(requestBody, catalog, {allowedCities: MOROCCAN_CITIES});
         if ('error' in quote) return json({ error: quote.error }, quote.status);
         const record = await persistValidatedOrder(env.DB,quote);
         return json({ success: true, order: record }, 201);
@@ -564,7 +635,7 @@ export default {
           return json({success:true, archived:true, orderId:resolvedId});
         }
         const update = await readBody(request);
-        const allowed = ['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','cancelled'];
+        const allowed = ORDER_STATUSES;
         if (!update || typeof update!=='object' || Array.isArray(update)) return json({error:'Invalid order update'},400);
         if (update.status!==undefined && !allowed.includes(update.status)) return json({error:'Invalid order status'},400);
         if (update.status===undefined && update.shipping===undefined) return json({error:'Nothing to update'},400);
@@ -585,9 +656,15 @@ export default {
           for(const [key,value] of Object.entries(shipping))nextShipping[key]=String(value).trim();
           nextShipping.updatedAt=new Date().toISOString();
         }
+        const nowIso=new Date().toISOString();
+        const previousHistory=Array.isArray(oldOrder.statusHistory)?oldOrder.statusHistory:[];
+        const statusHistory=status!==oldOrder.status
+          ? [...previousHistory,{status,at:nowIso}].slice(-50)
+          : previousHistory;
         const order={...oldOrder,status,
           ...(update.shipping===undefined?{}:{shipping:nextShipping}),
-          updatedAt:new Date().toISOString()};
+          ...(statusHistory.length?{statusHistory}:{}),
+          updatedAt:nowIso};
         const write=await env.DB.prepare('UPDATE orders SET status=?,data_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
           .bind(status,JSON.stringify(order),resolvedId).run();
         if(!write.success || write.meta?.changes!==1)return json({error:'D1 did not confirm update'},503);
@@ -626,40 +703,29 @@ export default {
       const reviewMatch = path.match(/^\/api\/products\/([^/]+)\/reviews$/);
       if (reviewMatch && method === 'GET') {
         const productId = decodeURIComponent(reviewMatch[1]);
-        const productRows = await env.DB.prepare('SELECT data_json,active FROM products WHERE id=? LIMIT 1').bind(productId).all<{data_json:string,active:number}>();
-        if (!productRows.results[0] || productRows.results[0].active !== 1) return json({error:'Product not found'},404);
-        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS product_reviews (
-          id TEXT PRIMARY KEY,
-          product_id TEXT NOT NULL,
-          name TEXT NOT NULL DEFAULT '',
-          rating INTEGER NOT NULL,
-          comment TEXT NOT NULL,
-          verified INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )`).run();
-        const rows = await env.DB.prepare('SELECT id,name,rating,comment,verified,created_at FROM product_reviews WHERE product_id=? ORDER BY created_at DESC LIMIT 50').bind(productId).all<any>();
-        return json({reviews: rows.results.map(row => ({id:String(row.id),name:String(row.name||''),rating:Number(row.rating),comment:String(row.comment),verified:Number(row.verified)===1,createdAt:String(row.created_at)}))});
+        const product = await env.DB.prepare('SELECT active FROM products WHERE id=? LIMIT 1').bind(productId).first<{active:number}>();
+        if (!product || product.active !== 1) return json({error:'Product not found'},404);
+        try {
+          // Customers only ever see reviews a merchant approved.
+          const rows = await env.DB.prepare("SELECT id,name,rating,comment,verified,created_at FROM product_reviews WHERE product_id=? AND status='approved' ORDER BY created_at DESC LIMIT 50").bind(productId).all<any>();
+          return json({reviews: rows.results.map(row => ({id:String(row.id),name:String(row.name||''),rating:Number(row.rating),comment:String(row.comment),verified:Number(row.verified)===1,createdAt:String(row.created_at)}))});
+        } catch (err) {
+          // Before migration 0002 the moderation column does not exist: show nothing unmoderated.
+          console.error('[GLOBABOX] Reviews unavailable (migration 0002 pending?)', err);
+          return json({reviews:[]});
+        }
       }
       if (reviewMatch && method === 'POST') {
         const productId = decodeURIComponent(reviewMatch[1]);
-        const productRows = await env.DB.prepare('SELECT data_json,active FROM products WHERE id=? LIMIT 1').bind(productId).all<{data_json:string,active:number}>();
-        if (!productRows.results[0] || productRows.results[0].active !== 1) return json({error:'Product not found'},404);
-        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS product_reviews (
-          id TEXT PRIMARY KEY,
-          product_id TEXT NOT NULL,
-          name TEXT NOT NULL DEFAULT '',
-          rating INTEGER NOT NULL,
-          comment TEXT NOT NULL,
-          verified INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )`).run();
+        const product = await env.DB.prepare('SELECT active FROM products WHERE id=? LIMIT 1').bind(productId).first<{active:number}>();
+        if (!product || product.active !== 1) return json({error:'Product not found'},404);
         const body = await readBody(request);
         const rating = Number(body?.rating);
-        const name = typeof body?.name === 'string' ? body.name.trim().slice(0,80) : '';
-        const comment = typeof body?.comment === 'string' ? body.comment.trim().slice(0,1000) : '';
+        const name = typeof body?.name === 'string' ? body.name.replace(/[<>]/g,'').trim().slice(0,80) : '';
+        const comment = typeof body?.comment === 'string' ? body.comment.replace(/[<>]/g,'').trim().slice(0,1000) : '';
         const reference = typeof body?.orderReference === 'string' ? body.orderReference.trim().toUpperCase() : '';
         const rawPhone = typeof body?.phone === 'string' ? body.phone.trim() : '';
-        if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !comment) return json({error:'Invalid review'},400);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5 || comment.length < 3) return json({error:'Invalid review'},400);
         if (rawPhone.length > 32 || reference.length > 50) return json({error:'Invalid verification data'},400);
         let verified = 0;
         if (reference && rawPhone) {
@@ -681,14 +747,41 @@ export default {
           }
         }
         const id = `rev_${crypto.randomUUID()}`;
-        const inserted = await env.DB.prepare('INSERT INTO product_reviews (id,product_id,name,rating,comment,verified) VALUES (?,?,?,?,?,?)').bind(id,productId,name,rating,comment,verified).run();
-        if (!inserted.success || inserted.meta?.changes !== 1) return json({error:'Review was not saved'},503);
-        const aggregate = await env.DB.prepare('SELECT AVG(rating) AS average, COUNT(*) AS count FROM product_reviews WHERE product_id=?').bind(productId).first<{average:number,count:number}>();
-        const stored = productRows.results[0].data_json ? JSON.parse(productRows.results[0].data_json) : {};
-        const nextProduct = {...stored,rating:Number(aggregate?.average || 0),reviewsCount:Number(aggregate?.count || 0)};
-        const updated = await env.DB.prepare('UPDATE products SET data_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(JSON.stringify(nextProduct),productId).run();
-        if (!updated.success || updated.meta?.changes !== 1) return json({error:'Review aggregate update was not confirmed'},503);
-        return json({success:true,verified:Boolean(verified),rating:nextProduct.rating,reviewsCount:nextProduct.reviewsCount},201);
+        try {
+          // Every new review waits for merchant approval before it is public.
+          const inserted = await env.DB.prepare("INSERT INTO product_reviews (id,product_id,name,rating,comment,verified,status) VALUES (?,?,?,?,?,?,'pending')").bind(id,productId,name,rating,comment,verified).run();
+          if (!inserted.success || inserted.meta?.changes !== 1) return json({error:'Review was not saved'},503);
+        } catch (err) {
+          console.error('[GLOBABOX] Review insert failed (migration 0002 pending?)', err);
+          return json({error:'Reviews are temporarily unavailable'},503);
+        }
+        return json({success:true,status:'pending',verified:Boolean(verified)},201);
+      }
+      if (path === '/api/admin/reviews' && method === 'GET') {
+        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        const wanted = url.searchParams.get('status') || 'pending';
+        if (wanted !== 'all' && !REVIEW_STATUSES.includes(wanted)) return json({error:'Invalid status'},400);
+        try {
+          const rows = wanted === 'all'
+            ? await env.DB.prepare('SELECT id,product_id,name,rating,comment,verified,status,created_at,moderated_at FROM product_reviews ORDER BY created_at DESC LIMIT 200').all<any>()
+            : await env.DB.prepare('SELECT id,product_id,name,rating,comment,verified,status,created_at,moderated_at FROM product_reviews WHERE status=? ORDER BY created_at DESC LIMIT 200').bind(wanted).all<any>();
+          return json({reviews: rows.results.map(r => ({id:String(r.id),productId:String(r.product_id),name:String(r.name||''),rating:Number(r.rating),comment:String(r.comment),verified:Number(r.verified)===1,status:String(r.status),createdAt:String(r.created_at),moderatedAt:r.moderated_at?String(r.moderated_at):null}))});
+        } catch (err) {
+          console.error('[GLOBABOX] Review moderation unavailable', err);
+          return json({error:'Review moderation requires D1 migration 0002',reviews:[]},503);
+        }
+      }
+      const reviewAdminMatch = path.match(/^\/api\/admin\/reviews\/(rev_[a-f0-9-]{36})$/);
+      if (reviewAdminMatch && method === 'PUT') {
+        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        const body = await readBody(request);
+        if (!REVIEW_STATUSES.includes(body?.status)) return json({error:'Invalid review status'},400);
+        const review = await env.DB.prepare('SELECT product_id FROM product_reviews WHERE id=?').bind(reviewAdminMatch[1]).first<{product_id:string}>();
+        if (!review) return json({error:'Review not found'},404);
+        const updated = await env.DB.prepare('UPDATE product_reviews SET status=?,moderated_at=CURRENT_TIMESTAMP WHERE id=?').bind(body.status,reviewAdminMatch[1]).run();
+        if (!updated.success || updated.meta?.changes !== 1) return json({error:'Moderation was not saved'},503);
+        await refreshReviewAggregate(env.DB, review.product_id);
+        return json({success:true,id:reviewAdminMatch[1],status:body.status});
       }
       const productMatch = path.match(/^\/api\/products\/([^/]+)$/);
       if ((path === '/api/products' && method === 'POST') || (productMatch && ['PUT','DELETE'].includes(method))) {
@@ -714,16 +807,23 @@ export default {
           }
           return json({success:true,product:hidden});
         }
-        const p = payload;
-        if (!p || typeof p.name?.fr !== 'string' || !Number.isFinite(p.price) || p.price <= 0) return json({error:'Invalid product'},400);
+        const checked = validateProductPayload(payload);
+        if ('error' in checked) return json({error:checked.error},400);
+        const p = checked.product;
         if (method === 'POST') {
           const already = await env.DB.prepare('SELECT id FROM products WHERE id=?').bind(id).first();
           if (already) return json({error:'Product ID already exists'},409);
         }
         // Preserve the stored visibility on edits, unless the caller explicitly supplies a boolean.
         const previous = method === 'PUT'
-          ? await env.DB.prepare('SELECT active FROM products WHERE id=?').bind(id).first<{active:number}>()
+          ? await env.DB.prepare('SELECT active,data_json FROM products WHERE id=?').bind(id).first<{active:number;data_json?:string}>()
           : null;
+        // Ratings are derived from approved reviews only, never from the admin form.
+        let storedRating = {rating:0,reviewsCount:0};
+        try {
+          const prev = previous?.data_json ? JSON.parse(previous.data_json) : null;
+          if (prev) storedRating = {rating:Number(prev.rating)||0,reviewsCount:Number(prev.reviewsCount)||0};
+        } catch {}
         // On updates, changing visibility requires an explicit opt-in, not merely
         // an isActive field in a stale product form. Prevent accidental publishing.
         // New products always enter Draft, even if a stale or forged admin form
@@ -743,7 +843,7 @@ export default {
             return json({error:'Publish blocked: verify stock, supplier, image rights and six distinct product photos.'},422);
           }
         }
-        const row = { ...p, id, isActive: active };
+        const row = { ...p, ...storedRating, id, isActive: active };
         await env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
           .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,p.price,p.image || '',row.isActive ? 1 : 0,JSON.stringify(row)).run();
         return json({success:true,product:row});

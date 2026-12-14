@@ -1,4 +1,5 @@
 import { Product, Category } from './data';
+import type { VariantSelection } from './shared/variants';
 
 export type { Product, Category };
 
@@ -7,6 +8,9 @@ export type Language = "fr" | "ar" | "en";
 export interface CartItem {
   product: Product;
   quantity: number;
+  /** Selected option id per variant attribute id. */
+  selectedOptions?: VariantSelection;
+  /** Legacy labels (carts saved before variants); still shown for old orders. */
   selectedSize?: string;
   selectedColor?: string;
 }
@@ -44,6 +48,9 @@ export interface Order {
     image: string;
     selectedSize?: string;
     selectedColor?: string;
+    selectedOptions?: VariantSelection;
+    variantKey?: string;
+    variantLabel?: string;
   }[];
   total: number;
   subtotal?: number;
@@ -62,6 +69,8 @@ export interface Order {
     internalNote?: string;
     updatedAt?: string;
   };
+  /** Status timeline (status + ISO date) recorded by the Worker. */
+  statusHistory?: Array<{ status: Order['status']; at: string }>;
   whatsappMessage?: string;
   source?: string;
   syncStatus?: 'synced' | 'failed' | 'not-configured';
