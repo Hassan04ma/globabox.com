@@ -25,6 +25,11 @@ export default defineConfig(() => {
               if (id.includes('motion') || id.includes('framer-motion')) {
                 return 'motion-vendor';
               }
+              // Admin-only Excel libraries: loaded on demand, never preloaded for shoppers.
+              if (id.includes('read-excel-file') || id.includes('write-excel-file') || id.includes('fflate') ||
+                  id.includes('archiver') || id.includes('xmldom') || id.includes('unzipper')) {
+                return 'excel-admin';
+              }
               return 'vendor';
             }
           },

@@ -49,8 +49,11 @@ export interface Product {
   visibilityChanged?: boolean;
   sortOrder?: number;
   createdAt?: string;
+  /** Legacy option lists; prefer `variantOptions`. */
   sizes?: string[];
   colors?: string[];
+  /** 1-6 real product attributes (colour, size, weight, length...). See src/shared/variants.ts. */
+  variantOptions?: import('./shared/variants').VariantAttribute[];
 }
 
 export interface Category {

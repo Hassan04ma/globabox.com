@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import * as XLSX from 'xlsx';
+import { downloadXlsx, readXlsxObjects } from '../utils/excel';
+import { variantsToText, variantsFromText, getVariantAttributes, validateVariantAttributes, type VariantAttribute } from '../shared/variants';
+import { cleanVariantDraft } from './AdminVariantEditor';
+import AdminReviewsWorkspace from './AdminReviewsWorkspace';
+import { FREE_SHIPPING_THRESHOLD_MAD, SHIPPING_FEE_MAD } from '../shared/shipping';
 import { Package, ClipboardList, Settings, Plus, Trash2, Edit2, CheckCircle2, RefreshCw, X, Search, ChevronRight, Ban, Truck, ShieldCheck, CornerDownRight, BarChart3, MapPin, Phone, ShoppingCart, BadgeCheck, Compass } from 'lucide-react';
 import { Product, Category, Order, Language } from '../types';
 import { MOROCCAN_CITIES, ORDER_SUPPORT_NUMBER, WHATSAPP_NUMBER } from '../data';
@@ -49,7 +53,7 @@ export default function AdminPanel({
     }).format(date);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'marketing'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'reviews' | 'marketing'>('dashboard');
 
   const [launchStatus, setLaunchStatus] = useState<{databaseReady:boolean;adminConfigured:boolean;checkoutEnabled:boolean;checkoutVerified:boolean}|null>(null);
   const [d1ProbeStatus, setD1ProbeStatus] = useState<'idle'|'running'|'success'|'error'>('idle');
@@ -372,6 +376,7 @@ export default function AdminPanel({
     readyToPublish: boolean;
     sourceUrl: string;
     supplier: string;
+    variantOptions: VariantAttribute[];
   }>({
     id: '',
     nameFr: '',
@@ -399,6 +404,7 @@ export default function AdminPanel({
     featuresEn: [],
     tags: [],sku: '',barcode: '',seoTitle: '',seoDescription: '',
     needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',
+    variantOptions: [],
   });
 
   // Persist before updating the visible order; never report an unsaved state as successful.
@@ -446,17 +452,17 @@ export default function AdminPanel({
     };
     const rows = orders.map(order => {
       const items = Array.isArray(order.items)
-        ? order.items.map(item => `${item.productName} (x${item.quantity})`).join(' + ')
+        ? order.items.map(item => `${item.productName}${item.variantLabel ? ' [' + item.variantLabel + ']' : ''} (x${item.quantity})`).join(' + ')
         : '';
       const subtotal = order.subtotal !== undefined
         ? order.subtotal
-        : (order.total >= 500 ? order.total : Math.max(0, order.total - 35));
+        : (order.total >= FREE_SHIPPING_THRESHOLD_MAD ? order.total : Math.max(0, order.total - SHIPPING_FEE_MAD));
       const shippingCost = order.shippingCost !== undefined
         ? order.shippingCost
-        : (order.total >= 500 ? 0 : 35);
+        : (order.total >= FREE_SHIPPING_THRESHOLD_MAD ? 0 : SHIPPING_FEE_MAD);
       const freeShipping = order.freeShipping !== undefined
         ? order.freeShipping
-        : order.total >= 500;
+        : order.total >= FREE_SHIPPING_THRESHOLD_MAD;
       return [
         order.id, order.reference, order.createdAt || order.date, order.shipping?.updatedAt || '',
         order.status, order.fullName, order.phoneNumber, order.city, order.deliveryAddress,
@@ -535,24 +541,19 @@ export default function AdminPanel({
       "Caracteristiques AR": (p.features?.ar || []).join(";"),
       "Caracteristiques EN": (p.features?.en || []).join(";"),
       "SEO Titre": p.seoTitle || "",
-      "SEO Description": p.seoDescription || ""
+      "SEO Description": p.seoDescription || "",
+      "Variantes": variantsToText(p)
     }));
-    const sheet = XLSX.utils.json_to_sheet(rows);
-    sheet["!cols"] = Object.keys(rows[0]).map(key => ({ wch: Math.min(38, Math.max(14, key.length + 3)) }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, "Produits");
-    XLSX.writeFile(workbook, `globabox_produits_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    downloadXlsx(Object.keys(rows[0]), rows as any, "Produits", `globabox_produits_${new Date().toISOString().slice(0, 10)}.xlsx`)
+      .catch(() => alert("Export Excel impossible. Réessayez."));
   };
 
 
   // Download a workbook template that matches the product export columns.
   const downloadProductsExcelTemplate = () => {
-    const headers = ["ID","Nom FR","Nom AR","Nom EN","Prix","Ancien Prix","Categorie","Sous-categorie","Image Principale","Images Galerie","Etat Stock","Meilleure Vente","Nouveaute","En Vedette","Publie","SKU","Code-barres","Tags","Description FR","Description AR","Description EN","Caracteristiques FR","Caracteristiques AR","Caracteristiques EN","SEO Titre","SEO Description"];
-    const sheet = XLSX.utils.aoa_to_sheet([headers]);
-    sheet["!cols"] = headers.map(() => ({ wch: 22 }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, "Produits");
-    XLSX.writeFile(workbook, "modele_import_produits_globabox.xlsx");
+    const headers = ["ID","Nom FR","Nom AR","Nom EN","Prix","Ancien Prix","Categorie","Sous-categorie","Image Principale","Images Galerie","Etat Stock","Meilleure Vente","Nouveaute","En Vedette","Publie","SKU","Code-barres","Tags","Description FR","Description AR","Description EN","Caracteristiques FR","Caracteristiques AR","Caracteristiques EN","SEO Titre","SEO Description","Variantes"];
+    downloadXlsx(headers, [], "Produits", "modele_import_produits_globabox.xlsx")
+      .catch(() => alert("Modèle Excel indisponible. Réessayez."));
   };
 
   // Import Excel rows as unpublished drafts. Existing IDs are never overwritten.
@@ -560,17 +561,14 @@ export default function AdminPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
-    if (!file.name.toLowerCase().endsWith(".xlsx") && !file.name.toLowerCase().endsWith(".xls")) {
-      alert("Choisissez un fichier Excel .xlsx ou .xls.");
+    if (!file.name.toLowerCase().endsWith(".xlsx")) {
+      alert("Choisissez un fichier Excel .xlsx (les anciens .xls doivent être réenregistrés en .xlsx).");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async event => {
+    if (file.size > 5 * 1024 * 1024) { alert("Fichier trop volumineux (5 Mo maximum)."); return; }
+    (async () => {
       try {
-        const workbook = XLSX.read(event.target?.result, { type: "array" });
-        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        if (!sheet) { alert("Le fichier Excel ne contient aucune feuille."); return; }
-        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false });
+        const rows: Array<Record<string, unknown>> = await readXlsxObjects(file, 201);
         if (!rows.length || rows.length > 200) {
           alert("Le fichier doit contenir entre 1 et 200 lignes de produits.");
           return;
@@ -599,6 +597,8 @@ export default function AdminPanel({
             duplicate++;
             continue;
           }
+          const variantsParsed = variantsFromText(value(row, "Variantes"));
+          if ('error' in variantsParsed) { invalid++; continue; }
           seenIds.add(id);
           const gallery = list(value(row, "Images Galerie")).filter(url => url.toLowerCase().startsWith("https://"));
           const rawStock = value(row, "Etat Stock");
@@ -633,6 +633,7 @@ export default function AdminPanel({
             barcode: value(row, "Code-barres"),
             seoTitle: value(row, "SEO Titre"),
             seoDescription: value(row, "SEO Description"),
+            ...(variantsParsed.attributes.length ? { variantOptions: variantsParsed.attributes } : {}),
             rating: 0,
             reviewsCount: 0,
             isActive: false
@@ -669,8 +670,7 @@ export default function AdminPanel({
         console.error("[GLOBABOX] Excel import failed", error);
         alert("Impossible de lire le fichier Excel. Utilisez le modèle GLOBABOX.");
       }
-    };
-    reader.readAsArrayBuffer(file);
+    })();
   };
 
   // Export products as JSON backup
@@ -1052,6 +1052,7 @@ export default function AdminPanel({
       featuresEn: [],
       tags: [],sku:'',barcode:'',seoTitle:'',seoDescription:'',
       needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',
+      variantOptions: [],
     });
     setIsAddingProduct(true);
   };
@@ -1091,6 +1092,8 @@ export default function AdminPanel({
       imageRightsConfirmed:prod.imageRightsConfirmed === true,
       readyToPublish:prod.readyToPublish === true,
       sourceUrl:prod.sourceUrl || '',supplier:prod.supplier || '',
+      // Legacy sizes/colors are shown as editable options with the same value ids.
+      variantOptions: getVariantAttributes(prod),
     });
     setIsAddingProduct(false);
   };
@@ -1128,6 +1131,13 @@ export default function AdminPanel({
         alert('Publication impossible : fournisseur, stock, prix, droits des images et 6 photos distinctes doivent être confirmés.');
         return;
       }
+    }
+
+    const variantOptions = cleanVariantDraft(productForm.variantOptions);
+    const variantCheck = validateVariantAttributes(variantOptions);
+    if ('error' in variantCheck) {
+      alert("Options du produit invalides : " + variantCheck.error);
+      return;
     }
 
     const transformedProduct: Product = {
@@ -1176,6 +1186,10 @@ export default function AdminPanel({
       isActive: editingProduct ? productForm.isActive : false,
       visibilityChanged: editingProduct ? productForm.isActive !== (editingProduct.isActive === true) : true,
       createdAt: editingProduct ? editingProduct.createdAt : new Date().toISOString(),
+      // Options replace the legacy sizes/colors lists (same value ids, so old carts and orders stay valid).
+      ...(variantCheck.attributes.length ? { variantOptions: variantCheck.attributes } : {}),
+      sizes: undefined,
+      colors: undefined,
     };
 
     if (editingProduct) {
@@ -1185,8 +1199,11 @@ export default function AdminPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(transformedProduct)
       })
-      .then(res => {
-        if (!res.ok) throw new Error("Erreur de mise à jour");
+      .then(async res => {
+        if (!res.ok) {
+          const body = await res.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error || "Erreur de mise à jour");
+        }
         return res.json();
       })
       .then((data: unknown) => {
@@ -1202,7 +1219,7 @@ export default function AdminPanel({
       })
       .catch(err => {
         console.error(err);
-        alert("Erreur lors de la mise à jour du produit.");
+        alert("Erreur lors de la mise à jour du produit : " + (err instanceof Error ? err.message : ''));
       });
     } else {
       // Add new
@@ -1217,8 +1234,11 @@ export default function AdminPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(transformedProduct)
       })
-      .then(res => {
-        if (!res.ok) throw new Error("Erreur de création");
+      .then(async res => {
+        if (!res.ok) {
+          const body = await res.json().catch(() => null) as { error?: string } | null;
+          throw new Error(body?.error || "Erreur de création");
+        }
         return res.json();
       })
       .then((data: unknown) => {
@@ -1232,7 +1252,7 @@ export default function AdminPanel({
       })
       .catch(err => {
         console.error(err);
-        alert("Erreur lors de la création du produit.");
+        alert("Erreur lors de la création du produit : " + (err instanceof Error ? err.message : ''));
       });
     }
   };
@@ -1447,31 +1467,31 @@ export default function AdminPanel({
     return matches && statusMatches;
   });
 
-  if (authLoading) return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f4f8f5] text-sm font-bold text-[#104d43]">Vérification de la session administrateur…</div>;
+  if (authLoading) return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f5f5f4] text-sm font-bold text-[#171717]">Vérification de la session administrateur…</div>;
   if (!isAuthenticated) {
     return (
-      <div className="fixed inset-0 z-[80] flex min-h-[100dvh] items-center justify-center bg-[#eef5f0] p-4">
-        <div className="relative w-full max-w-[440px] rounded-[25px] border border-[#d2e5d9] bg-white p-6 shadow-[0_20px_65px_rgba(15,58,41,.12)] sm:p-9">
-          <button type="button" onClick={onClose} title="Fermer" aria-label="Fermer" className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-[#f1f7f3]"><X size={19}/></button>
+      <div className="fixed inset-0 z-[80] flex min-h-[100dvh] items-center justify-center bg-[#f5f5f4] p-4">
+        <div className="relative w-full max-w-[440px] rounded-[25px] border border-[#e7e5e4] bg-white p-6 shadow-[0_20px_65px_rgba(23,23,23,.12)] sm:p-9">
+          <button type="button" onClick={onClose} title="Fermer" aria-label="Fermer" className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-[#f5f5f4]"><X size={19}/></button>
           <div className="mb-8 text-center">
             <img src="/brand/globabox-mark.svg" alt="" className="mx-auto h-16 w-16 rounded-2xl shadow-sm"/>
-            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#38866e]">GLOBABOX · ESPACE SÉCURISÉ</p>
-            <h2 className="mt-2 text-2xl font-black text-[#173e34]">Administration</h2>
+            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#292524]">GLOBABOX · ESPACE SÉCURISÉ</p>
+            <h2 className="mt-2 text-2xl font-black text-[#171717]">Administration</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Connectez-vous pour gérer vos produits, commandes et expéditions.</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label htmlFor="gb-admin-username" className="mb-2 block text-xs font-extrabold text-[#274c3e]">Identifiant</label>
+              <label htmlFor="gb-admin-username" className="mb-2 block text-xs font-extrabold text-[#171717]">Identifiant</label>
               <input id="gb-admin-username" type="text" autoComplete="username" required value={usernameInput} onChange={e=>setUsernameInput(e.target.value)}
-                placeholder="Nom d’utilisateur" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#173e34] outline-none focus:border-[#104d43] focus:ring-2 focus:ring-[#104d43]/15"/>
+                placeholder="Nom d’utilisateur" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#171717] outline-none focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/15"/>
             </div>
             <div>
-              <label htmlFor="gb-admin-password" className="mb-2 block text-xs font-extrabold text-[#274c3e]">Mot de passe</label>
+              <label htmlFor="gb-admin-password" className="mb-2 block text-xs font-extrabold text-[#171717]">Mot de passe</label>
               <input id="gb-admin-password" type="password" autoComplete="current-password" required value={passwordInput} onChange={e=>setPasswordInput(e.target.value)}
-                placeholder="Votre mot de passe" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#173e34] outline-none focus:border-[#104d43] focus:ring-2 focus:ring-[#104d43]/15"/>
+                placeholder="Votre mot de passe" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#171717] outline-none focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/15"/>
             </div>
             {errorMessage&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-6 font-semibold text-red-700">{errorMessage}</p>}
-            <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#104d43] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b3931]"><ShieldCheck size={18}/>Se connecter</button>
+            <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 text-sm font-extrabold text-white transition hover:bg-[#171717]"><ShieldCheck size={18}/>Se connecter</button>
           </form>
           <p className="mt-6 text-center text-xs leading-6 text-slate-500">Accès réservé aux administrateurs autorisés de GLOBABOX.</p>
         </div>
@@ -1608,6 +1628,7 @@ export default function AdminPanel({
 
         {activeTab === 'customers' && <AdminCustomersWorkspace orders={orders} language={language} />}
 
+        {activeTab === 'reviews' && <AdminReviewsWorkspace language={language} products={adminProducts} />}
         {activeTab === 'marketing' && <AdminTrackingWorkspace language={language} />}
 
 

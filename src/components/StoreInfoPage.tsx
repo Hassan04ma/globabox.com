@@ -20,7 +20,7 @@ const l={
 export default function StoreInfoPage({language,page,onSelectPage,onBackToShop}:Props){
  const p=policyKeys.includes(page as TabKey)?page as TabKey:'about';
  const c=policyContent[language],t=l[language];
- return <main className="min-h-[65vh] bg-[#f8faf8] pb-16" dir={language==='ar'?'rtl':'ltr'} id="store-policy-page">
+ return <main className="min-h-[65vh] bg-[#fafaf9] pb-16" dir={language==='ar'?'rtl':'ltr'} id="store-policy-page">
   <div className="border-b border-slate-200 bg-white">
     <div className="w-full max-w-none px-4 py-9 sm:px-6 lg:px-8">
       <button type="button" onClick={onBackToShop} className="mb-5 inline-flex items-center gap-2 text-xs font-bold text-[#171717] hover:underline">{language==='ar'?<ArrowRight size={16}/>:<ArrowLeft size={16}/>} {t.back}</button>
@@ -42,12 +42,12 @@ export default function StoreInfoPage({language,page,onSelectPage,onBackToShop}:
       <h2 className="border-b border-slate-100 pb-5 text-2xl font-black text-[#292524]">{c.labels[p]}</h2>
       <div className="mt-6 space-y-5">{c.pages[p].map((paragraph,i)=><p className="text-sm leading-8 text-slate-700" key={i}>{paragraph}</p>)}</div>
       {(p==='contact'||p==='delivery'||p==='returns')&&<div className="mt-9 grid gap-3 border-t border-slate-100 pt-7 sm:grid-cols-2">
-        <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-xl border border-[#b3debe] bg-[#f0faf2] px-4 text-sm font-bold text-[#115337] hover:bg-[#e2f3e6]"><WhatsAppIcon className="h-5 w-5"/>{t.contact}</a>
+        <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-xl border border-[#d6d3d1] bg-[#f0faf2] px-4 text-sm font-bold text-[#115337] hover:bg-[#e7e5e4]"><WhatsAppIcon className="h-5 w-5"/>{t.contact}</a>
         <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-[#292524] hover:bg-slate-50"><PhoneCall size={19}/>{t.call}<span dir="ltr">{ORDER_SUPPORT_NUMBER}</span></a>
         {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-bold text-[#292524] hover:bg-slate-50"><Mail size={18}/>{t.email}<span dir="ltr" className="break-all text-xs">{CONTACT_EMAIL}</span></a>}
         <p className="flex items-center gap-2 text-xs text-slate-500 sm:col-span-2"><MapPin size={16}/>{t.area}</p>
       </div>}
-      <p className="mt-10 rounded-xl bg-[#f3f7f4] px-4 py-3 text-xs leading-6 text-slate-600">{t.updated}</p>
+      <p className="mt-10 rounded-xl bg-[#f5f5f4] px-4 py-3 text-xs leading-6 text-slate-600">{t.updated}</p>
     </article>
   </div>
  </main>;

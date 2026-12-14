@@ -17,7 +17,7 @@ const order = {
   phoneNumber: '0612345678',
   city: 'Agadir',
   deliveryAddress: 'Rue Exemple 10, Agadir',
-  items: [{productId:'tente-dome-camping-2-3-personnes',quantity:1,price:1}],
+  items: [{productId:'tente-dome-camping-2-3-personnes',quantity:1,price:1,selectedOptions:{size:'2-3-personnes',color:'vert-militaire'}}],
   subtotal:400, shippingCost:35, total:435
 };
 
@@ -49,13 +49,30 @@ assert.equal(response.order.shippingCost,35);
 assert.equal(response.order.items[0].price,400,'Server catalog price supersedes client value');
 
 const free = await placeOrder({...order,
-  items:[{productId:'tente-dome-camping-2-3-personnes',quantity:2}],
+  items:[{productId:'tente-dome-camping-2-3-personnes',quantity:1,selectedOptions:{size:'2-3-personnes',color:'vert-militaire'}},
+         {productId:'tente-dome-camping-2-3-personnes',quantity:1,selectedOptions:{size:'2-3-personnes',color:'bleu-cobalt'}}],
   subtotal:800,shippingCost:0,total:800
 });
 assert.equal(free.status,201,'Second order stored locally');
 const freeData = await free.json() as any;
 assert.equal(freeData.order.total,800);
 assert.equal(freeData.order.freeShipping,true);
+assert.equal(freeData.order.items.length,2,'Two variants stay on two lines in real D1');
+assert.equal((await placeOrder({...order,items:[{productId:'tente-dome-camping-2-3-personnes',quantity:1}]})).status,409,
+  'Missing variant selection rejected by the real Worker');
+assert.equal((await placeOrder({...order,city:'Paris'})).status,400,'City outside the delivery list rejected');
+
+// Tracking uses the reference index from migration 0002.
+const tracking = await fetchPath('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({reference:response.order.reference,phone:'0612345678'})});
+assert.equal(tracking.status,200,'Customer tracking works on real SQLite');
+assert.equal((await tracking.json() as any).tracking.history[0].status,'pending');
+
+// Reviews: pending until approved (migration 0002 moderation column).
+const review = await fetchPath('/api/products/tente-dome-camping-2-3-personnes/reviews',{method:'POST',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify({rating:4,comment:'Bonne tente'})});
+// The demo product is not stored in D1, so reviews are refused (404): only real catalogue products take reviews.
+assert.equal(review.status,404,'Reviews only for products stored in D1');
 // Authenticate using disposable credentials injected into the local Worker only.
 const origin = base;
 const login = await fetchPath('/api/admin/login', {
@@ -82,5 +99,7 @@ const logout = await fetchPath('/api/admin/logout',{method:'POST',headers:adminH
 assert.equal(logout.status,200,'Admin logout succeeds');
 const logoutCookie = logout.headers.get('set-cookie');
 assert.ok(logoutCookie?.includes('Max-Age=0'),'Admin logout invalidates cookie');
+const replay = await fetchPath('/api/orders', {headers:adminHeaders});
+assert.equal(replay.status,401,'Logged-out session cookie cannot be replayed (server-side revocation)');
 
-console.log('Local D1 HTTP integration passed: auth, persisted checkout, admin login, order update and logout');
+console.log('Local D1 HTTP integration passed: auth, variants, city list, tracking history, persisted checkout, admin login, order update, logout revocation');

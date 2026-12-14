@@ -40,7 +40,7 @@ export default function FAQSection({language}:{language:Language}) {
   const [open, setOpen]=useState<number|null>(0);
   const c=copy[language];
   return (
-    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#f6f8f6] px-4 py-14 sm:px-6">
+    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#fafaf9] px-4 py-14 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <div className="mb-8 text-center">
           <CircleHelp className="mx-auto mb-3 text-[#171717]" size={27}/>

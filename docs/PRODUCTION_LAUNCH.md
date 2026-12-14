@@ -2,6 +2,10 @@
 
 **Status:** NOT RELEASED. This file is an operational checklist, not a permission to deploy.
 
+> Update 14 Dec 2026: `globabox.com` is now served by the Worker `globabox-com` (production assets
+> match `main` @ `5fbec02`; `/api/launch-readiness` answers). The Shopify notes below are historical.
+> Current release steps for the rebuild: `docs/RELEASE_PLAN.md`.
+
 ## Environments
 - Customer domain: `globabox.com`, currently observed opening a Shopify storefront/password page (27 October 2026). **Do not change DNS until ready.**
 - New frontend on Cloudflare Worker: `globabox-com`; its existing public `workers.dev` URL is a visual smoke test, **not proof of production checkout**.

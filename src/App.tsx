@@ -1,3 +1,5 @@
+import { defaultSelection, missingAttributes, type VariantSelection } from './shared/variants';
+import { cartLineKey, itemLineKey, cartItemUnitPrice, cartItemLabel, cartTotals } from './utils/cart';
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { MessageSquare, Phone, ArrowUp, ShoppingBag, ShieldCheck, Check, ShoppingCart, Home, LayoutGrid, MapPin, Truck, RefreshCw, HelpCircle, FileText, Lock, Star, Flame, Compass, BadgeCheck } from 'lucide-react';
 import { Language, CartItem, CheckoutForm, Order, Product } from './types';
@@ -26,7 +28,6 @@ import StoreFooter from './components/StoreFooter';
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const LegalPagesModal = lazy(() => import('./components/LegalPagesModal'));
-const ExitIntentModal = lazy(() => import('./components/ExitIntentModal'));
 const OrderTrackingModal = lazy(() => import('./components/OrderTrackingModal'));
 
 // Marketing tracking and pixels
@@ -41,19 +42,9 @@ import {
 import { saveOrderToBackend } from './utils/orderApi';
 
 // Conversion optimization sections
-import BestSellersSection from './components/BestSellersSection';
-import NewArrivalsSection from './components/NewArrivalsSection';
-import PromoOffersSection from './components/PromoOffersSection';
-import PromoCampSection from './components/PromoCampSection';
-import EconomicPacksSection from './components/EconomicPacksSection';
-import Under99Section from './components/Under99Section';
-import FreeDeliverySection from './components/FreeDeliverySection';
-import WhyChooseGlobabox from './components/WhyChooseGlobabox';
 import CustomerReviews from './components/CustomerReviews';
 import FAQSection from './components/FAQSection';
 import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
-import FloatingPersuasionWidget from './components/FloatingPersuasionWidget';
-import ProductFilters from './components/ProductFilters';
 
 // Helper to normalize text: lowercase, remove accents, and normalize Arabic
 function normalizeText(str: string): string {
@@ -582,45 +573,43 @@ export default function App() {
 
   const isRtl = language === "ar";
 
-  // Cart actions
-  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string) => {
+  // Cart actions. A line is identified by product + selected variant, so two
+  // variants of the same product never collapse into one line.
+  const handleAddToCart = (product: any, quantity: number = 1, selectedOptions?: VariantSelection) => {
+    // Products with real choices must be configured on their product page first.
+    if (missingAttributes(product, selectedOptions || defaultSelection(product)).length) {
+      setSelectedProduct(product);
+      return;
+    }
+    const selection = selectedOptions || defaultSelection(product);
+    const key = cartLineKey(product.id, selection);
     setCart((prev) => {
-      const exists = prev.find((item) => item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor);
+      const exists = prev.find((item) => itemLineKey(item) === key);
       if (exists) {
         return prev.map((item) =>
-          item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
+          itemLineKey(item) === key ? { ...item, quantity: Math.min(99, item.quantity + quantity) } : item
         );
       }
-      return [...prev, { product, quantity, selectedSize, selectedColor }];
+      return [...prev, { product, quantity, selectedOptions: selection }];
     });
-    
-    // Trigger marketing and analytics pixel
+
     triggerAddToCart({
       id: product.id,
       name: product.name[language] || product.name['fr'],
-      price: product.price,
+      price: cartItemUnitPrice({ product, quantity, selectedOptions: selection }),
       category: product.category
     }, quantity);
 
-    // Trigger small notifier / or open drawer
     setIsCartOpen(true);
   };
 
-  const handleRemoveFromCart = (productId: string, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => prev.filter((item) =>
-      !(item.product.id === productId && item.selectedSize === selectedSize && item.selectedColor === selectedColor)
-    ));
+  const handleRemoveFromCart = (lineKey: string) => {
+    setCart((prev) => prev.filter((item) => itemLineKey(item) !== lineKey));
   };
 
-  const handleUpdateQuantity = (productId: string, quantity: number, selectedSize?: string, selectedColor?: string) => {
+  const handleUpdateQuantity = (lineKey: string, quantity: number) => {
     setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId && item.selectedSize === selectedSize && item.selectedColor === selectedColor
-          ? { ...item, quantity }
-          : item
-      )
+      prev.map((item) => itemLineKey(item) === lineKey ? { ...item, quantity: Math.max(1, Math.min(99, quantity)) } : item)
     );
   };
 
@@ -628,19 +617,20 @@ export default function App() {
     setCart([]);
   };
 
-  // Instant Order Drawer Direct shortcut: Adds item to cart & instantly opens checkout drawer
-  const handleInstantCheckout = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => {
-      // Clear or preserve other items? Let's preserve but ensure this item exists in the cart with requested quantity
-      const otherItems = prev.filter((item) => !(item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor));
-      return [...otherItems, { product, quantity, selectedSize, selectedColor }];
-    });
+  // Buy now: put this exact variant in the cart with the chosen quantity and open checkout.
+  const handleInstantCheckout = (product: any, quantity: number = 1, selectedOptions?: VariantSelection) => {
+    const selection = selectedOptions || defaultSelection(product);
+    if (missingAttributes(product, selection).length) {
+      setSelectedProduct(product);
+      return;
+    }
+    const key = cartLineKey(product.id, selection);
+    setCart((prev) => [...prev.filter((item) => itemLineKey(item) !== key), { product, quantity, selectedOptions: selection }]);
 
-    // Trigger marketing and analytics pixel
     triggerAddToCart({
       id: product.id,
       name: product.name[language] || product.name['fr'],
-      price: product.price,
+      price: cartItemUnitPrice({ product, quantity, selectedOptions: selection }),
       category: product.category
     }, quantity);
 
@@ -670,10 +660,7 @@ export default function App() {
       notes: form?.notes || ""
     };
 
-    const subtotalVal = activeItems.reduce((acc, it) => acc + it.product.price * it.quantity, 0);
-    const shippingCostVal = subtotalVal >= 500 ? 0 : 35;
-    const totalVal = subtotalVal + shippingCostVal;
-    const isFree = subtotalVal >= 500;
+    const { subtotal: subtotalVal, shippingCost: shippingCostVal, total: totalVal, freeShipping: isFree } = cartTotals(activeItems);
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
 
     // Generate WhatsApp pre-filled text
@@ -688,14 +675,11 @@ export default function App() {
     if (!whatsappMessage) {
       const productBlocks = activeItems.map((it, idx) => {
         let name = it.product.name[language] || it.product.name['fr'];
-        if (it.selectedSize || it.selectedColor) {
-          const parts = [];
-          if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-          if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-          name += ` (${parts.join(', ')})`;
-        }
-        const productTotal = it.product.price * it.quantity;
-        return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
+        const optionText = cartItemLabel(it, 'fr');
+        if (optionText) name += ` (${optionText})`;
+        const unit = cartItemUnitPrice(it);
+        const productTotal = Math.round(unit * it.quantity * 100) / 100;
+        return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${unit} DH\n   Total produit: ${productTotal} DH`;
       }).join('\n\n');
 
       whatsappMessage = `Bonjour Globabox, je souhaite confirmer ma commande.
@@ -741,14 +725,11 @@ Merci de confirmer la disponibilité et la livraison.`;
 
     const productBlocks = successData.items.map((it: any, idx: number) => {
       let name = it.product.name[language] || it.product.name['fr'];
-      if (it.selectedSize || it.selectedColor) {
-        const parts = [];
-        if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-        if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-        name += ` (${parts.join(', ')})`;
-      }
-      const productTotal = it.product.price * it.quantity;
-      return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
+      const optionText = cartItemLabel(it, 'fr');
+      if (optionText) name += ` (${optionText})`;
+      const unit = cartItemUnitPrice(it);
+      const productTotal = Math.round(unit * it.quantity * 100) / 100;
+      return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${unit} DH\n   Total produit: ${productTotal} DH`;
     }).join('\n\n');
 
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
@@ -790,11 +771,10 @@ Merci de confirmer la disponibilité et la livraison.`;
       items: successData.items.map((it: any) => ({
         productName: it.product.name[language] || it.product.name['fr'],
         productId: it.product.id,
-        price: it.product.price,
+        price: cartItemUnitPrice(it),
         quantity: it.quantity,
         image: it.product.image,
-        selectedSize: it.selectedSize,
-        selectedColor: it.selectedColor
+        ...(it.selectedOptions && Object.keys(it.selectedOptions).length ? { selectedOptions: it.selectedOptions } : {})
       })),
       total: totalVal,
       subtotal: subtotalVal,
@@ -937,7 +917,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   return (
     <div 
-      className="min-h-screen bg-[#fbfcf8] text-[#243b32] selection:bg-[#dce9df] selection:text-[#24332b] transition-colors duration-300"
+      className="min-h-screen bg-white text-[#171717] selection:bg-[#e7e5e4] selection:text-[#171717] transition-colors duration-300"
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
       {/* 1. Header */}
@@ -1031,7 +1011,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
           {/* Only show merchandising filters supported by real published product data. */}
           <div className="flex max-w-full flex-wrap items-center gap-2 self-start" aria-label={language==='ar'?'فرز وتصفية المنتجات':'Filtrer et trier les produits'}>
-            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-[#f6f8f6] p-1">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-[#fafaf9] p-1">
               <button type="button" onClick={() => setFilterType('all')}
                 aria-pressed={filterType==='all'}
                 className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='all'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
@@ -1257,7 +1237,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           rel="noopener noreferrer"
           aria-label={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
           title={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
-          className="fixed bottom-5 end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-[#25D366] text-white shadow-[0_8px_26px_rgba(37,211,102,.38)] transition duration-200 hover:-translate-y-1 hover:bg-[#1ebe5d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] sm:bottom-6 sm:end-6"
+          className="fixed bottom-5 end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-[#25D366] text-white shadow-[0_8px_26px_rgba(23,23,23,.38)] transition duration-200 hover:-translate-y-1 hover:bg-[#1ebe5d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] sm:bottom-6 sm:end-6"
         >
           <WhatsAppIcon className="h-7 w-7" />
         </a>
@@ -1269,7 +1249,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           onClick={() => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})}
           aria-label={language === 'ar' ? 'الرجوع لأعلى الصفحة' : language === 'en' ? 'Back to top' : 'Retour en haut'}
           title={language === 'ar' ? 'الرجوع للفوق' : language === 'en' ? 'Back to top' : 'Retour en haut'}
-          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#b9dbc7] bg-[#171717] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#292524] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717] sm:bottom-24 sm:end-7">
+          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#d6d3d1] bg-[#171717] text-white shadow-[0_6px_24px_rgba(23,23,23,.25)] transition-colors hover:bg-[#292524] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717] sm:bottom-24 sm:end-7">
           <ArrowUp size={21} strokeWidth={2.5}/>
         </button>
       )}

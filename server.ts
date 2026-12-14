@@ -1,3 +1,10 @@
+/**
+ * LEGACY LOCAL DEVELOPMENT SERVER — NOT THE PRODUCTION RUNTIME.
+ *
+ * Production (globabox.com) runs cloudflare/worker.ts with Cloudflare D1.
+ * This Express server stores data in local JSON files and exists only for
+ * offline UI work (`npm run dev`). Never deploy it.
+ */
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -99,11 +106,10 @@ app.post('/api/admin/logout', adminLogout);
 app.get('/api/config', (req, res) => {
   const sheetsUrl = process.env.VITE_ORDERS_API_URL || process.env.ORDERS_API_URL || '';
   const productsUrl = process.env.VITE_PRODUCTS_API_URL || process.env.PRODUCTS_API_URL || '';
+  // Booleans only: private integration URLs are never sent to browsers.
   res.json({
     isConfigured: !!(sheetsUrl && sheetsUrl.trim() !== ''),
-    ordersApiUrl: sheetsUrl,
-    isProductsConfigured: !!(productsUrl && productsUrl.trim() !== ''),
-    productsApiUrl: productsUrl
+    isProductsConfigured: !!(productsUrl && productsUrl.trim() !== '')
   });
 });
 
