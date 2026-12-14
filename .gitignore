@@ -16,3 +16,7 @@ create-product-media.sql
 media-chunks/
 media-parts/
 *.bak
+
+# Never commit archives or backups (public repository)
+*.zip
+.tmp/

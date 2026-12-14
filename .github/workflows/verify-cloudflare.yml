@@ -11,10 +11,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npx tsx tests/orderQuote.test.ts
+      - run: npx tsx tests/variants.test.ts
       - run: npx tsx tests/workerApi.test.ts
       - run: npm run build:cloudflare
       - run: bash scripts/test-local-d1.sh
-      - run: npx wrangler deploy --dry-run
+      # Dry run against the isolated STAGING configuration only (never production).
+      - run: npx wrangler deploy --dry-run --config wrangler.staging.jsonc
+      - run: npm audit --omit=dev --audit-level=high
