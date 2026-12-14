@@ -25,7 +25,7 @@ const content = {
 export default function TrustBadges({language}:{language:Language}) {
   const t=content[language];
   const items=[
-    {icon:ShieldCheck,title:t.a,description:t.ad,iconColor:'text-[#56836b]',iconBg:'bg-[#eaf3eb]'},
+    {icon:ShieldCheck,title:t.a,description:t.ad,iconColor:'text-[#292524]',iconBg:'bg-[#f5f5f4]'},
     {icon:Truck,title:t.b,description:t.bd,iconColor:'text-[#4d83b8]',iconBg:'bg-[#eaf1fa]'},
     {icon:PackageCheck,title:t.c,description:t.cd,iconColor:'text-[#bd8a35]',iconBg:'bg-[#fff4df]'},
     {icon:Headphones,title:t.d,description:t.dd,iconColor:'text-[#8b70b2]',iconBg:'bg-[#f2edfa]'}

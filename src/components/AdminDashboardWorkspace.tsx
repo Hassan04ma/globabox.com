@@ -17,7 +17,7 @@ interface Props {
 }
 const money = (value:number) => new Intl.NumberFormat('fr-MA',{maximumFractionDigits:0}).format(value) + ' DH';
 const dateOf = (order:Order) => { const d=new Date(order.createdAt || order.date); return Number.isNaN(d.getTime())?null:d; };
-const statusText:Record<string,string>={pending:'En attente',no_answer:'Sans réponse',confirmed:'Confirmée',processing:'En préparation',picked_up:'Colis récupéré',shipped:'Expédiée',out_for_delivery:'En cours de livraison',delivered:'Livrée',returned:'Retour',cancelled:'Annulée'};
+const statusText:Record<string,string>={pending:'En attente',no_answer:'Sans réponse / injoignable',confirmed:'Confirmée',processing:'En préparation',picked_up:'Colis récupéré',shipped:'Expédiée',out_for_delivery:'En cours de livraison',delivered:'Livrée',returned:'Retour',cancelled:'Annulée'};
 const statusClass:Record<string,string>={pending:'bg-amber-50 text-amber-700',no_answer:'bg-orange-50 text-orange-700',confirmed:'bg-blue-50 text-blue-700',processing:'bg-violet-50 text-violet-700',picked_up:'bg-cyan-50 text-cyan-700',shipped:'bg-sky-50 text-sky-700',out_for_delivery:'bg-indigo-50 text-indigo-700',delivered:'bg-emerald-50 text-emerald-700',returned:'bg-rose-50 text-rose-700',cancelled:'bg-slate-100 text-slate-600'};
 export default function AdminDashboardWorkspace({orders,products,onOrders,onProducts,onNewProduct,onPendingOrders,onStatusFilter,onRefresh,refreshing,language}:Props){
  const [period,setPeriod]=useState<Period>('7d');
@@ -57,7 +57,7 @@ export default function AdminDashboardWorkspace({orders,products,onOrders,onProd
  return <div dir={rtl?'rtl':'ltr'} className="space-y-6 text-slate-800">
   <section className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
    <div><p className="text-[11px] font-bold tracking-[.16em] text-emerald-700">{label.hello}</p><h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{label.title}</h2><p className="mt-2 text-sm text-slate-500">{label.desc}</p></div>
-   <div className="flex flex-wrap gap-2"><button onClick={onNewProduct} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#174d40] px-4 text-sm font-semibold text-white hover:bg-[#103c32]"><Plus size={16}/>{label.add}</button><button onClick={onRefresh} disabled={refreshing} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{refreshing?'…':label.refresh}</button></div>
+   <div className="flex flex-wrap gap-2"><button onClick={onNewProduct} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#171717] px-4 text-sm font-semibold text-white hover:bg-[#171717]"><Plus size={16}/>{label.add}</button><button onClick={onRefresh} disabled={refreshing} className="h-10 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{refreshing?'…':label.refresh}</button></div>
   </section>
   <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
    {[{title:label.orders,value:orders.length,sub:'Total enregistré',icon:ShoppingBag,tone:'text-blue-700 bg-blue-50',click:onOrders},{title:label.sales,value:money(revenue(orders)),sub:delivered+' livrées',icon:BarChart3,tone:'text-emerald-700 bg-emerald-50',click:onOrders},{title:label.waiting,value:pending,sub:'Action requise',icon:Clock3,tone:'text-amber-700 bg-amber-50',click:onPendingOrders},{title:label.published,value:published,sub:drafts+' '+label.drafts.toLowerCase(),icon:Package,tone:'text-violet-700 bg-violet-50',click:onProducts}].map(({title,value,sub,icon:Icon,tone,click})=><button key={title} onClick={click} className="rounded-xl border border-slate-200 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-500">{title}</span><span className={'rounded-lg p-2 '+tone}><Icon size={18}/></span></div><strong className="mt-4 block text-2xl font-bold tracking-tight text-slate-900">{value}</strong><span className="mt-1 block text-xs text-slate-400">{sub}</span></button>)}
@@ -67,7 +67,7 @@ export default function AdminDashboardWorkspace({orders,products,onOrders,onProd
    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
     {[
      {status:'pending',label:rtl?'طلبات جديدة':language==='en'?'New orders':'Nouvelles commandes',tone:'border-amber-200 bg-amber-50 text-amber-800'},
-     {status:'no_answer',label:rtl?'لم يتم الرد':language==='en'?'No answer':'Sans réponse',tone:'border-orange-200 bg-orange-50 text-orange-800'},
+     {status:'no_answer',label:rtl?'لم يتم الرد':language==='en'?'No answer / no contact':'Sans réponse / injoignable',tone:'border-orange-200 bg-orange-50 text-orange-800'},
      {status:'confirmed',label:rtl?'تم التأكيد':language==='en'?'Confirmed':'Confirmées',tone:'border-blue-200 bg-blue-50 text-blue-800'},
      {status:'processing',label:rtl?'قيد التحضير':language==='en'?'Preparing':'En préparation',tone:'border-violet-200 bg-violet-50 text-violet-800'},
      {status:'picked_up',label:rtl?'استلمتها شركة الشحن':language==='en'?'Picked up by courier':'Récupérées par transporteur',tone:'border-cyan-200 bg-cyan-50 text-cyan-800'},

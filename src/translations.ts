@@ -262,9 +262,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Out of Stock"
   },
   safetyNoticeDelivery: {
-    fr: "Vous ne versez absolument aucun acompte. Payez en espèces au livreur uniquement lorsque vous tenez votre colis entre vos mains.",
-    ar: "لن تدفع أي مقدم على الإطلاق. ادفع نقداً للموزع فقط عندما تستلم طلبيتك وتفحصها بيدك.",
-    en: "Pay with absolute confidence. Zero advanced payments. Pay cash upon physical receipt and verification."
+    fr: "Aucun paiement en ligne : vous payez en espèces au livreur à la réception de votre colis.",
+    ar: "لا دفع مسبق عبر الإنترنت: تدفع نقداً للموزع عند استلام طلبيتك.",
+    en: "No online payment: you pay the courier in cash when your parcel is delivered."
   },
   viewCartButton: {
     fr: "Voir mon panier",
@@ -347,9 +347,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Cash on Delivery"
   },
   trust_cod_desc: {
-    fr: "Vous réglez votre commande en espèces au livreur après inspection physique du colis.",
-    ar: "ادفع نقداً ومباشرة عند استلام طلبيتك وفحصها بيدك بكل أمان.",
-    en: "Pay cash to the delivery person only after physically inspecting your pack."
+    fr: "Vous réglez votre commande en espèces au livreur, à la réception.",
+    ar: "تدفع ثمن طلبيتك نقداً للموزع عند الاستلام.",
+    en: "You pay the courier in cash when the order is delivered."
   },
   trust_morocco_delivery_title: {
     fr: "Livraison partout au Maroc",
@@ -357,19 +357,19 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Delivery Across Morocco"
   },
   trust_morocco_delivery_desc: {
-    fr: "Expédition sécurisée couvrant toutes les villes du Royaume (Casablanca, Rabat, Marrakech...)",
-    ar: "شحن سريع وآمن يغطي كافة قرى ومدن المملكة المغربية بموثوقية.",
-    en: "Secure national express shipping covering all provinces and cities of Morocco."
+    fr: "Livraison vers les villes proposées lors de la commande ; délai confirmé avant l'expédition.",
+    ar: "التوصيل إلى المدن المقترحة عند الطلب، ويتم تأكيد الأجل قبل الإرسال.",
+    en: "Delivery to the cities offered at checkout; timing confirmed before dispatch."
   },
   trust_free_delivery_title: {
-    fr: "Livraison gratuite si applicable",
-    ar: "التوصيل المجاني للمشتريات المؤهلة",
-    en: "Free Shipping If Applicable"
+    fr: "Livraison gratuite dès 500 DH",
+    ar: "توصيل مجاني ابتداءً من 500 درهم",
+    en: "Free delivery from 500 DH"
   },
   trust_free_delivery_desc: {
-    fr: "Bénéficiez des frais d'envoi offerts à 100% sur nos packs promo et offres spéciales.",
-    ar: "عرض توصيل مجاني وبدون رسوم مخفية على باقاتنا وعروضنا الحصرية المنتقاة.",
-    en: "Enjoy 100% free shipping with no extra fees on promotional packs and special deals."
+    fr: "En dessous de 500 DH d'achat, la livraison coûte 35 DH.",
+    ar: "أقل من 500 درهم، ثمن التوصيل 35 درهماً.",
+    en: "Below 500 DH, delivery costs 35 DH."
   },
   trust_whatsapp_title: {
     fr: "Confirmation de commande WhatsApp",
@@ -377,29 +377,29 @@ export const TRANSLATIONS: TranslationDict = {
     en: "WhatsApp Order Confirmation"
   },
   trust_whatsapp_desc: {
-    fr: "Validation instantanée par message et numéros de suivi d'expédition partagés en direct.",
-    ar: "تأكيد فوري لطلبك عبر تطبيق واتساب ومتابعة دقيقة لمسار الشحنة خطوة بخطوة.",
-    en: "Instant message checkout validation and transparent shipping updates given on WhatsApp."
+    fr: "Notre équipe confirme votre commande par téléphone ou WhatsApp avant l'expédition.",
+    ar: "يؤكد فريقنا طلبك عبر الهاتف أو واتساب قبل الإرسال.",
+    en: "Our team confirms your order by phone or WhatsApp before dispatch."
   },
   trust_fast_support_title: {
-    fr: "Support client ultra rapide",
-    ar: "دعم عملاء فوري وسريع للغاية",
-    en: "Ultra Fast Customer Support"
+    fr: "Support WhatsApp",
+    ar: "الدعم عبر واتساب",
+    en: "WhatsApp support"
   },
   trust_fast_support_desc: {
-    fr: "Notre équipe est disponible 7j/7 pour répondre à toutes vos demandes d'informations ou de retour.",
-    ar: "فريق دعم متعاون رهن إشارتكم طيلة أيام الأسبوع لحل أي تساؤل أو طلب مساعدة.",
-    en: "Our polite representatives are available 7 days a week to assist with any questions or returns."
+    fr: "Questions, suivi ou retour : écrivez-nous sur WhatsApp au 0649264408.",
+    ar: "للاستفسار أو التتبع أو الإرجاع: راسلنا على واتساب 0649264408.",
+    en: "Questions, tracking or returns: message us on WhatsApp at 0649264408."
   },
   trust_verified_products_title: {
-    fr: "Produits vérifiés & certifiés",
-    ar: "منتجات مجربة ومضمونة بنسبة 100%",
-    en: "100% Verified Premium Products"
+    fr: "Suivi de commande en ligne",
+    ar: "تتبع الطلب عبر الإنترنت",
+    en: "Online order tracking"
   },
   trust_verified_products_desc: {
-    fr: "Chaque article est rigoureusement inspecté et testé avant d'être expédié de notre dépôt.",
-    ar: "نقوم بفحص جودة السلع بدقة قبل خروجها من مخازننا لضمان سلامتها ورضاكم.",
-    en: "Every single outdoor item is rigorously tested and checked before leaving our depot."
+    fr: "Suivez votre commande avec sa référence et votre numéro de téléphone.",
+    ar: "تتبع طلبك بمرجع الطلب ورقم هاتفك.",
+    en: "Track your order with its reference and your phone number."
   },
   stock_in_stock: {
     fr: "En stock",
@@ -408,7 +408,7 @@ export const TRANSLATIONS: TranslationDict = {
   },
   stock_limited: {
     fr: "Stock limité",
-    ar: "كمية محدودة جداً",
+    ar: "كمية محدودة",
     en: "Limited stock"
   },
   stock_out_of_stock: {
@@ -432,9 +432,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Free Delivery"
   },
   badge_secure_order: {
-    fr: "Paiement Sécurisé à la Livraison",
-    ar: "الدفع عند الاستلام آمن 100%",
-    en: "100% Secure COD"
+    fr: "Paiement à la livraison",
+    ar: "الدفع عند الاستلام",
+    en: "Cash on delivery"
   },
   trust_ordered_today: {
     fr: "Livraison et disponibilité à confirmer à la commande.",

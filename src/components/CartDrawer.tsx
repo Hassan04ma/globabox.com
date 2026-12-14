@@ -5,14 +5,17 @@ import { TRANSLATIONS } from '../translations';
 import { MOROCCAN_CITIES, WHATSAPP_LINK } from '../data';
 import { triggerInitiateCheckout } from '../utils/analytics';
 import WhatsAppIcon from './WhatsAppIcon';
+import { cartTotals, cartItemUnitPrice, cartItemLabel, itemLineKey } from '../utils/cart';
+import { FREE_SHIPPING_THRESHOLD_MAD } from '../shared/shipping';
 
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   language: Language;
   cart: CartItem[];
-  onRemoveFromCart: (productId: string, selectedSize?: string, selectedColor?: string) => void;
-  onUpdateQuantity: (productId: string, quantity: number, selectedSize?: string, selectedColor?: string) => void;
+  /** Line key = product id + selected variant (see utils/cart). */
+  onRemoveFromCart: (lineKey: string) => void;
+  onUpdateQuantity: (lineKey: string, quantity: number) => void;
   onClearCart: () => void;
   onOrderSuccess: (orderData: { reference: string; form: CheckoutForm; items: CartItem[]; subtotal?: number; shippingCost?: number; total: number; freeShipping?: boolean }) => void;
   onWhatsAppOrder?: (params: any) => void;
@@ -85,7 +88,7 @@ export default function CartDrawer({
   }[language];
   const money = (value: number) => new Intl.NumberFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', {maximumFractionDigits:2}).format(value) + ' DH';
   const orderCount = cart.reduce((sum,item)=>sum+item.quantity,0);
-  const freeDeliveryRemaining = Math.max(0, 500 - cart.reduce((sum,item)=>sum+item.product.price*item.quantity,0));
+  const freeDeliveryRemaining = Math.max(0, Math.round((FREE_SHIPPING_THRESHOLD_MAD - cartTotals(cart).subtotal)*100)/100);
   const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#292524] placeholder:text-slate-400 outline-none transition focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/10';
   
   const t = (key: string) => {
@@ -95,7 +98,11 @@ export default function CartDrawer({
   // Form states
   const [fullName, setFullName] = useState(() => localStorage.getItem('customer_fullname') || '');
   const [phoneNumber, setPhoneNumber] = useState(() => localStorage.getItem('customer_phone') || '');
-  const [city, setCity] = useState(() => localStorage.getItem('customer_city') || '');
+  // Required, never pre-filled with a default city; a remembered choice is reused only if still valid.
+  const [city, setCity] = useState(() => {
+    const saved = localStorage.getItem('customer_city') || '';
+    return MOROCCAN_CITIES.includes(saved) ? saved : '';
+  });
   const [deliveryAddress, setDeliveryAddress] = useState(() => localStorage.getItem('customer_address') || '');
   const [notes, setNotes] = useState('');
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
@@ -125,10 +132,8 @@ export default function CartDrawer({
     localStorage.setItem('customer_address', val);
   };
 
-  const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
-  const freeShipping = subtotal >= 500;
-  const deliveryCost = freeShipping ? 0 : 35;
-  const total = subtotal + deliveryCost;
+  // Display totals use the shared delivery policy; the Worker re-prices everything.
+  const { subtotal, shippingCost: deliveryCost, total, freeShipping } = cartTotals(cart);
 
   // Trigger InitiateCheckout event when cart is opened with items inside
   useEffect(() => {
@@ -230,7 +235,7 @@ export default function CartDrawer({
   return (
     <div
       role="presentation"
-      className="fixed inset-0 z-[85] flex justify-end bg-[#0c2921]/65 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[85] flex justify-end bg-[#0c0a09]/65 backdrop-blur-[2px]"
       onMouseDown={(event) => { if(event.target===event.currentTarget) onClose(); }}
     >
       <section
@@ -238,15 +243,15 @@ export default function CartDrawer({
         aria-modal="true"
         aria-label={copy.title}
         dir={isRtl?'rtl':'ltr'}
-        className="flex h-full w-full flex-col overflow-hidden border-slate-200 bg-[#f8faf8] shadow-2xl sm:max-w-[570px] sm:border-s"
+        className="flex h-full w-full flex-col overflow-hidden border-slate-200 bg-[#fafaf9] shadow-2xl sm:max-w-[570px] sm:border-s"
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#dce9e1] bg-white px-5 py-4 sm:px-7">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e7e5e4] bg-white px-5 py-4 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f4] text-[#171717]">
               <ShoppingBag size={23}/>
             </span>
             <div className="min-w-0">
-              <h2 className="text-lg font-black tracking-tight text-[#163f36]">{copy.title}</h2>
+              <h2 className="text-lg font-black tracking-tight text-[#171717]">{copy.title}</h2>
               <p className="mt-0.5 text-xs font-semibold text-slate-500">{orderCount} {copy.items}</p>
             </div>
           </div>
@@ -262,7 +267,7 @@ export default function CartDrawer({
               <span className="flex h-20 w-20 items-center justify-center rounded-full border border-[#e7e5e4] bg-[#f5f5f4] text-[#171717]">
                 <ShoppingCart size={36}/>
               </span>
-              <h3 className="text-xl font-black text-[#163f36]">{copy.empty}</h3>
+              <h3 className="text-xl font-black text-[#171717]">{copy.empty}</h3>
               <p className="max-w-xs text-sm leading-7 text-slate-500">{copy.emptyHint}</p>
               <button type="button" onClick={onClose} className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#171717] px-7 text-sm font-extrabold text-white transition hover:bg-[#292524]">
                 {copy.continue}{isRtl?<ArrowLeft size={17}/>:<ArrowRight size={17}/>}
@@ -270,9 +275,9 @@ export default function CartDrawer({
             </div>
           ) : (
             <div className="space-y-5 pb-7">
-              <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(21,61,49,.04)] sm:p-5">
+              <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(23,23,23,.04)] sm:p-5">
                 <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-2 text-sm font-extrabold text-[#163f36]">
+                  <div className="flex items-center gap-2 text-sm font-extrabold text-[#171717]">
                     <ShoppingBag size={18} className="text-[#171717]"/>{copy.yourItems}
                   </div>
                   <button type="button" onClick={onClearCart} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
@@ -281,11 +286,11 @@ export default function CartDrawer({
                 </div>
                 <div className="divide-y divide-slate-100">
                   {cart.map((item) => (
-                    <article key={[item.product.id,item.selectedSize,item.selectedColor].join('-')}
+                    <article key={itemLineKey(item)}
                       className="flex gap-3 py-4 first:pt-0 last:pb-0 sm:gap-4">
-                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-[#f2f6f3] sm:h-[92px] sm:w-[92px]">
+                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-[#f5f5f4] sm:h-[92px] sm:w-[92px]">
                         {!item.product.image || failedImages[item.product.image] ? (
-                          <PackageCheck className="text-[#9fb8ab]" size={29}/>
+                          <PackageCheck className="text-[#78716c]" size={29}/>
                         ) : (
                           <img src={item.product.image} alt={item.product.name[language]||item.product.name.fr}
                             loading="lazy" referrerPolicy="no-referrer"
@@ -295,22 +300,22 @@ export default function CartDrawer({
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-[13px] font-bold leading-5 text-[#292524]">{item.product.name[language]||item.product.name.fr}</p>
-                        <p className="mt-1 text-[11px] font-medium text-slate-500">{copy.unitPrice}: {money(item.product.price)}</p>
-                        {(item.selectedSize||item.selectedColor)&&<p className="mt-1 text-[11px] text-slate-500">
-                          {[item.selectedSize,item.selectedColor].filter(Boolean).join(' · ')}
+                        <p className="mt-1 text-[11px] font-medium text-slate-500">{copy.unitPrice}: {money(cartItemUnitPrice(item))}</p>
+                        {cartItemLabel(item,language)&&<p className="mt-1 text-[11px] font-semibold text-slate-600">
+                          {cartItemLabel(item,language)}
                         </p>}
-                        <p className="mt-2 text-sm font-black text-[#171717]">{money(item.product.price * item.quantity)}</p>
+                        <p className="mt-2 text-sm font-black text-[#171717]">{money(Math.round(cartItemUnitPrice(item) * item.quantity * 100) / 100)}</p>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="inline-flex h-9 items-center overflow-hidden rounded-xl border border-slate-200 bg-white" role="group" aria-label={copy.quantity}>
                             <button type="button" disabled={item.quantity<=1} aria-label={copy.quantity+' -'}
-                              onClick={()=>onUpdateQuantity(item.product.id,Math.max(1,item.quantity-1),item.selectedSize,item.selectedColor)}
+                              onClick={()=>onUpdateQuantity(itemLineKey(item),Math.max(1,item.quantity-1))}
                               className="flex h-9 w-9 items-center justify-center text-[#171717] hover:bg-[#f5f5f4] disabled:opacity-30"><Minus size={15}/></button>
                             <span className="min-w-8 px-1 text-center text-xs font-black text-[#292524]" aria-live="polite">{item.quantity}</span>
                             <button type="button" disabled={item.quantity>=99} aria-label={copy.quantity+' +'}
-                              onClick={()=>onUpdateQuantity(item.product.id,Math.min(99,item.quantity+1),item.selectedSize,item.selectedColor)}
+                              onClick={()=>onUpdateQuantity(itemLineKey(item),Math.min(99,item.quantity+1))}
                               className="flex h-9 w-9 items-center justify-center text-[#171717] hover:bg-[#f5f5f4] disabled:opacity-30"><Plus size={15}/></button>
                           </div>
-                          <button type="button" onClick={()=>onRemoveFromCart(item.product.id,item.selectedSize,item.selectedColor)} aria-label={copy.remove} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
+                          <button type="button" onClick={()=>onRemoveFromCart(itemLineKey(item))} aria-label={copy.remove} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
                             <Trash2 size={15}/><span>{copy.remove}</span>
                           </button>
                         </div>
@@ -320,7 +325,7 @@ export default function CartDrawer({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#d5e7da] bg-[#eef7ef] px-4 py-4">
+              <div className="rounded-2xl border border-[#e7e5e4] bg-[#f5f5f4] px-4 py-4">
                 {freeShipping ? (
                   <div className="flex items-center gap-2 text-sm font-bold text-[#171717]">
                     <CheckCircle2 size={19}/>{copy.unlocked}
@@ -338,7 +343,7 @@ export default function CartDrawer({
                 )}
               </div>
 
-              <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-[0_5px_20px_rgba(21,61,49,.04)]">
+              <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-[0_5px_20px_rgba(23,23,23,.04)]">
                 <h3 className="mb-4 flex items-center gap-2 text-sm font-black text-[#292524]"><PackageCheck size={19} className="text-[#171717]"/>{copy.details}</h3>
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between gap-4 text-slate-600"><span>{copy.subtotal}</span><span dir="ltr" className="font-semibold text-[#292524]">{money(subtotal)}</span></div>
@@ -347,12 +352,12 @@ export default function CartDrawer({
                     <span>{copy.total}</span><span dir="ltr" className="text-[#171717]">{money(total)}</span>
                   </div>
                 </div>
-                <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#f4f8f5] p-3 text-xs leading-6 text-[#47675a]">
+                <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#f5f5f4] p-3 text-xs leading-6 text-[#292524]">
                   <Truck size={18} className="mt-1 shrink-0 text-[#171717]"/>{copy.deliveryMessage}
                 </div>
               </div>
 
-              <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(21,61,49,.04)] sm:p-5">
+              <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(23,23,23,.04)] sm:p-5">
                 <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f4] text-[#171717]"><MapPin size={21}/></span>
                   <div>
@@ -395,23 +400,23 @@ export default function CartDrawer({
                       placeholder={copy.notesPlaceholder} className={inputClass+' resize-y'}/>
                   </div>
                   {formErrors.quantity&&<p role="alert" className="text-xs text-red-600">{formErrors.quantity}</p>}
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-[#f8faf8] p-4">
+                  <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-[#fafaf9] p-4">
                     <input id="cart-terms" type="checkbox" checked={acceptedTerms} onChange={e=>setAcceptedTerms(e.target.checked)}
                       className="mt-1 h-4 w-4 shrink-0 accent-[#171717]"/>
                     <label htmlFor="cart-terms" className="text-xs leading-6 text-slate-600">
                       {copy.terms}{' '}
-                      <a href="/?page=cgv" className="font-bold text-[#171717] underline underline-offset-2 hover:text-[#0b3d32]">{copy.termsLink}</a>
+                      <a href="/?page=cgv" className="font-bold text-[#171717] underline underline-offset-2 hover:text-[#171717]">{copy.termsLink}</a>
                       {' '}{copy.and}{' '}
-                      <a href="/?page=returns" className="font-bold text-[#171717] underline underline-offset-2 hover:text-[#0b3d32]">{copy.returnsLink}</a>.
+                      <a href="/?page=returns" className="font-bold text-[#171717] underline underline-offset-2 hover:text-[#171717]">{copy.returnsLink}</a>.
                     </label>
                   </div>
-                  <div className="sticky bottom-0 z-10 -mx-4 border-t border-[#dce9e1] bg-white/95 px-4 pb-4 pt-3 shadow-[0_-8px_24px_rgba(18,57,44,.08)] backdrop-blur sm:-mx-5 sm:px-5">
+                  <div className="sticky bottom-0 z-10 -mx-4 border-t border-[#e7e5e4] bg-white/95 px-4 pb-4 pt-3 shadow-[0_-8px_24px_rgba(23,23,23,.08)] backdrop-blur sm:-mx-5 sm:px-5">
                     <button type="submit" disabled={isSubmitting}
                       className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#292524] focus:outline-none focus:ring-4 focus:ring-[#171717]/20 disabled:cursor-wait disabled:opacity-60">
                       {isSubmitting?<LoaderCircle size={18} className="animate-spin"/>:<CheckCircle2 size={19}/>}
                       {isSubmitting?copy.processing:copy.confirm} <span dir="ltr" className="ms-auto font-extrabold">{!isSubmitting&&money(total)}</span>
                     </button>
-                    <p className="mt-2 flex items-center justify-center gap-2 text-center text-xs font-semibold text-[#47675a]">
+                    <p className="mt-2 flex items-center justify-center gap-2 text-center text-xs font-semibold text-[#292524]">
                       <CreditCard size={16}/>{copy.payment}
                     </p>
                   </div>
@@ -421,7 +426,7 @@ export default function CartDrawer({
                       phoneNumber:phoneNumber,city,deliveryAddress,notes
                     },source:'cart'});
                     else window.open(WHATSAPP_LINK,'_blank','noopener,noreferrer');
-                  }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#bde3c9] bg-[#eff9f1] px-4 py-3 text-sm font-extrabold text-[#177147] transition hover:bg-[#e3f5e8]">
+                  }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#d6d3d1] bg-[#eff9f1] px-4 py-3 text-sm font-extrabold text-[#177147] transition hover:bg-[#e3f5e8]">
                     <WhatsAppIcon className="h-5 w-5"/>{copy.whatsapp}
                   </button>
                   <p className="flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-slate-500"><ShieldCheck size={15}/>{copy.privacy}</p>

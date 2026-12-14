@@ -6,7 +6,7 @@ import WhatsAppIcon from './WhatsAppIcon';
 
 interface Props {isOpen:boolean;onClose:()=>void;language:Language;}
 type Stage='pending'|'no_answer'|'confirmed'|'processing'|'picked_up'|'shipped'|'out_for_delivery'|'delivered'|'returned'|'cancelled';
-interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;}
+interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;history?:Array<{status:Stage;at:string}>;}
 
 const stages:Exclude<Stage,'cancelled'>[]=['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned'];
 const labels={
@@ -107,13 +107,13 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
  if(!isOpen)return null;
  const stage=result?.status;
  const index=stage&&stage!=='cancelled'?stages.indexOf(stage):-1;
- return <div role="presentation" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#071b17]/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+ return <div role="presentation" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#171717]/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
    <div role="dialog" aria-modal="true" aria-label={t.title} dir={rtl?'rtl':'ltr'}
     className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
-    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-[#f8faf8] px-5 py-5 sm:px-8">
+    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-[#fafaf9] px-5 py-5 sm:px-8">
       <div className="flex items-start gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e5f1e9] text-[#171717]"><PackageCheck size={25}/></span>
-        <div><p className="mb-1 text-[11px] font-bold uppercase tracking-[.14em] text-[#25766b]">GLOBABOX · {t.secure}</p>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e7e5e4] text-[#171717]"><PackageCheck size={25}/></span>
+        <div><p className="mb-1 text-[11px] font-bold uppercase tracking-[.14em] text-[#171717]">GLOBABOX · {t.secure}</p>
          <h2 className="text-xl font-black text-[#292524] sm:text-2xl">{t.title}</h2>
          <p className="mt-1 text-xs leading-6 text-slate-500">{t.intro}</p>
         </div>
@@ -122,7 +122,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
       {!result ? <form onSubmit={search} className="mx-auto max-w-lg space-y-5">
-        <div className="flex items-start gap-3 rounded-xl border border-[#d7e9df] bg-[#f4faf6] p-4 text-xs leading-6 text-[#315448]"><ShieldCheck size={20} className="mt-1 shrink-0 text-[#171717]"/>{t.explain}</div>
+        <div className="flex items-start gap-3 rounded-xl border border-[#e7e5e4] bg-[#fafaf9] p-4 text-xs leading-6 text-[#171717]"><ShieldCheck size={20} className="mt-1 shrink-0 text-[#171717]"/>{t.explain}</div>
         <div><label htmlFor="gb-track-ref" className="mb-2 block text-xs font-extrabold text-[#292524]">{t.ref}</label>
           <div className="relative"><ClipboardList size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-slate-400"/>
             <input ref={firstInput} id="gb-track-ref" value={reference} onChange={e=>setReference(e.target.value)}
@@ -138,15 +138,15 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
           </div>
         </div>
         {error&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-6 font-semibold text-red-700">{error}</div>}
-        <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 text-sm font-extrabold text-white transition hover:bg-[#0c3931] disabled:cursor-wait disabled:opacity-70">
+        <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 text-sm font-extrabold text-white transition hover:bg-[#171717] disabled:cursor-wait disabled:opacity-70">
           <Search size={19}/>{loading?t.busy:t.action}
         </button>
         <p className="flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-slate-500"><ShieldCheck size={15}/>{t.privacy}</p>
       </form> : <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#b7dbca] bg-[#f0f8f3] p-5">
-          <div><p className="mb-1 text-xs font-semibold text-[#42675a]">{t.ready}</p>
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#d6d3d1] bg-[#f5f5f4] p-5">
+          <div><p className="mb-1 text-xs font-semibold text-[#292524]">{t.ready}</p>
             <h3 className="text-xl font-black text-[#171717]" dir="ltr">{result.reference}</h3>
-            <p className="mt-2 text-sm font-semibold text-[#214e42]">{t.current}: {t[result.status]}</p>
+            <p className="mt-2 text-sm font-semibold text-[#171717]">{t.current}: {t[result.status]}</p>
           </div>
           <span className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#171717]">{t[result.status]}</span>
         </div>
@@ -154,7 +154,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
         :<ol className="grid gap-2 sm:grid-cols-5" aria-label={t.current}>
           {stages.map((key,i)=>{
             const Icon=icons[key],completed=i<=index;
-            return <li key={key} aria-current={i===index?'step':undefined} className={'flex items-center gap-2 rounded-xl border p-3 sm:flex-col sm:items-start '+(completed?'border-[#a6d0b9] bg-[#edf7f0] text-[#171717]':'border-slate-200 bg-white text-slate-400')}>
+            return <li key={key} aria-current={i===index?'step':undefined} className={'flex items-center gap-2 rounded-xl border p-3 sm:flex-col sm:items-start '+(completed?'border-[#d6d3d1] bg-[#f5f5f4] text-[#171717]':'border-slate-200 bg-white text-slate-400')}>
               <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-full '+(completed?'bg-[#171717] text-white':'bg-slate-100 text-slate-400')}>{i<index?<Check size={18}/>:<Icon size={18}/>}</span>
               <span className="text-xs font-bold">{t[key]}</span>
             </li>;
@@ -165,14 +165,24 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
           <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.items}</p><p className="mt-2 text-sm font-bold text-[#292524]">{result.itemCount}</p></div>
           <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.total}</p><p className="mt-2 text-sm font-bold text-[#292524]">{result.total!==null?result.total.toFixed(2)+' DH':'—'}</p></div>
         </div>
+        {!!result.history?.length&&<section aria-label={language==='ar'?'سجل الطلب':language==='en'?'Order history':'Historique de la commande'} className="rounded-xl border border-slate-200 p-4">
+          <p className="mb-3 text-xs font-extrabold text-[#292524]">{language==='ar'?'سجل الطلب':language==='en'?'Order history':'Historique de la commande'}</p>
+          <ol className="space-y-2 border-s-2 border-[#fdba74] ps-4">
+            {[...result.history].reverse().map((h,i)=><li key={h.at+h.status+i} className="relative text-xs text-[#292524]">
+              <span className="absolute -start-[22px] top-1 h-2.5 w-2.5 rounded-full bg-[#f97316]" aria-hidden="true"/>
+              <span className="font-bold">{t[h.status]||h.status}</span>
+              <span className="ms-2 text-slate-500">{new Date(h.at).toLocaleString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-MA',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Casablanca'})}</span>
+            </li>)}
+          </ol>
+        </section>}
         {result.courierTrackingAvailable&&result.carrier&&result.trackingNumber&&
-          <div className="rounded-xl border border-[#b7dbca] bg-[#f2f9f4] p-4 text-sm text-[#292524]">
+          <div className="rounded-xl border border-[#d6d3d1] bg-[#f5f5f4] p-4 text-sm text-[#292524]">
             <p className="flex items-center gap-2 font-bold"><Truck size={18} className="text-[#171717]"/>{language==='ar'?'معلومات شركة التوصيل':language==='en'?'Delivery details':'Informations de livraison'}</p>
             <p className="mt-2 text-xs">{language==='ar'?'شركة التوصيل':language==='en'?'Carrier':'Transporteur'}: <strong>{result.carrier}</strong></p>
             <p className="mt-1 break-all font-mono text-xs">{language==='ar'?'رقم التتبع':language==='en'?'Tracking reference':'Référence du colis'}: <strong>{result.trackingNumber}</strong></p>
-            <p className="mt-2 text-[11px] text-[#6b8172]">{t.noCourier}</p>
+            <p className="mt-2 text-[11px] text-[#292524]">{t.noCourier}</p>
           </div>}
-        {!result.courierTrackingAvailable&&<div className="flex items-start gap-3 rounded-xl bg-[#f5f8f5] px-4 py-3 text-xs leading-6 text-slate-600"><Truck size={18} className="mt-1 shrink-0 text-[#171717]"/>{t.noCourier}</div>}
+        {!result.courierTrackingAvailable&&<div className="flex items-start gap-3 rounded-xl bg-[#fafaf9] px-4 py-3 text-xs leading-6 text-slate-600"><Truck size={18} className="mt-1 shrink-0 text-[#171717]"/>{t.noCourier}</div>}
         <button type="button" onClick={()=>{setResult(null);setError('');}} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-slate-50">{rtl?<ArrowRight size={16}/>:<ArrowLeft size={16}/>} {t.again}</button>
       </div>}
       <div className="mt-7 border-t border-slate-100 pt-6">

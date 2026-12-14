@@ -1,19 +1,22 @@
-import { useState, useEffect } from 'react';
-import { X, ShoppingCart, MessageSquare, Star, BadgeCheck, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Info, Phone, Zap, Clock, Plus, Minus } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { X, ShoppingCart, MessageSquare, Star, BadgeCheck, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Info, Phone, Zap, Clock, Plus, Minus, Check, ZoomIn, PackageSearch } from 'lucide-react';
 import { Product, Language } from '../types';
 import { TRANSLATIONS } from '../translations';
 import { getProductSocialProof } from '../utils/socialProof';
 import { triggerWhatsAppClick } from '../utils/analytics';
 import { WHATSAPP_NUMBER } from '../data';
 import ProductImage from './ProductImage';
+import { STORE_DEPARTMENTS } from '../storefrontDepartments';
+import { getVariantAttributes, resolveVariant, defaultSelection, missingAttributes, startingPrice, describeSelection, type VariantSelection } from '../shared/variants';
+import { shippingFeeFor, FREE_SHIPPING_THRESHOLD_MAD, SHIPPING_FEE_MAD } from '../shared/shipping';
 import WhatsAppIcon from './WhatsAppIcon';
 
 interface ProductDetailModalProps {
   product: Product | null;
   language: Language;
   onClose: () => void;
-  onAddToCart: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string) => void;
-  onInstantCheckout: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string) => void;
+  onAddToCart: (product: Product, quantity: number, selectedOptions?: VariantSelection) => void;
+  onInstantCheckout: (product: Product, quantity: number, selectedOptions?: VariantSelection) => void;
   onWhatsAppOrder?: (params: any) => void;
   allProducts?: Product[];
   onSelectProduct?: (product: Product) => void;
@@ -37,19 +40,36 @@ export default function ProductDetailModal({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [zoomOpen, setZoomOpen] = useState(false);
 
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  // Variant selection: only single-value attributes are pre-selected; real
+  // choices are made by the customer and validated (here and on the server).
+  const attributes = useMemo(() => getVariantAttributes(product), [product]);
+  const [selection, setSelection] = useState<VariantSelection>(() => defaultSelection(product));
+  const [showOptionErrors, setShowOptionErrors] = useState(false);
 
   useEffect(() => {
     if (product) {
-      setSelectedSize(product.sizes && product.sizes.length > 0 ? product.sizes[0] : null);
-      setSelectedColor(product.colors && product.colors.length > 0 ? product.colors[0] : null);
+      setSelection(defaultSelection(product));
+      setShowOptionErrors(false);
       setSelectedImage(product.image);
       setQuantity(1);
     }
   }, [product]);
 
+  const missing = missingAttributes(product, selection);
+  const resolved = missing.length ? null : resolveVariant(product, selection);
+  const unitPrice = resolved && 'unitPrice' in resolved ? resolved.unitPrice : null;
+  const displayPrice = unitPrice ?? startingPrice(product);
+  const hasPriceRange = unitPrice === null && attributes.some(a => a.values.some(v => v.priceDelta));
+  const selectionText = describeSelection(product, selection, language);
+  const requireOptions = () => {
+    if (missing.length) { setShowOptionErrors(true); document.getElementById('product-options')?.scrollIntoView({behavior:'smooth',block:'center'}); return false; }
+    return true;
+  };
+
   const isRtl = language === "ar";
+  // Human category name (never the internal id).
+  const department = STORE_DEPARTMENTS.find(d => d.id === product.category);
+  const categoryLabel = department ? (department.name[language] || department.name.fr) : product.category.replace(/[_-]+/g, ' ');
   const t = (key: string) => {
     return TRANSLATIONS[key]?.[language] || key;
   };
@@ -58,16 +78,9 @@ export default function ProductDetailModal({
   const isLimited = !isOutOfStock && product.stockStatus === 'limited';
 
   // Compile image list safely, including automatic image folder detection
-  const imageGallery = product.images && product.images.length > 0
-    ? product.images
-    : (product.additionalImages && product.additionalImages.length > 0)
-      ? [product.image, ...product.additionalImages].filter(Boolean)
-      : [
-          product.image,
-          `/products/${product.id}/1.png`,
-          `/products/${product.id}/2.png`,
-          `/products/${product.id}/3.png`
-        ].filter(Boolean);
+  // Only real product photos: never guess placeholder paths.
+  const imageGallery = [...new Set([product.image, ...(product.images || []), ...(product.additionalImages || [])]
+    .filter((img): img is string => typeof img === 'string' && img.trim() !== ''))];
 
   const getFallbackForImage = (imgUrl: string) => {
     if (!imgUrl) return undefined;
@@ -99,19 +112,17 @@ export default function ProductDetailModal({
   // WhatsApp order builder
   const handleWhatsAppDirectOrder = () => {
     const savedCity = localStorage.getItem('customer_city') || '';
-    const subtotalVal = product.price * quantity;
-    const shippingCostVal = subtotalVal >= 500 ? 0 : 35;
+    if (!requireOptions()) return;
+    const unit = unitPrice ?? product.price;
+    const subtotalVal = Math.round(unit * quantity * 100) / 100;
+    const shippingCostVal = shippingFeeFor(subtotalVal);
     const totalVal = subtotalVal + shippingCostVal;
-    const isFree = subtotalVal >= 500;
+    const isFree = shippingCostVal === 0;
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
 
     let orderSpec = product.name[language] || product.name['fr'];
-    if (selectedSize || selectedColor) {
-      const parts = [];
-      if (selectedSize) parts.push(`Taille: ${selectedSize}`);
-      if (selectedColor) parts.push(`Couleur: ${selectedColor}`);
-      orderSpec += ` (${parts.join(', ')})`;
-    }
+    const optionsFr = describeSelection(product, selection, 'fr');
+    if (optionsFr) orderSpec += ` (${optionsFr})`;
 
     const messageText = `Bonjour Globabox, je souhaite confirmer ma commande.
 
@@ -125,7 +136,7 @@ PRODUITS COMMANDÉS:
 
 1. ${orderSpec}
    Quantité: ${quantity}
-   Prix unitaire: ${product.price} DH
+   Prix unitaire: ${unit} DH
    Total produit: ${subtotalVal} DH
 
 LIVRAISON:
@@ -145,12 +156,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
     if (onWhatsAppOrder) {
       onWhatsAppOrder({
-        items: [{
-          product,
-          quantity,
-          selectedSize: selectedSize || undefined,
-          selectedColor: selectedColor || undefined
-        }],
+        items: [{ product, quantity, selectedOptions: selection }],
         customMessage: messageText,
         source: 'product_detail_whatsapp'
       });
@@ -163,14 +169,14 @@ Merci de confirmer la disponibilité et la livraison.`;
   // UI translation helpers for the new items
   const localTxt = {
     deliveryTitleByLang: {
-      fr: "Livraison : 35 DH sous 500 DH, gratuite dès 500 DH",
-      ar: "التوصيل: 35 درهم لأقل من 500، ومجاني ابتداءً من 500 درهم",
-      en: "Delivery: 35 DH below 500 DH, free from 500 DH"
+      fr: `Livraison : ${SHIPPING_FEE_MAD} DH sous ${FREE_SHIPPING_THRESHOLD_MAD} DH, gratuite dès ${FREE_SHIPPING_THRESHOLD_MAD} DH`,
+      ar: `التوصيل: ${SHIPPING_FEE_MAD} درهم لأقل من ${FREE_SHIPPING_THRESHOLD_MAD}، ومجاني ابتداءً من ${FREE_SHIPPING_THRESHOLD_MAD} درهم`,
+      en: `Delivery: ${SHIPPING_FEE_MAD} DH below ${FREE_SHIPPING_THRESHOLD_MAD} DH, free from ${FREE_SHIPPING_THRESHOLD_MAD} DH`
     },
     deliveryDescByLang: {
-      fr: "• 35 DH de livraison sous 500 DH d'achat ; gratuite dès 500 DH.\n• Délais et disponibilité à confirmer avant l'expédition.\n• Paiement à la livraison après confirmation.",
-      ar: "• التوصيل 35 درهم للطلبات أقل من 500 درهم، ومجاني ابتداءً من 500 درهم.\n• يتم تأكيد الآجال والتوفر قبل الإرسال.\n• الدفع عند الاستلام بعد تأكيد الطلب.",
-      en: "• Delivery costs 35 DH below 500 DH, and is free from 500 DH.\n• Timing and availability confirmed before dispatch.\n• Cash on delivery after order confirmation."
+      fr: `• ${SHIPPING_FEE_MAD} DH de livraison sous ${FREE_SHIPPING_THRESHOLD_MAD} DH d'achat ; gratuite dès ${FREE_SHIPPING_THRESHOLD_MAD} DH.\n• Délais et disponibilité confirmés avant l'expédition.\n• Paiement à la livraison.`,
+      ar: `• التوصيل ${SHIPPING_FEE_MAD} درهم للطلبات أقل من ${FREE_SHIPPING_THRESHOLD_MAD} درهم، ومجاني ابتداءً من ${FREE_SHIPPING_THRESHOLD_MAD} درهم.\n• يتم تأكيد الآجال والتوفر قبل الإرسال.\n• الدفع عند الاستلام.`,
+      en: `• Delivery costs ${SHIPPING_FEE_MAD} DH below ${FREE_SHIPPING_THRESHOLD_MAD} DH, free from ${FREE_SHIPPING_THRESHOLD_MAD} DH.\n• Timing and availability confirmed before dispatch.\n• Cash on delivery.`
     },
     codBadgeByLang: {
       fr: "Paiement à la Livraison Actif",
@@ -199,7 +205,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#171717]" aria-hidden="true" />
             <span className="text-xs uppercase font-extrabold tracking-widest text-[#0B1528] font-sans">
-              {t('brandName')} • {product.category.toUpperCase()}
+              {t('brandName')} • {categoryLabel}
             </span>
           </div>
           <button
@@ -216,7 +222,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           {/* Left Side: Images Section */}
           <div className="space-y-4">
             {/* Main Stage Image */}
-            <div className="aspect-[4/3] lg:aspect-[5/4] rounded-2xl sm:rounded-3xl bg-slate-100 overflow-hidden border border-slate-200 flex items-center justify-center relative group">
+            <div className="mx-auto aspect-square w-full max-w-[720px] rounded-2xl sm:rounded-3xl bg-white overflow-hidden border border-slate-200 flex items-center justify-center relative group">
               <ProductImage
                 src={selectedImage}
                 fallbackSrc={getFallbackForImage(selectedImage)}
@@ -237,18 +243,27 @@ Merci de confirmer la disponibilité et la livraison.`;
                   <button
                     onClick={handlePrevImage}
                     className={`absolute ${isRtl ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 z-10`}
-                    aria-label="Image précédente"
+                    aria-label={language === 'ar' ? 'الصورة السابقة' : language === 'en' ? 'Previous image' : 'Image précédente'}
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
                     onClick={handleNextImage}
                     className={`absolute ${isRtl ? 'left-3' : 'right-3'} top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 z-10`}
-                    aria-label="Image suivante"
+                    aria-label={language === 'ar' ? 'الصورة التالية' : language === 'en' ? 'Next image' : 'Image suivante'}
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
                 </>
+              )}
+
+              {!failedImages[selectedImage] && (
+                <button type="button" onClick={() => setZoomOpen(true)}
+                  className={`absolute top-3 ${isRtl ? 'left-3' : 'right-3'} z-10 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-bold text-[#171717] shadow-sm ring-1 ring-black/5 hover:bg-white`}
+                  aria-label={language === 'ar' ? 'تكبير الصورة' : language === 'en' ? 'Zoom image' : 'Agrandir l’image'}>
+                  <ZoomIn size={14} aria-hidden="true" />
+                  <span className="hidden sm:inline">{language === 'ar' ? 'تكبير' : language === 'en' ? 'Zoom' : 'Zoom'}</span>
+                </button>
               )}
 
               {/* Counter Badge */}
@@ -261,10 +276,13 @@ Merci de confirmer la disponibilité et la livraison.`;
 
             {/* Gallery Selector Grid */}
             {visibleGallery.length > 1 && (
-              <div className="grid grid-cols-5 gap-2">
+              <div className="mx-auto grid w-full max-w-[720px] grid-cols-5 gap-2 sm:grid-cols-6">
                 {visibleGallery.map((img, idx) => (
                   <button
                     key={`${img}-${idx}`}
+                    type="button"
+                    aria-label={`${language === 'ar' ? 'صورة' : 'Image'} ${idx + 1}`}
+                    aria-current={selectedImage === img}
                     onClick={() => setSelectedImage(img)}
                     className={`aspect-square rounded-xl overflow-hidden border-2 transition-all relative ${
                       selectedImage === img
@@ -293,7 +311,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             )}
 
             {/* Safety Badges & COD Info Block */}
-            <div className="bg-[#f5f5f4] border border-[#e7e5e4] p-4 rounded-2xl flex items-start gap-3 mt-4">
+            <div className="hidden lg:flex bg-[#f5f5f4] border border-[#e7e5e4] p-4 rounded-2xl items-start gap-3 mt-4">
               <BadgeCheck className="w-5 h-5 text-[#f97316] shrink-0 mt-0.5" />
               <div className="text-xs leading-relaxed text-slate-700">
                 <span className="font-black text-[#171717] uppercase tracking-wide block mb-0.5 flex items-center gap-1 select-none">
@@ -341,7 +359,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
               {/* Title */}
               <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
-                <span className="rounded-full bg-slate-100 px-3 py-1">{product.category.replace(/[_-]+/g, ' ')}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1">{categoryLabel}</span>
                 {product.subcategory && <span className="rounded-full bg-slate-100 px-3 py-1">{product.subcategory.replace(/[_-]+/g, ' ')}</span>}
               </div>
               <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-black text-slate-900 tracking-tight leading-snug">
@@ -359,10 +377,13 @@ Merci de confirmer la disponibilité et la livraison.`;
 
               {/* Pricing Section (Price + Old Price clearly visible) */}
               <div className="flex items-baseline gap-2.5 my-3 bg-slate-50/70 py-2.5 px-4 rounded-xl border border-slate-100 inline-flex">
-                <span className="text-2xl font-bold font-mono text-[#171717]">
-                  {product.price} {t('moroccoCurrency')}
+                {hasPriceRange && (
+                  <span className="text-xs font-semibold text-slate-500">{language === 'ar' ? 'ابتداءً من' : language === 'en' ? 'From' : 'À partir de'}</span>
+                )}
+                <span className="text-2xl font-bold font-mono text-[#171717]" aria-live="polite">
+                  {displayPrice} {t('moroccoCurrency')}
                 </span>
-                {product.originalPrice && (
+                {product.originalPrice && product.originalPrice > displayPrice && !attributes.length && (
                   <span className="text-sm font-semibold text-slate-400 line-through font-mono">
                     {product.originalPrice} {t('moroccoCurrency')}
                   </span>
@@ -468,63 +489,55 @@ Merci de confirmer la disponibilité et la livraison.`;
 
             {/* Quantity Selector & Operational Actions */}
             <div className="mt-6 pt-4 border-t border-slate-150 space-y-4">
-              {/* Sizing & Colors support */}
-              {!isOutOfStock && (
-                <div className="space-y-3 pb-2">
-                  {product.colors && product.colors.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="text-xs font-extrabold text-[#0B1528] uppercase tracking-wider">
-                        {language === "ar" ? "اللون المتاح" : language === "en" ? "Available Color" : "Couleur disponible"} :
-                      </span>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {product.colors.map((color) => {
-                          const isHex = color.startsWith('#');
-                          return (
-                            <button
-                              key={color}
-                              onClick={() => setSelectedColor(color)}
-                              className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                                selectedColor === color
-                                  ? 'border-[#f97316] bg-[#f5f5f4] text-[#171717] ring-1 ring-[#f97316]/20'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-350'
-                              }`}
-                            >
-                              {isHex && (
-                                <span 
-                                  className="w-3 h-3 rounded-full border border-black/10 inline-block" 
-                                  style={{ backgroundColor: color }}
-                                />
-                              )}
-                              <span>{color}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {product.sizes && product.sizes.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="text-xs font-extrabold text-[#0B1528] uppercase tracking-wider">
-                        {language === "ar" ? "المقاس المتاح" : language === "en" ? "Available Size" : "Taille disponible"} :
-                      </span>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {product.sizes.map((size) => (
-                          <button
-                            key={size}
-                            onClick={() => setSelectedSize(size)}
-                            className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
-                              selectedSize === size
-                                ? 'border-[#f97316] bg-[#f5f5f4] text-[#171717] ring-1 ring-[#f97316]/20'
-                                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-350'
-                            }`}
-                          >
-                            {size}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+              {/* Product options (1-6 real attributes, validated on the server) */}
+              {!isOutOfStock && attributes.length > 0 && (
+                <div id="product-options" className="space-y-4 pb-2">
+                  {attributes.map((attr) => {
+                    const chosen = selection[attr.id];
+                    const isMissing = showOptionErrors && !chosen;
+                    const chosenValue = attr.values.find(v => v.id === chosen);
+                    return (
+                      <fieldset key={attr.id} className="space-y-2" aria-describedby={isMissing ? `opt-err-${attr.id}` : undefined}>
+                        <legend className="flex w-full items-center justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-[#171717]">
+                          <span>{attr.name[language] || attr.name.fr}{chosenValue ? <span className="ms-2 font-semibold normal-case tracking-normal text-slate-500">{chosenValue.label[language] || chosenValue.label.fr}</span> : null}</span>
+                          <span className="text-[10px] font-semibold normal-case tracking-normal text-slate-400">{language === 'ar' ? 'مطلوب' : language === 'en' ? 'Required' : 'Obligatoire'}</span>
+                        </legend>
+                        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={attr.name[language] || attr.name.fr}>
+                          {attr.values.map((value) => {
+                            const active = chosen === value.id;
+                            const unavailable = value.available === false;
+                            return (
+                              <button
+                                key={value.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                disabled={unavailable}
+                                onClick={() => { setSelection(prev => ({ ...prev, [attr.id]: value.id })); }}
+                                className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] ${
+                                  active
+                                    ? 'border-[#171717] bg-[#171717] text-white'
+                                    : unavailable
+                                      ? 'cursor-not-allowed border-dashed border-slate-200 bg-slate-50 text-slate-400 line-through'
+                                      : 'border-slate-300 bg-white text-slate-800 hover:border-[#f97316]'
+                                }`}
+                              >
+                                {value.swatch && <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: value.swatch }} aria-hidden="true" />}
+                                <span>{value.label[language] || value.label.fr}</span>
+                                {value.priceDelta ? <span className={active ? 'text-white/80' : 'text-slate-500'}>{value.priceDelta > 0 ? '+' : ''}{value.priceDelta} DH</span> : null}
+                                {active && <Check size={13} aria-hidden="true" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {isMissing && (
+                          <p id={`opt-err-${attr.id}`} role="alert" className="text-[11px] font-semibold text-red-600">
+                            {language === 'ar' ? `يرجى اختيار ${attr.name.ar}` : language === 'en' ? `Please choose ${attr.name.en}` : `Veuillez choisir : ${attr.name.fr}`}
+                          </p>
+                        )}
+                      </fieldset>
+                    );
+                  })}
                 </div>
               )}
 
@@ -541,7 +554,8 @@ Merci de confirmer la disponibilité et la livraison.`;
                     </button>
                     <span className="px-5 text-sm font-black text-[#0B1528] font-mono select-none">{quantity}</span>
                     <button
-                      onClick={() => setQuantity(quantity + 1)}
+                      onClick={() => setQuantity(Math.min(99, quantity + 1))}
+                      disabled={quantity >= 99}
                       className="px-3.5 py-2 hover:bg-slate-200 text-slate-800 font-bold focus:outline-none text-sm transition-colors cursor-pointer flex items-center justify-center select-none"
                       aria-label="Increase quantity"
                     >
@@ -589,21 +603,22 @@ Merci de confirmer la disponibilité et la livraison.`;
                     {/* 1. Buy Now Form Auto-checkout */}
                     <button
                       onClick={() => {
-                        onInstantCheckout(product, quantity, selectedSize || undefined, selectedColor || undefined);
+                        if (!requireOptions()) return;
+                        onInstantCheckout(product, quantity, selection);
                         onClose();
                       }}
-                      className="w-full bg-[#171717] hover:bg-[#f97316] text-white font-extrabold text-xs py-4 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-[#171717]/10 hover:shadow-md"
+                      className="w-full min-h-[52px] bg-[#f97316] hover:bg-[#ea580c] text-[#171717] font-extrabold text-sm py-3.5 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717]"
                     >
-                      <ShoppingCart className="w-4 h-4 text-white shrink-0" />
-                      <span>{t('btnOrderNow')} - {product.price * quantity} {t('moroccoCurrency')}</span>
+                      <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{t('btnOrderNow')}{unitPrice !== null ? ` - ${Math.round(unitPrice * quantity * 100) / 100} ${t('moroccoCurrency')}` : ''}</span>
                     </button>
 
                     {/* 2. Direct order via WhatsApp */}
                     <button
                       onClick={handleWhatsAppDirectOrder}
-                      className="w-full bg-[#f97316] hover:bg-[#171717] text-white font-extrabold text-xs py-4 px-4 rounded-xl transition-all border border-orange-500/10 cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-orange-600/10 hover:shadow-md"
+                      className="w-full min-h-[52px] bg-white hover:bg-[#f5f5f4] text-[#171717] font-extrabold text-sm py-3.5 px-4 rounded-xl transition-all border border-[#d6d3d1] cursor-pointer flex items-center justify-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]"
                     >
-                      <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
+                      <WhatsAppIcon className="w-4 h-4 text-[#25d366] shrink-0" />
                       <span>{t('btnOrderWhatsApp')}</span>
                     </button>
                   </div>
@@ -611,12 +626,13 @@ Merci de confirmer la disponibilité et la livraison.`;
                   {/* Add to Standard Shopping Cart Drawer */}
                   <button
                     onClick={() => {
-                      onAddToCart(product, quantity, selectedSize || undefined, selectedColor || undefined);
+                      if (!requireOptions()) return;
+                      onAddToCart(product, quantity, selection);
                       onClose();
                     }}
-                    className="w-full py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-slate-350 text-slate-800 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[48px] py-3 bg-[#171717] hover:bg-[#292524] text-white text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]"
                   >
-                    <ShoppingCart className="w-4 h-4 text-slate-600" />
+                    <ShoppingCart className="w-4 h-4" aria-hidden="true" />
                     <span>{t('btnAddToCart')} ({t('viewCartButton')})</span>
                   </button>
                 </div>
@@ -687,7 +703,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     </div>
                     <div className="p-2.5 sm:p-3">
                       <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-slate-800">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
-                      <p className="mt-2 text-sm font-black text-[#171717]">{relatedProduct.price} DH</p>
+                      <p className="mt-2 text-sm font-black text-[#171717]">{getVariantAttributes(relatedProduct).some(a => a.values.some(v => v.priceDelta)) ? (language === 'ar' ? 'ابتداءً من ' : language === 'en' ? 'From ' : 'Dès ') : ''}{startingPrice(relatedProduct)} DH</p>
                     </div>
                   </button>
                 ))}
@@ -752,7 +768,7 @@ function ProductReviews({ productId, product, language }: { productId: string; p
       });
       const data: any = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || 'Review submission failed');
-      setMessage(language === 'ar' ? 'تم إرسال تقييمك بنجاح.' : language === 'en' ? 'Your review was submitted.' : 'Votre avis a été envoyé.');
+      setMessage(language === 'ar' ? 'شكراً! سيُنشر تقييمك بعد مراجعته.' : language === 'en' ? 'Thank you! Your review will appear after moderation.' : 'Merci ! Votre avis sera publié après vérification.');
       setComment('');
       setOrderReference('');
       setPhone('');
@@ -786,7 +802,7 @@ function ProductReviews({ productId, product, language }: { productId: string; p
             <span className="text-[11px] font-semibold text-slate-500">({count})</span>
           </div>
         </div>
-        <button type="button" onClick={() => setShowForm(v => !v)} className="rounded-full bg-[#f5f5f4] px-3 py-1.5 text-[10px] font-bold text-[#171717] hover:bg-[#e8eee9]">
+        <button type="button" onClick={() => setShowForm(v => !v)} className="rounded-full bg-[#f5f5f4] px-3 py-1.5 text-[10px] font-bold text-[#171717] hover:bg-[#e7e5e4]">
           {language === 'ar' ? 'قيّم المنتج' : language === 'en' ? 'Rate this product' : 'Évaluer le produit'}
         </button>
       </div>
