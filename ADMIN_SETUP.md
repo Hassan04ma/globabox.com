@@ -1,14 +1,12 @@
-# GLOBABOX admin deployment checklist
+# GLOBABOX admin setup (Cloudflare Worker)
 
-This feature is NOT deployed. Work remains on branch `security-and-import-prep`.
+Set these as **encrypted Runtime Secrets** on each Worker (`globabox-com`, `globabox-staging`),
+never in `wrangler*.jsonc`, `VITE_*`, Git or chat:
 
-Set **server-only** environment variables (never `VITE_` and never commit their values):
+- `ADMIN_USERNAME` — optional (defaults to `admin`; a non-default name is recommended)
+- `ADMIN_PASSWORD` — unique, at least 12 characters
+- `ADMIN_SESSION_SECRET` — random, at least 32 characters
+- `ADMIN_API_KEY` — different random value, at least 32 characters (importer scripts only)
 
-- `ADMIN_USERNAME`: admin login name (defaults to `admin`)
-- `ADMIN_PASSWORD`: a unique password at least 12 characters
-- `ADMIN_SESSION_SECRET`: a random secret of at least 32 characters
-- `ADMIN_API_KEY`: a different random secret of at least 32 characters, used by the Python importer only
-
-New endpoints: `POST /api/admin/login`, `GET /api/admin/session`, `POST /api/admin/logout`, `POST /api/import-products` (private, creates drafts).
-
-Important: The current Express server uses local `products.json` and `orders.json`; Cloudflare Workers deployment will require a compatible runtime and persistent storage (e.g. D1/R2). Do not deploy this branch before end-to-end validation. Ensure product/order admin actions succeed via cookie, public checkout works, and drafts never appear publicly. Add rate limiting to login and review CSRF protections before launch.
+Admin URL: `https://<domain>/?admin=true`. Sessions are stored in D1 (migration `0002`) and are
+revoked on logout. Endpoints: `POST /api/admin/login`, `GET /api/admin/session`, `POST /api/admin/logout`.

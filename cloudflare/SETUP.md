@@ -1,4 +1,6 @@
-# GLOBABOX — Cloudflare D1 setup (PREPARATION ONLY)
+# GLOBABOX — Cloudflare D1 setup (HISTORICAL)
+
+> Historical notes. The Worker + D1 path is now the production runtime; see `README.md` and `docs/RELEASE_PLAN.md`.
 
 The production Cloudflare Worker is still connected to branch `main`. Do not switch branches or update DNS yet.
 

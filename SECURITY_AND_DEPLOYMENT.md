@@ -1,20 +1,33 @@
-# GLOBABOX — security and deployment checklist
+# GLOBABOX — security and deployment
 
-This branch is NOT production-ready. Do not deploy until the issues below are fixed and tested.
+Production runtime: `cloudflare/worker.ts` + Cloudflare D1. `server.ts` is a legacy local dev server
+(never deployed). Release steps, backup and rollback: `docs/RELEASE_PLAN.md`.
 
-## Critical blockers
+## Server-side protections (Worker)
 
-- `server.ts` exposes `POST /api/products`, `PUT /api/products/:id`, and `DELETE /api/products/:id` without server-side authentication.
-- `GET /api/orders`, `PUT /api/orders/:id`, `DELETE /api/orders/:id`, and `DELETE /api/orders-clear` require server-side admin authentication. Public checkout (`POST /api/orders`) must remain available, with validation and rate limiting.
-- `AdminPanel.tsx` uses a client-side password/sessionStorage gate; it must not be treated as authorization for backend operations. Do not put secret admin passwords in `VITE_*` variables.
-- Review `/api/config` and prevent private integration URLs or secrets from being exposed to customers.
-- This repository is public. Do not commit `.env`, API keys, credentials, or customer data. Rotate any credentials that may have been committed.
+- Admin sessions stored in D1 (`admin_sessions`): random 256-bit id + HMAC cookie
+  (`HttpOnly; Secure; SameSite=Strict; Path=/api`, 12 h). Logout revokes the session server-side.
+- Every private endpoint checks the session or `x-admin-api-key`; state-changing admin calls also
+  require the store's own `Origin` (CSRF).
+- Login and public write endpoints (checkout, tracking, reviews) are rate limited and fail closed
+  if the limiter binding is missing. Staging and production use separate limiter namespaces.
+- Checkout re-prices everything on the server: product price, variant adjustments, quantity,
+  delivery (35 DH < 500 DH, free ≥ 500 DH), city from the delivery list. Tampered totals are rejected.
+- Orders are acknowledged only after D1 confirms the write and the read-back matches.
+- Customer tracking needs reference + phone; it returns status, dates and totals only (no PII).
+- Reviews are stored as `pending` and shown only after admin approval; ratings count approved reviews only.
+- Admin product payloads are validated (field names, prices, image URLs, 1–6 variant attributes).
+- Supplier/sourcing fields are never sent in the public catalogue.
+- Security headers on all responses (`public/_headers` for static assets).
+- Spreadsheet import/export uses `read-excel-file` / `write-excel-file` (the unmaintained npm `xlsx`
+  with open high-severity advisories was removed); loaded only inside the admin.
 
-## Next changes
+## Remaining items for the owner
 
-1. Introduce server-side admin auth (prefer sessions or a trusted identity provider); enforce it for all private APIs.
-2. Validate imported product data, prevent duplicates, and keep imported products unpublished until approved.
-3. Replace local JSON storage with persistent managed storage for production, and test backup/recovery.
-4. Run TypeScript/build, endpoint authentication tests, checkout/order tests before deployment.
+- Confirm the Cloudflare Builds production branch before merging (see release plan).
+- Consider a Content-Security-Policy once the tracking pixels in use are confirmed.
+- Single shared admin account (no roles yet).
+- Product images are stored in D1; move to R2 if the catalogue grows.
 
-The original site and main branch are intentionally left untouched.
+This repository is public: never commit `.env`, archives, database exports, credentials or customer data.
+Rotate any credential that may have been committed in the past.
