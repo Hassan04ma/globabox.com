@@ -7,10 +7,9 @@ import { TRANSLATIONS } from './translations';
 // Subcomponents
 import Header from './components/Header';
 import HomeBannerSlider from './components/HomeBannerSlider';
-import StoreSidebar from './components/StoreSidebar';
 import StoreInfoPage from './components/StoreInfoPage';
 import CookieConsent from './components/CookieConsent';
-import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategories';
+import { STORE_SUBCATEGORIES, getStoreSubcategories, matchesSubcategory } from './storefrontSubcategories';
 import { STORE_DEPARTMENTS, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
 
 import ProductCard from './components/ProductCard';
@@ -948,6 +947,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         onSearchChange={setSearchTerm}
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}
+        setSelectedSubcategory={setSelectedSubcategory}
         cart={cart}
         setIsCartOpen={setIsCartOpen}
         categories={categories}
@@ -1049,6 +1049,27 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
             {selectedCategory && <button type="button" onClick={()=>{setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
           </div>
+          {selectedCategory && getStoreSubcategories(selectedCategory).length > 0 && (
+            <section className="mb-7" aria-label={language==='ar'?'الأقسام الفرعية':language==='en'?'Subcategories':'Sous-catégories'}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#4b443c]">{language==='ar'?'تصفح حسب القسم الفرعي':language==='en'?'Shop by subcategory':'Explorer les sous-catégories'}</h3>
+                <span className="text-[11px] text-[#8a8177]">{getStoreSubcategories(selectedCategory).length} {language==='ar'?'أقسام فرعية':language==='en'?'subcategories':'sous-catégories'}</span>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar" role="group" aria-label={language==='ar'?'اختيار القسم الفرعي':language==='en'?'Choose a subcategory':'Choisir une sous-catégorie'}>
+                <button type="button" onClick={()=>setSelectedSubcategory('')} aria-pressed={!selectedSubcategory}
+                  className={'shrink-0 rounded-full border px-4 py-2.5 text-xs font-bold transition '+(!selectedSubcategory?'border-[#e8bd8c] bg-[#fbf1e5] text-[#8c4f1d]':'border-[#e9e5de] bg-white text-[#62594f] hover:border-[#d69a55] hover:bg-[#fffaf4]')}>
+                  {language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits'}
+                </button>
+                {getStoreSubcategories(selectedCategory).map(sub=>{
+                  const selected=selectedSubcategory===sub.id;
+                  return <button key={sub.id} type="button" onClick={()=>setSelectedSubcategory(sub.id)} aria-pressed={selected}
+                    className={'shrink-0 rounded-full border px-4 py-2.5 text-xs font-semibold transition '+(selected?'border-[#e8bd8c] bg-[#fbf1e5] text-[#8c4f1d] shadow-sm':'border-[#e9e5de] bg-white text-[#62594f] hover:border-[#d69a55] hover:bg-[#fffaf4]')}>
+                    {sub.name[language]||sub.name.fr}
+                  </button>;
+                })}
+              </div>
+            </section>
+          )}
           {filteredProducts.length===0 ? (
             <div className="border-y border-[#e8e5df] py-16 text-center text-sm text-[#777]">
               {language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.'}

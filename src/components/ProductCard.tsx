@@ -46,7 +46,7 @@ export default function ProductCard({ product, language, onViewDetails }: Produc
           {discountPercent > 0 && product.originalPrice && <del className="text-xs font-medium text-slate-400">{product.originalPrice.toLocaleString('fr-MA')} DH</del>}
         </div>
         <button type="button" onClick={() => onViewDetails(product)}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-sm bg-[#202020] px-3 py-2 text-xs font-extrabold text-white transition-all hover:bg-[#b66b24] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#668b76] focus-visible:ring-offset-2">
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-[#e6b77f] bg-[#fffaf4] px-3 py-2 text-xs font-extrabold text-[#92551f] transition-all hover:border-[#d88a35] hover:bg-[#f1a64a] hover:text-[#392a1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d69a55] focus-visible:ring-offset-2">
           <ShoppingBag size={15}/>{language === 'ar' ? 'اكتشف المنتج' : language === 'en' ? 'View product' : 'Voir le produit'}
         </button>
       </div>
