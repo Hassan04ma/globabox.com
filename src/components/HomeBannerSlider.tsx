@@ -80,24 +80,24 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
               {copy.eyebrow}
             </div>
             <h1 className="max-w-[680px] text-[34px] font-black leading-[1.12] tracking-[-.035em] sm:text-5xl lg:text-[54px] xl:text-[62px]">{copy.title}</h1>
-            <p className="mt-5 max-w-[560px] text-sm leading-7 text-[#27231f]/78 sm:mt-6 sm:text-base sm:leading-8">{copy.description}</p>
+            <p className="mt-5 max-w-[560px] text-sm leading-7 text-[#655d54] sm:mt-6 sm:text-base sm:leading-8">{copy.description}</p>
             <div className="mt-7 flex flex-wrap gap-3 sm:mt-8">
               <button type="button" onClick={onShopAll} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#d69a55] px-5 py-3 text-sm font-extrabold text-[#243b32] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-[#f5cc83] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <ShoppingBag size={18}/>{copy.primary}<ArrowDownRight size={17} className={rtl ? 'rotate-90' : ''}/>
               </button>
-              <button type="button" onClick={() => go(slide.categories[0])} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-white/8 px-5 py-3 text-sm font-bold text-[#27231f] transition hover:border-white/60 hover:bg-white/15">
+              <button type="button" onClick={() => go(slide.categories[0])} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/30 bg-white/70 px-5 py-3 text-sm font-bold text-[#27231f] transition hover:border-white/60 hover:bg-white/15">
                 {copy.secondary}<ArrowUpLeft size={17} className={rtl ? 'rotate-180' : ''}/>
               </button>
             </div>
-            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-[#27231f]/75 sm:mt-9">
+            <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-[#655d54] sm:mt-9">
               <span className="flex items-center gap-2"><Truck size={16} className="text-[#9bd1a9]"/>{rtl ? 'توصيل داخل المغرب' : language === 'en' ? 'Delivery across Morocco' : 'Livraison au Maroc'}</span>
               <span className="flex items-center gap-2"><Banknote size={16} className="text-[#f2c879]"/>{rtl ? 'الدفع عند الاستلام' : language === 'en' ? 'Cash on delivery' : 'Paiement à la livraison'}</span>
             </div>
           </div>
 
           <div className="relative min-w-0 self-stretch animate-globabox-enter">
-            <div className="mb-3 flex items-center justify-between px-1 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#27231f]/65 sm:text-xs">
-              <span>{copy.collection}</span><span>{String(active + 1).padStart(2, '0')} <span className="text-[#27231f]/35">/ {String(slides.length).padStart(2, '0')}</span></span>
+            <div className="mb-3 flex items-center justify-between px-1 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#655d54] sm:text-xs">
+              <span>{copy.collection}</span><span>{String(active + 1).padStart(2, '0')} <span className="text-[#9b9288]">/ {String(slides.length).padStart(2, '0')}</span></span>
             </div>
             <div className="grid h-[210px] grid-cols-2 grid-rows-3 gap-3 sm:h-[250px] sm:gap-4 lg:h-[270px] lg:min-h-0">
               {categoryData.map(({ id, category }, index) => (
@@ -117,7 +117,7 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
             <div className="mt-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2" aria-label="Slide navigation">
                 {slides.map((item,index)=><button key={item.id} type="button" onClick={()=>setActive(index)} aria-label={`Go to slide ${index+1}`} aria-current={active===index?'true':undefined}
-                  className={'h-2.5 rounded-full transition-all '+(active===index?'w-8 bg-[#d69a55]':'w-2.5 bg-white/45 hover:bg-white/80')}/>)}
+                  className={'h-2.5 rounded-full transition-all '+(active===index?'w-8 bg-[#d69a55]':'w-2.5 bg-white/45 hover:bg-white/700')}/>)}
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={previous} aria-label={language==='ar'?'الشريحة السابقة':'Previous slide'} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/70 text-[#27231f] transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><ArrowLeft size={18}/></button>
