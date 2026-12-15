@@ -937,7 +937,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   return (
     <div 
-      className="min-h-screen bg-[#fbfcf8] text-[#243b32] selection:bg-[#dce9df] selection:text-[#24332b] transition-colors duration-300"
+      className="min-h-screen bg-white text-[#202020] selection:bg-[#f4dfc9] selection:text-[#202020]"
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
       {/* 1. Header */}
@@ -954,189 +954,107 @@ Merci de confirmer la disponibilité et la livraison.`;
         onOpenTracking={() => setIsTrackingOpen(true)}
       />
 
-      {/* Spacing Offset for Fixed Header */}
-      <div className="h-[157px] md:h-[150px]"></div>
+      {/* Header offset */}
+      <div className="h-[142px] md:h-[126px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
           onSelectPage={(tab)=>{setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'});}}
           onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
       ) : (<>
-      {/* Store hero: rotating home-and-lifestyle promotions, each with a working catalog action. */}
-      {!selectedCategory && !searchTerm && (
-        <HomeBannerSlider
-          language={language}
-          categories={categories}
-          onShopAll={handleScrollToCatalog}
-          onSelectDepartment={(id) => {setSelectedCategory(id);setSelectedSubcategory(''); window.requestAnimationFrame(handleScrollToCatalog);}}
-        />
-      )}
+        {!selectedCategory && !searchTerm && (
+          <HomeBannerSlider language={language} categories={categories}
+            onShopAll={handleScrollToCatalog}
+            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+        )}
 
-      {/* Single category navigation, always on the left beside catalog on desktop. */}
-      <div className="flex w-full max-w-none flex-col gap-6 px-4 pb-10 sm:px-6 lg:flex-row lg:items-start lg:gap-8 lg:px-8 2xl:gap-10 2xl:px-10" dir="ltr">
-        <StoreSidebar
-          language={language}
-          categories={categories}
-          selectedCategory={selectedCategory}
-          selectedSubcategory={selectedSubcategory}
-          onSelect={(id) => {setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
-          onSelectSubcategory={(parent,child) => {setSelectedCategory(parent);setSelectedSubcategory(child);window.requestAnimationFrame(handleScrollToCatalog);}}
-          products={products}
-        />
-
-      {/* 4. Main Catalog Section & Filtering */}
-      <main 
-        id="product-catalog"
-        ref={catalogRef} 
-        className="min-w-0 w-full flex-1 scroll-mt-32 pt-1 pb-10"
-      >
-        <div dir={isRtl ? 'rtl' : 'ltr'}>
-        {/* Catalog Header with Tabs & Counter */}
-        <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            {selectedCategory ? (
-              <div>
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
-                  
-                  {language === 'ar' 
-                    ? `منتجات فئة: ${categoryName}`
-                    : language === 'en'
-                    ? `Products in category: ${categoryName}`
-                    : `Produits de la catégorie: ${categoryName}`
-                  }
-                </h2>
-                <p className="text-xs md:text-sm text-slate-600 max-w-2xl leading-relaxed mt-1 font-medium">
-                  {language === 'ar'
-                    ? `اكتشف منتجات ${categoryName} مع الدفع عند الاستلام وتأكيد إمكانية التوصيل قبل الإرسال.`
-                    : language === 'en'
-                    ? `Explore ${categoryName} products with cash on delivery; delivery options are confirmed before dispatch.`
-                    : `Découvrez notre sélection ${categoryName}, avec paiement à la livraison et disponibilité du transport confirmée avant l'expédition.`
-                  }
-                </p>
-                <p className="text-[11px] font-mono text-slate-400 mt-1.5">
-                  {filteredProducts.length} {language==='ar'?'منتج':language==='en'?(filteredProducts.length===1?'product':'products'):(filteredProducts.length===1?'produit':'produits')}
-                </p>
-              </div>
-            ) : (
-              <div>
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
-                  {t('allProductsTitle')}
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {filteredProducts.length} {t('cartItemsCount')} {t('allCategoriesLabel').toLowerCase()}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Only show merchandising filters supported by real published product data. */}
-          <div className="flex max-w-full flex-wrap items-center gap-2 self-start" aria-label={language==='ar'?'فرز وتصفية المنتجات':'Filtrer et trier les produits'}>
-            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-[#f6f8f6] p-1">
-              <button type="button" onClick={() => setFilterType('all')}
-                aria-pressed={filterType==='all'}
-                className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='all'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
-                {t('filterAll')}
+        {!selectedCategory && !searchTerm && (
+          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-categories-title">
+            <div className="mb-5 flex items-end justify-between gap-3">
+              <h2 id="home-categories-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
+                {language==='ar'?'اكتشف أقسامنا':language==='en'?'Explore our categories':'Que trouve-t-on ici ?'}
+              </h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">
+                {language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}
               </button>
-              {activeProducts.some(p=>p.bestSeller) && (
-                <button type="button" onClick={() => setFilterType('bestsellers')}
-                  aria-pressed={filterType==='bestsellers'}
-                  className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='bestsellers'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
-                  {t('filterBestSellers')}
-                </button>
-              )}
-              {activeProducts.some(p=>p.newArrival) && (
-                <button type="button" onClick={() => setFilterType('newarrivals')}
-                  aria-pressed={filterType==='newarrivals'}
-                  className={'rounded-lg px-3 py-2 text-xs font-bold transition '+(filterType==='newarrivals'?'bg-[#171717] text-white shadow-sm':'text-slate-600 hover:bg-white')}>
-                  {t('filterNewArrivals')}
-                </button>
-              )}
             </div>
-            <label className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600">
-              <span>{language==='ar'?'ترتيب':language==='en'?'Sort by':'Trier'}</span>
-              <select value={sortOption} onChange={e=>setSortOption(e.target.value as typeof sortOption)}
-                aria-label={language==='ar'?'ترتيب المنتجات':'Sort products'}
-                className="max-w-[175px] bg-transparent py-2 text-xs font-semibold text-[#171717] outline-none">
-                <option value="newest">{language==='ar'?'الأحدث':language==='en'?'Newest':'Nouveautés'}</option>
-                <option value="price_low_high">{language==='ar'?'الثمن: من الأقل للأعلى':language==='en'?'Price: low to high':'Prix croissant'}</option>
-                <option value="price_high_low">{language==='ar'?'الثمن: من الأعلى للأقل':language==='en'?'Price: high to low':'Prix décroissant'}</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-                {/* Search is in the header; catalog sorting stays here. Categories are only in the left sidebar. */}
-        {/* Debugging Panel for Search */}
-        {searchTerm && (process.env.NODE_ENV !== 'production' || (import.meta as any).env.DEV) && (
-          <div className="mb-6 p-3 bg-amber-50/50 text-amber-900 text-xs rounded-2xl font-mono text-center border border-amber-200/40 shadow-sm flex items-center justify-center gap-1.5 animate-scale-up">
-            <span className="animate-pulse">🔍</span>
-            <span>Recherche : <strong className="text-amber-955">"{searchTerm}"</strong> — Résultats : <strong className="text-[#0b1528] font-sans font-extrabold">{filteredProducts.length}</strong></span>
-          </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+              {categories.slice(0,4).map(category=>(
+                <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
+                  className="group relative aspect-[1.18] overflow-hidden rounded-sm bg-[#f2f0ec] text-start">
+                  {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent"/>
+                  <span className="absolute inset-x-0 bottom-0 p-3 text-sm font-semibold text-white sm:p-4">{category.name[language]||category.name.fr}</span>
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
-        {/* Product Grid */}
-        {filteredProducts.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 shadow-sm px-4">
-            <ShoppingBag className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-            <p className="text-sm text-slate-700 font-sans leading-relaxed">
-              {selectedCategory ? (
-                language === 'ar'
-                  ? `عذراً، لا توجد منتجات متوفرة في هذه الفئة حالياً.`
-                  : language === 'en'
-                  ? `No products available in this category at the moment.`
-                  : `Aucun produit disponible dans cette catégorie pour le moment.`
-              ) : activeProducts.length===0 ? (
-                language==='ar'?'لا توجد حالياً منتجات منشورة في المتجر.':language==='en'?'There are no published products in the store yet.':'Aucun produit publié dans la boutique pour le moment.'
-              ) : (
-                t('noProductsFound')
-              )}
-            </p>
-            {activeProducts.length>0 && (
-              <button type="button"
-                onClick={() => {
-                  setSelectedCategory('');
-                  setSelectedSubcategory('');
-                  setSearchTerm('');
-                  setFilterType('all');
-                }}
-                className="mt-6 rounded-xl bg-[#171717] px-5 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#292524]">
-                {language === 'ar' ? 'عرض جميع المنتجات' : language === 'en' ? 'View all products' : 'Voir tous les produits'}
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[2100px]:grid-cols-6">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                language={language}
-                onViewDetails={(prod) => setSelectedProduct(prod)}
-                onAddToCart={(prod) => handleAddToCart(prod, 1)}
-                onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-                onWhatsAppOrder={handleWhatsAppOrderSubmit}
-              />
-            ))}
-          </div>
+        {!selectedCategory && !searchTerm && activeProducts.some(p=>p.bestSeller) && (
+          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="best-sellers-title">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="best-sellers-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'الأكثر مبيعاً':language==='en'?'Best sellers':'Meilleures ventes'}</h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'Tout afficher':language==='en'?'View all':'Tout afficher'}</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {activeProducts.filter(p=>p.bestSeller).slice(0,8).map(product=>(
+                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
+                  onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
+              ))}
+            </div>
+          </section>
         )}
 
-        {/* 5. Reassurance Giga Trust Badges */}
-        <TrustBadges language={language} />
-        </div>
-      </main>
-      </div>
+        {!selectedCategory && !searchTerm && activeProducts.some(p=>p.newArrival) && (
+          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="new-arrivals-title">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="new-arrivals-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'وصل حديثاً':language==='en'?'New arrivals':'Nouvelle arrivée'}</h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {activeProducts.filter(p=>p.newArrival).slice(0,8).map(product=>(
+                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
+                  onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
+              ))}
+            </div>
+          </section>
+        )}
 
-      {/* Full-width delivery information banner */}
-      <DeliveryBanner language={language} />
+        <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1440px] scroll-mt-32 px-4 py-10 sm:px-6 lg:px-8">
+          <div className="mb-6 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
+                {selectedCategory ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
+              </h2>
+              <p className="mt-1 text-xs text-[#777]">{filteredProducts.length} {language==='ar'?'منتج':language==='en'?'products':'produits'}</p>
+            </div>
+            {selectedCategory && <button type="button" onClick={()=>{setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
+          </div>
+          {filteredProducts.length===0 ? (
+            <div className="border-y border-[#e8e5df] py-16 text-center text-sm text-[#777]">
+              {language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+              {filteredProducts.map(product=>(
+                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
+                  onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
+              ))}
+            </div>
+          )}
+        </main>
 
-      {/* Real positive customer reviews only; no seeded testimonials */}
-      <CustomerReviews language={language} products={activeProducts} />
-
-      {/* 5.2 Comprehensive Interactive FAQs */}
-      <FAQSection language={language} />
-
-      {/* 5.3 Closing Highly Polished WhatsApp & Direct-Call CTA */}
-      <FinalWhatsAppCTA language={language} />
+        {!selectedCategory && !searchTerm && (
+          <section className="mx-auto w-full max-w-[1440px] border-y border-[#e9e5de] px-4 py-10 sm:px-6 lg:px-8">
+            <h2 className="mb-6 text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'لماذا GLOBABOX؟':language==='en'?'Why GLOBABOX?':'Pourquoi GLOBABOX ?'}</h2>
+            <div className="grid gap-6 text-sm text-[#4b4b4b] sm:grid-cols-3">
+              <div><strong className="mb-2 block text-[#202020]">{language==='ar'?'التوصيل':'Livraison'}</strong>{language==='ar'?'التوصيل متاح داخل المغرب.':language==='en'?'Delivery available across Morocco.':'Livraison disponible au Maroc.'}</div>
+              <div><strong className="mb-2 block text-[#202020]">{language==='ar'?'الدفع عند الاستلام':'Paiement à la livraison'}</strong>{language==='ar'?'أدِ عند استلام طلبك.':language==='en'?'Pay when your order arrives.':'Réglez votre commande à la réception.'}</div>
+              <div><strong className="mb-2 block text-[#202020]">{language==='ar'?'تتبع الطلب':'Suivi de commande'}</strong>{language==='ar'?'تابع حالة طلبك من المتجر.':language==='en'?'Track your order from the store.':'Suivez votre commande depuis la boutique.'}</div>
+            </div>
+          </section>
+        )}
       </>)}
 
       {/* 6. Professional public storefront footer */}
