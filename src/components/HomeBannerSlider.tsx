@@ -107,7 +107,7 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
                   className={'group relative isolate min-h-0 overflow-hidden rounded-[20px] border border-[#e7ded2] bg-[#365a48] shadow-[0_12px_30px_rgba(0,0,0,.22)] transition duration-500 hover:-translate-y-1 hover:border-white/50 hover:shadow-2xl sm:rounded-[24px] ' + (index === 0 ? 'col-span-2 row-span-1 lg:col-span-1 lg:row-span-3' : 'row-span-1')}>
                   <img src={category.image} alt="" loading={index === 0 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"/>
                   <span className="absolute inset-0 bg-gradient-to-t from-[#142a21]/90 via-[#142a21]/15 to-transparent"/>
-                  <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-[#27231f] sm:p-4">
+                  <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-white sm:p-4">
                     <span className="text-sm font-extrabold leading-snug drop-shadow sm:text-base">{category.name[language] || category.name.fr}</span>
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition group-hover:bg-[#d69a55] group-hover:text-[#243b32]"><ArrowUpLeft size={16} className={rtl ? 'rotate-180' : ''}/></span>
                   </span>
@@ -117,7 +117,7 @@ export default function HomeBannerSlider({ language, categories, onShopAll, onSe
             <div className="mt-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2" aria-label="Slide navigation">
                 {slides.map((item,index)=><button key={item.id} type="button" onClick={()=>setActive(index)} aria-label={`Go to slide ${index+1}`} aria-current={active===index?'true':undefined}
-                  className={'h-2.5 rounded-full transition-all '+(active===index?'w-8 bg-[#d69a55]':'w-2.5 bg-white/45 hover:bg-white/700')}/>)}
+                  className={'h-2.5 rounded-full transition-all '+(active===index?'w-8 bg-[#d69a55]':'w-2.5 bg-[#b9afa3] hover:bg-[#8f8172]')}/>)}
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={previous} aria-label={language==='ar'?'الشريحة السابقة':'Previous slide'} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/70 text-[#27231f] transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"><ArrowLeft size={18}/></button>
