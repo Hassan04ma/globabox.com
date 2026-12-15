@@ -955,7 +955,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Spacing Offset for Fixed Header */}
-      <div className="h-[157px] md:h-[108px]"></div>
+      <div className="h-[157px] md:h-[150px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
