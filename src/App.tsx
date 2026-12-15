@@ -955,7 +955,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Header offset */}
-      <div className="h-[142px] md:h-[126px]"></div>
+      <div className="h-[166px] md:h-[154px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
@@ -1016,6 +1016,24 @@ Merci de confirmer la disponibilité et la livraison.`;
               {activeProducts.filter(p=>p.newArrival).slice(0,8).map(product=>(
                 <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!selectedCategory && !searchTerm && categories.length>4 && (
+          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="collections-title">
+            <h2 id="collections-title" className="mb-5 text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
+              {language==='ar'?'مجموعات مختارة':language==='en'?'Everyday collections':'Collections de style quotidien'}
+            </h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {categories.slice(4,8).map(category=>(
+                <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
+                  className="group relative aspect-[1.25] overflow-hidden bg-[#f2f0ec] text-start">
+                  {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
+                  <span className="absolute inset-0 bg-black/25 transition group-hover:bg-black/40"/>
+                  <span className="absolute inset-x-0 bottom-0 p-3 text-sm font-semibold text-white sm:p-4">{category.name[language]||category.name.fr}</span>
+                </button>
               ))}
             </div>
           </section>
