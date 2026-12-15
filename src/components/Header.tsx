@@ -30,11 +30,11 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
       className="h-12 w-full rounded-2xl border border-[#e6e3de] bg-[#f7f7f5] py-2 pe-4 ps-11 text-sm text-[#202020] outline-none transition placeholder:text-[#8b978d] focus:border-[#d5a36b] focus:bg-white focus:ring-4 focus:ring-[#d5a36b]/15"/>
   </div>;
  const all=()=>{setSelectedCategory('');onSearchChange('');window.requestAnimationFrame(()=>document.getElementById('product-catalog')?.scrollIntoView({behavior:'smooth',block:'start'}));};
- return <header className="fixed inset-x-0 top-0 z-50 border-b border-[#eee9e1] bg-white/95 shadow-[0_8px_28px_rgba(36,59,50,.07)] backdrop-blur-xl" dir={rtl?'rtl':'ltr'}>
+ return <header className="fixed inset-x-0 top-0 z-50 border-b border-[#eee9e1] bg-white/95 shadow-[0_4px_16px_rgba(0,0,0,.06)] backdrop-blur-xl" dir={rtl?'rtl':'ltr'}>
     <div className="bg-[#f1a64a] text-[#202020]">
       <div className="flex min-h-9 w-full max-w-none items-center justify-between gap-3 px-4 text-[10px] font-semibold tracking-wide sm:px-6 sm:text-[11px] lg:px-8">
         <span className="flex items-center gap-2"><Truck size={14} className="text-[#202020]"/>{c.delivery}</span>
-        <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="hidden items-center gap-1.5 text-[#202020]/80 transition hover:text-[#f2c879] sm:flex"><Phone size={12}/><span dir="ltr">{ORDER_SUPPORT_NUMBER}</span></a>
+        <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="hidden items-center gap-1.5 text-[#202020]/80 transition hover:text-[#202020] sm:flex"><Phone size={12}/><span dir="ltr">{ORDER_SUPPORT_NUMBER}</span></a>
       </div>
     </div>
     <div className="flex min-h-[72px] w-full max-w-none items-center gap-3 px-3 py-3 sm:gap-4 sm:px-6 lg:px-8">
@@ -42,14 +42,14 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
         <img src="/brand/globabox-logo.svg" alt="GLOBABOX" className="h-9 w-[126px] object-contain sm:h-11 sm:w-[175px] lg:h-[52px] lg:w-[207px]"/>
       </a>
       <div className="hidden min-w-0 flex-1 md:block">{searchInput()}</div>
-      <button type="button" onClick={all} className="hidden shrink-0 rounded-xl px-3 py-2 text-xs font-extrabold text-[#242424] transition hover:bg-[#edf4ed] lg:block">{c.all}</button>
+      <button type="button" onClick={all} className="hidden shrink-0 rounded-xl px-3 py-2 text-xs font-extrabold text-[#242424] transition hover:bg-[#f7f5f1] lg:block">{c.all}</button>
       <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
         <div role="group" aria-label="Language" className="flex rounded-xl border border-[#e8e5df] bg-white p-1">
           {(['fr','ar','en'] as Language[]).map(lang=><button type="button" key={lang} onClick={()=>setLanguage(lang)} aria-pressed={lang===language}
-            className={'min-h-8 rounded-lg px-1.5 text-[10px] font-extrabold transition sm:px-2 sm:text-[11px] '+(language===lang?'bg-[#202020] text-white shadow-sm':'text-[#718077] hover:bg-white hover:text-[#242424]')}>{lang.toUpperCase()}</button>)}
+            className={'min-h-8 rounded-lg px-1.5 text-[10px] font-extrabold transition sm:px-2 sm:text-[11px] '+(language===lang?'bg-[#202020] text-white shadow-sm':'text-[#777777] hover:bg-white hover:text-[#242424]')}>{lang.toUpperCase()}</button>)}
         </div>
         {onOpenTracking && <button type="button" onClick={onOpenTracking} aria-label={c.track} title={c.track}
-          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-[#e8e5df] bg-white px-2 text-xs font-bold text-[#242424] transition hover:border-[#a9c4ad] hover:bg-[#e7f0e7] sm:px-3">
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-[#e8e5df] bg-white px-2 text-xs font-bold text-[#242424] transition hover:border-[#d7a36b] hover:bg-[#faf6f0] sm:px-3">
           <PackageCheck size={19} className="text-[#b66b24]"/><span className="hidden lg:inline">{c.track}</span>
         </button>}
         <button type="button" onClick={()=>setIsCartOpen(true)} className="relative flex min-h-11 items-center gap-2 rounded-xl bg-[#202020] px-3 text-white shadow-[0_5px_14px_rgba(54,90,72,.2)] transition hover:-translate-y-0.5 hover:bg-[#242424] hover:shadow-lg sm:px-4" aria-label={c.cart}>
