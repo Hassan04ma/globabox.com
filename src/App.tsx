@@ -963,12 +963,6 @@ Merci de confirmer la disponibilité et la livraison.`;
           onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
       ) : (<>
         {!selectedCategory && !searchTerm && (
-          <HomeBannerSlider language={language} categories={categories}
-            onShopAll={handleScrollToCatalog}
-            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
-        )}
-
-        {!selectedCategory && !searchTerm && (
           <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-categories-title">
             <div className="mb-5 flex items-end justify-between gap-3">
               <h2 id="home-categories-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
@@ -989,6 +983,12 @@ Merci de confirmer la disponibilité et la livraison.`;
               ))}
             </div>
           </section>
+        )}
+
+        {!selectedCategory && !searchTerm && (
+          <HomeBannerSlider language={language} categories={categories}
+            onShopAll={handleScrollToCatalog}
+            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
         )}
 
         {!selectedCategory && !searchTerm && activeProducts.some(p=>p.bestSeller) && (
@@ -1064,12 +1064,27 @@ Merci de confirmer la disponibilité et la livraison.`;
         </main>
 
         {!selectedCategory && !searchTerm && (
-          <section className="mx-auto w-full max-w-[1440px] border-y border-[#e9e5de] px-4 py-10 sm:px-6 lg:px-8">
-            <h2 className="mb-6 text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'لماذا GLOBABOX؟':language==='en'?'Why GLOBABOX?':'Pourquoi GLOBABOX ?'}</h2>
-            <div className="grid gap-6 text-sm text-[#4b4b4b] sm:grid-cols-3">
-              <div><strong className="mb-2 block text-[#202020]">{language==='ar'?'التوصيل':'Livraison'}</strong>{language==='ar'?'التوصيل متاح داخل المغرب.':language==='en'?'Delivery available across Morocco.':'Livraison disponible au Maroc.'}</div>
-              <div><strong className="mb-2 block text-[#202020]">{language==='ar'?'الدفع عند الاستلام':'Paiement à la livraison'}</strong>{language==='ar'?'أدِ عند استلام طلبك.':language==='en'?'Pay when your order arrives.':'Réglez votre commande à la réception.'}</div>
-              <div><strong className="mb-2 block text-[#202020]">{language==='ar'?'تتبع الطلب':'Suivi de commande'}</strong>{language==='ar'?'تابع حالة طلبك من المتجر.':language==='en'?'Track your order from the store.':'Suivez votre commande depuis la boutique.'}</div>
+          <section className="mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8" aria-labelledby="why-globabox-title">
+            <div className="mb-7 text-center">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#b66b24]">GLOBABOX</p>
+              <h2 id="why-globabox-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'تجربة تسوق أسهل وأكثر وضوحاً':language==='en'?'A simpler, clearer shopping experience':'Une expérience d’achat simple et claire'}</h2>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
+                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><Truck size={23}/></span>
+                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'التوصيل داخل المغرب':language==='en'?'Delivery across Morocco':'Livraison au Maroc'}</strong>
+                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'اطلب من أي مدينة مغربية، وسنوضح لك تفاصيل التوصيل عند تأكيد الطلب.':language==='en'?'Order from anywhere in Morocco; delivery details are clarified when your order is confirmed.':'Commandez depuis le Maroc ; les détails de livraison sont précisés lors de la confirmation.'}</p>
+              </div>
+              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
+                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><ShieldCheck size={23}/></span>
+                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'الدفع عند الاستلام':language==='en'?'Cash on delivery':'Paiement à la réception'}</strong>
+                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'أدِ ثمن مشترياتك عند وصول الطلب إليك.':language==='en'?'Pay for your purchase when your order is delivered.':'Réglez votre achat à la réception de votre commande.'}</p>
+              </div>
+              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
+                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><BadgeCheck size={23}/></span>
+                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'تتبع واضح للطلب':language==='en'?'Clear order tracking':'Suivi clair de commande'}</strong>
+                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'استعمل خدمة تتبع الطلب لمعرفة آخر تحديث متوفر حول طلبك.':language==='en'?'Use order tracking to check the latest available update on your purchase.':'Consultez le suivi pour connaître la dernière mise à jour disponible.'}</p>
+              </div>
             </div>
           </section>
         )}
