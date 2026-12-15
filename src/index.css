@@ -53,9 +53,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .animate-globabox-progress, .animate-globabox-enter { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
-/* Vivosee-inspired storefront skin: warm ivory, charcoal typography and restrained amber accents. */
-:root { --gb-ink:#292521; --gb-forest:#292521; --gb-sage:#c17a35; --gb-sage-dark:#9c622d; --gb-sage-soft:#f5f0e9; --gb-canvas:#fff; --gb-line:#eee9e1; --gb-accent:#d69a55; }
-body { background:#fff; color:#292521; }
-#product-catalog { scroll-margin-top: 150px; }
-#product-catalog h2 { color:#292521 !important; }
-@media (max-width: 639px) { #product-catalog { scroll-margin-top: 145px; } }
+
+
+/* Clean Vivosee-style storefront rhythm: white canvas, charcoal type, warm orange accent. */
+:root {
+  --gb-ink: #202020;
+  --gb-forest: #202020;
+  --gb-sage: #b66b24;
+  --gb-sage-dark: #96551c;
+  --gb-sage-soft: #f7f5f1;
+  --gb-canvas: #ffffff;
+  --gb-line: #e9e5de;
+  --gb-accent: #f1a64a;
+}
+body { background: #fff; color: #202020; }
+::selection { background: #f4dfc9; color: #202020; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: #b66b24; }
