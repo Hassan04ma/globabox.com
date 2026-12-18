@@ -28,7 +28,7 @@ export const STORE_DEPARTMENTS: Category[] = [
 export const CATEGORY_IMAGE_FOCUS: Record<string,{position:string;zoom?:number}> = {
   echarpes: { position: '78% 22%', zoom: 1.7 },
   montres: { position: '72% 50%', zoom: 1.25 },
-  parfums: { position: '30% 70%', zoom: 1.15 }
+  parfums: { position: '8% 80%', zoom: 1.1 }
 };
 
 /** Visual category navigation shown above the homepage hero, in this exact order. */
