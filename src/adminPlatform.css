@@ -251,7 +251,6 @@
 .gb-admin-platform aside nav button[aria-current="page"] span:last-child{background:#263b52!important;color:#fff!important}
 .gb-admin-platform aside nav button:hover{background:#f1f4f7!important;color:#263b52!important}
 .gb-admin-platform aside nav .border{border-color:#dfe6ec!important}
-.gb-admin-platform aside nav .bg-[#f3f8f4],.gb-admin-platform aside nav .bg-[#edf6f0]{background:#f1f4f7!important;border-color:#dfe5eb!important}
 .gb-admin-platform aside nav .text-[#104d43],.gb-admin-platform aside nav .text-[#315b49]{color:#263b52!important}
 .gb-admin-platform header{background:#fff!important;border-color:#e0e6ec!important}
 .gb-admin-platform header button[class*="border"]{border-color:#dfe5eb!important;color:#536273!important}
