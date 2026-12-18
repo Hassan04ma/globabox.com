@@ -51,8 +51,8 @@ const messages = {
 
 export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onLegal}:StoreFooterProps) {
   const c=messages[language];
-  const linkClass='group flex w-full items-center gap-2.5 rounded-lg py-2 text-start text-[13px] text-white/70 transition-colors hover:text-[#f97316] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]';
-  const iconClass='shrink-0 text-[#fdba74] transition-colors group-hover:text-[#f97316]';
+  const linkClass='group flex w-full items-center gap-2.5 rounded-lg py-2 text-start text-[13px] text-white/70 transition-colors hover:text-[#c5a77d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]';
+  const iconClass='shrink-0 text-[#d6c2a3] transition-colors group-hover:text-[#f97316]';
   const openFAQ=()=>document.getElementById('faq-section')?.scrollIntoView({behavior:'smooth',block:'start'});
   return (
     <footer className="border-t border-[#292524] bg-[#171717] text-white" dir={language==='ar'?'rtl':'ltr'}>
