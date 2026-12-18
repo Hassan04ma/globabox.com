@@ -73,3 +73,20 @@ export const matchesStoreDepartment = (product: Product, departmentId: string) =
   const legacy = LEGACY_ACCESSORY_LINKS[departmentId];
   return !!legacy && product.category === 'accessoires-mode' && legacy(product);
 };
+
+/**
+ * Names that earlier releases stored as defaults. When a D1 category override still
+ * carries one of them, the storefront shows the current short department name;
+ * any name the owner customised in the admin is kept as-is.
+ */
+const LEGACY_DEFAULT_NAMES: Record<string, string[]> = {
+  sacs: ['Sacs & Maroquinerie', 'الحقائب والمنتجات الجلدية', 'Bags & Leather'],
+  echarpes: ['Écharpes & Foulards', 'الأوشحة والكاشكولات', 'Scarves & Shawls'],
+  portefeuilles: ['Portefeuilles & Ceintures', 'المحافظ والأحزمة', 'Wallets & Belts']
+};
+export function departmentLabel(id: string, liveName: Partial<Record<'fr'|'ar'|'en', string>> | undefined, language: 'fr'|'ar'|'en'): string {
+  const fallback = STORE_DEPARTMENTS.find(d => d.id === id)?.name;
+  const live = liveName?.[language]?.trim();
+  if (live && !(LEGACY_DEFAULT_NAMES[id] || []).includes(live)) return live;
+  return fallback?.[language] || fallback?.fr || live || id;
+}

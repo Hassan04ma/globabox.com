@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker';
 import {validateTrackingConfig,DEFAULT_TRACKING_CONFIG} from '../src/trackingConfig';
 import {validateStorefrontSettings,DEFAULT_STOREFRONT_SETTINGS} from '../src/storefrontSettings';
-import {matchesStoreDepartment,isPublicStoreCategory,HOME_CATEGORY_IDS} from '../src/storefrontDepartments';
+import {matchesStoreDepartment,isPublicStoreCategory,HOME_CATEGORY_IDS,departmentLabel} from '../src/storefrontDepartments';
 import {getStoreSubcategories} from '../src/storefrontSubcategories';
 
 const savedOrders: any[] = [];
@@ -151,6 +151,8 @@ const legacyNecklace={id:'x3',category:'accessoires-mode',subcategory:'bijoux',n
 assert.ok(matchesStoreDepartment(legacyGlasses,'lunettes')&&matchesStoreDepartment(legacyGlasses,'accessoires-mode'),'Legacy eyewear in both departments');
 assert.ok(matchesStoreDepartment(legacyWatch,'montres')&&!matchesStoreDepartment(legacyWatch,'bijoux'),'Legacy watch shown under Montres');
 assert.ok(matchesStoreDepartment(legacyNecklace,'bijoux')&&!matchesStoreDepartment(legacyNecklace,'montres'),'Legacy jewelry shown under Bijoux');
+assert.equal(departmentLabel('echarpes',{fr:'Écharpes & Foulards'},'fr'),'Foulards','Legacy default name replaced by the new short label');
+assert.equal(departmentLabel('sacs',{fr:'Sacs cuir'},'fr'),'Sacs cuir','Owner-customised names are kept');
 assert.equal(matchesStoreDepartment({id:'x4',category:'camping',name:{fr:'Tente'}} as any,'sacs'),false,'Unrelated products never relabelled');
 
 

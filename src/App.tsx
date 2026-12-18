@@ -11,7 +11,7 @@ import StoreSidebar from './components/StoreSidebar';
 import StoreInfoPage from './components/StoreInfoPage';
 import CookieConsent from './components/CookieConsent';
 import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategories';
-import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
+import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings, type StorefrontSettings } from './storefrontSettings';
 import { useWishlist } from './utils/wishlist';
 
@@ -952,7 +952,7 @@ Merci de confirmer la disponibilité et la livraison.`;
   
   const activeCategoryObj = STORE_DEPARTMENTS.find(cat => cat.id === selectedCategory) || categories.find(cat => cat.id === selectedCategory);
   const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
-  const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? (activeCategoryObj.name[language] || activeCategoryObj.name['fr']) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
+  const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? departmentLabel(selectedCategory, categories.find(cat => cat.id === selectedCategory)?.name, language) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
 
   return (
     <div 
@@ -989,7 +989,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                 const live=categories.find(c=>c.id===id);
                 const item=live&&live.isActive!==false?{...fallback,...live,name:{...fallback.name,...live.name}}:fallback;
                 if(live&&live.isActive===false)return null;
-                const label=item.name[language]||item.name.fr;
+                const label=departmentLabel(id,live?.name,language);
                 return (
                   <li key={id} className="min-w-0">
                     <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
