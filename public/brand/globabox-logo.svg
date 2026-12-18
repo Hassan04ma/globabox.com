@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 108" role="img" aria-labelledby="title desc">
-  <title id="title">GLOBABOX</title><desc id="desc">Geometric green G brandmark with golden accent, GLOBABOX wordmark</desc>
-  <rect x="4" y="5" width="94" height="94" rx="26" fill="#104D43"/>
-  <path d="M70.7 34.8c-6.3-7-13.6-10.3-23-10.3-17.7 0-30.5 12.7-30.5 29.2S30 83 47.7 83c10.3 0 18.9-3.5 25.3-9.9V54.2H48.4" fill="none" stroke="#fff" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M65.4 54.1h15.1v15.1H65.4z" fill="#F4C75A" rx="3"/>
-  <text x="117" y="61" font-family="Inter,Arial,Helvetica,sans-serif" font-size="46" font-weight="850" letter-spacing="-1.6" fill="#173F37">GLOBA<tspan fill="#C89727">BOX</tspan></text>
-  <text x="119" y="83" font-family="Inter,Arial,Helvetica,sans-serif" font-size="12" font-weight="650" letter-spacing="2.5" fill="#637973">SMART SHOPPING · MAROC</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 112" role="img" aria-labelledby="title desc">
+  <title id="title">GLOBABOX</title><desc id="desc">Premium charcoal and champagne GLOBABOX fashion wordmark</desc>
+  <rect x="4" y="5" width="100" height="100" rx="28" fill="#191817"/>
+  <path d="M77 35c-7-8-15-12-25-12-19 0-33 14-33 32s14 32 33 32c11 0 21-4 27-11V57H52" fill="none" stroke="#fffdfa" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="67" y="57" width="16" height="16" rx="3" fill="#c5a77d"/>
+  <text x="124" y="62" font-family="DM Sans,Arial,Helvetica,sans-serif" font-size="48" font-weight="800" letter-spacing="-1.8" fill="#191817">GLOBA<tspan fill="#b69a70">BOX</tspan></text>
+  <text x="127" y="87" font-family="DM Sans,Arial,Helvetica,sans-serif" font-size="12" font-weight="650" letter-spacing="3.1" fill="#8d7654">FASHION &amp; ACCESSORIES</text>
 </svg>
