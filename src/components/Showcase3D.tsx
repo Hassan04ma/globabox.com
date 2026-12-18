@@ -38,7 +38,7 @@ export default function Showcase3D({ language, items, onSelect }: { language: La
         <h2 className="gb-hero-title mt-3 text-[34px] text-[#59483B] sm:text-[44px]">{t.title}</h2>
         <p className="mt-1 text-[12px] text-[#8a7a6b]">{t.hint}</p>
       </div>
-      <div className="gb-showcase-stage relative mx-auto mt-4" style={{ height: Math.round(card * 1.75) }}>
+      <div className="gb-showcase-stage relative mx-auto mt-4" style={{ height: Math.round(card * 1.5) }}>
         <ul className="gb-showcase-ring" style={{ width: card, height: Math.round(card * 1.25) }}>
           {items.map((item, i) => (
             <li key={item.id} className="gb-showcase-card" style={{ transform: `rotateY(${i * step}deg) translateZ(${radius}px)`, width: card, height: Math.round(card * 1.25) }}>

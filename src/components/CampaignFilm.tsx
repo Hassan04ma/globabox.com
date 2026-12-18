@@ -52,7 +52,7 @@ export default function CampaignFilm({ language, onSelectDepartment }: { languag
           </button>
         </div>
         <button type="button" onClick={toggle} aria-label={playing ? t.pause : t.play}
-          className={'absolute bottom-5 flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-white/15 text-white backdrop-blur transition hover:bg-white/30 ' + (rtl ? 'left-5' : 'right-5')}>
+          className={'absolute top-5 flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-white/15 text-white backdrop-blur transition hover:bg-white/30 ' + (rtl ? 'left-5' : 'right-5')}>
           {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
         </button>
       </div>
