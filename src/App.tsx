@@ -508,12 +508,12 @@ export default function App() {
     };
 
     let titleText = language === "ar" 
-      ? "جلوبابوكس | متجر إلكتروني عام بالمغرب" 
-      : "Globabox | Boutique en ligne multi-catégories au Maroc";
+      ? "GLOBABOX | أزياء وحقائب وأحذية وإكسسوارات في المغرب" 
+      : "GLOBABOX | Boutique de mode, sacs, chaussures & accessoires au Maroc";
     
     let metaDesc = language === "ar"
-      ? "تسوق منتجات متنوعة للمنزل والتكنولوجيا والحياة اليومية من جلوبابوكس، مع الدفع عند الاستلام بالمغرب."
-      : "Découvrez des produits pour la maison, les accessoires, la technologie et le quotidien au Maroc, avec paiement à la livraison.";
+      ? "اكتشف تشكيلة مختارة من الأزياء والحقائب والأحذية والإكسسوارات للنساء والرجال مع الدفع عند الاستلام في المغرب."
+      : "Découvrez une sélection de mode, sacs, chaussures et accessoires pour elle et lui. Paiement à la livraison au Maroc.";
 
     if (selectedProduct) {
       if (selectedProduct.id === "tente-dome-camping-2-3-personnes") {
@@ -955,13 +955,19 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Header offset */}
-      <div className="h-[190px] md:h-[146px]"></div>
+      <div className="h-[132px] md:h-[132px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
           onSelectPage={(tab)=>{setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'});}}
           onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
       ) : (<>
+        {!selectedCategory && !searchTerm && (
+          <HomeBannerSlider language={language} categories={categories}
+            onShopAll={handleScrollToCatalog}
+            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+        )}
+
         {!selectedCategory && !searchTerm && (
           <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-categories-title">
             <div className="mb-5 flex items-end justify-between gap-3">
@@ -983,12 +989,6 @@ Merci de confirmer la disponibilité et la livraison.`;
               ))}
             </div>
           </section>
-        )}
-
-        {!selectedCategory && !searchTerm && (
-          <HomeBannerSlider language={language} categories={categories}
-            onShopAll={handleScrollToCatalog}
-            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
         )}
 
         {!selectedCategory && !searchTerm && activeProducts.some(p=>p.bestSeller) && (
