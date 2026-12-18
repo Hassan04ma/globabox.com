@@ -281,6 +281,17 @@ export default function AdminProductsWorkspace(p:Props){
                 {getStoreSubcategories(productForm.category).map(sub=><option key={sub.id} value={sub.id}>{sub.name.fr}</option>)}
               </select>
             </label>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className="block text-xs font-bold text-[#385647]">Tailles / pointures (séparées par des virgules)
+                <input value={(productForm.sizes||[]).join(', ')} onChange={e=>setProductForm({...productForm,sizes:e.target.value.split(',').map((v:string)=>v.trim()).filter(Boolean)})}
+                  placeholder="Ex. 36, 37, 38, 39, 40, 41, 42" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-[#193e38]"/>
+              </label>
+              <label className="block text-xs font-bold text-[#385647]">Couleurs disponibles (séparées par des virgules)
+                <input value={(productForm.colors||[]).join(', ')} onChange={e=>setProductForm({...productForm,colors:e.target.value.split(',').map((v:string)=>v.trim()).filter(Boolean)})}
+                  placeholder="Ex. Noir, Beige, Marron, Blanc" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm text-[#193e38]"/>
+              </label>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">Ces options apparaissent sur la fiche produit. Saisissez uniquement les tailles et couleurs réellement disponibles.</p>
           </section>
           <details className="rounded-2xl border border-[#dfe9e2] bg-white p-5 shadow-sm">
             <summary className="cursor-pointer text-base font-black text-[#193e38]">Inventaire & références</summary>
