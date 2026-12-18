@@ -69,3 +69,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 body { background: #fff; color: #202020; }
 ::selection { background: #f4dfc9; color: #202020; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: #b66b24; }
+
+
+/* GLOBABOX premium fashion system — charcoal, ivory and champagne. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+:root {
+  --gb-ink:#191817;
+  --gb-forest:#191817;
+  --gb-sage:#b69a70;
+  --gb-sage-dark:#8d7654;
+  --gb-sage-soft:#f5f1e9;
+  --gb-canvas:#fffdfa;
+  --gb-line:#e9e2d6;
+  --gb-accent:#c5a77d;
+  --font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --font-display:"Playfair Display",Georgia,serif;
+}
+body{background:#fffdfa;color:#191817;font-family:var(--font-sans)}
+::selection{background:#e8dcc9;color:#191817}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#b69a70}
