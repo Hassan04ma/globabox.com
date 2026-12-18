@@ -966,14 +966,14 @@ Merci de confirmer la disponibilité et la livraison.`;
           <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-categories-title">
             <div className="mb-5 flex items-end justify-between gap-3">
               <h2 id="home-categories-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
-                {language==='ar'?'اكتشف أقسامنا':language==='en'?'Explore our categories':'Que trouve-t-on ici ?'}
+                {language==='ar'?'اكتشف تشكيلتنا':language==='en'?'Explore the collection':'Nos univers mode & accessoires'}
               </h2>
               <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">
                 {language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
-              {STORE_DEPARTMENTS.slice(0,4).map(category=>(
+              {STORE_DEPARTMENTS.map(category=>(
                 <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
                   className="group relative aspect-[1.18] overflow-hidden rounded-sm bg-[#f2f0ec] text-start">
                   {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
