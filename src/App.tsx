@@ -969,22 +969,23 @@ Merci de confirmer la disponibilité et la livraison.`;
         )}
 
         {!selectedCategory && !searchTerm && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-categories-title">
-            <div className="mb-5 flex items-end justify-between gap-3">
-              <h2 id="home-categories-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
-                {language==='ar'?'اكتشف تشكيلتنا':language==='en'?'Explore the collection':'Nos univers mode & accessoires'}
+          <section className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-5 lg:px-7" aria-labelledby="home-categories-title">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id="home-categories-title" className="font-[var(--font-display)] text-lg font-semibold tracking-tight text-[#07182b] sm:text-2xl">
+                {language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Explore our collections'}
               </h2>
-              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">
-                {language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}
+              <button type="button" onClick={handleScrollToCatalog} className="text-[10px] font-bold uppercase tracking-wider text-[#a87332] underline decoration-[#c89b57] underline-offset-4">
+                {language==='ar'?'عرض الكل':language==='en'?'View all':'Tout voir'}
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+            <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar sm:gap-4">
               {STORE_DEPARTMENTS.map(category=>(
                 <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
-                  className="group relative aspect-[1.18] overflow-hidden rounded-sm bg-[#f2f0ec] text-start">
-                  {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent"/>
-                  <span className="absolute inset-x-0 bottom-0 p-3 text-sm font-semibold text-white sm:p-4">{category.name[language]||category.name.fr}</span>
+                  className="gb-category-tile group flex w-[112px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#eee7dc] bg-white text-center transition hover:-translate-y-1 hover:border-[#c89b57] hover:shadow-lg sm:w-[150px]">
+                  <span className="aspect-square w-full overflow-hidden bg-[#f5f1e9]">
+                    {category.image && <img src={category.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
+                  </span>
+                  <span className="flex min-h-10 items-center justify-center px-2 py-2 text-[10px] font-bold text-[#17283b] sm:text-xs">{category.name[language]||category.name.fr}</span>
                 </button>
               ))}
             </div>
