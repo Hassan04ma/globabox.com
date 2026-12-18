@@ -185,3 +185,11 @@ footer{border-color:#e7dfd3}
 @media(prefers-reduced-motion:reduce){
  .gb-fashion-hero-image.is-active,.gb-fashion-hero-copy{animation:none!important}
 }
+
+/* Premium dark footer finish and consistent champagne details. */
+footer{background:#07182b!important;color:#f8f4ed!important;border-color:#23364a!important}
+footer h2{color:#f8f4ed!important;border-color:#344458!important}
+footer p,footer button,footer a{color:#d6dce3}
+footer button:hover,footer a:hover{color:#e4bd7b!important}
+footer>div:last-child{background:#07182b!important;border-color:#344458!important}
+footer>div:last-child p{color:#c6ced7!important}
