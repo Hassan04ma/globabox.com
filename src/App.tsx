@@ -955,7 +955,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Header offset */}
-      <div className="h-[204px] md:h-[164px]"></div>
+      <div className="h-[178px] sm:h-[190px] lg:h-[218px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
@@ -969,23 +969,24 @@ Merci de confirmer la disponibilité et la livraison.`;
         )}
 
         {!selectedCategory && !searchTerm && (
-          <section className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-5 lg:px-7" aria-labelledby="home-categories-title">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 id="home-categories-title" className="font-[var(--font-display)] text-lg font-semibold tracking-tight text-[#07182b] sm:text-2xl">
-                {language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Explore our collections'}
-              </h2>
-              <button type="button" onClick={handleScrollToCatalog} className="text-[10px] font-bold uppercase tracking-wider text-[#a87332] underline decoration-[#c89b57] underline-offset-4">
-                {language==='ar'?'عرض الكل':language==='en'?'View all':'Tout voir'}
-              </button>
-            </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar sm:gap-4">
-              {STORE_DEPARTMENTS.map(category=>(
-                <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
-                  className="gb-category-tile group flex w-[112px] shrink-0 flex-col overflow-hidden rounded-xl border border-[#eee7dc] bg-white text-center transition hover:-translate-y-1 hover:border-[#c89b57] hover:shadow-lg sm:w-[150px]">
-                  <span className="aspect-square w-full overflow-hidden bg-[#f5f1e9]">
-                    {category.image && <img src={category.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
+          <section className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-6 lg:px-10" aria-label="Shop by category">
+            <div className="grid grid-cols-4 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-8 lg:gap-5">
+              {[
+                {id:'sacs',fr:'Sacs',ar:'حقائب',en:'Handbags',image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=700&q=85'},
+                {id:'chaussures',fr:'Chaussures',ar:'أحذية',en:'Shoes',image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=700&q=85'},
+                {id:'sandales',fr:'Sandales',ar:'صنادل',en:'Sandals',image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=700&q=85'},
+                {id:'echarpes',fr:'Écharpes',ar:'أوشحة',en:'Scarves',image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=700&q=85'},
+                {id:'accessoires-mode',fr:'Lunettes',ar:'نظارات',en:'Sunglasses',image:'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=700&q=85'},
+                {id:'accessoires-mode',fr:'Montres',ar:'ساعات',en:'Watches',image:'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=700&q=85'},
+                {id:'portefeuilles',fr:'Portefeuilles',ar:'محافظ',en:'Wallets',image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=700&q=85'},
+                {id:'accessoires-mode',fr:'Bijoux',ar:'مجوهرات',en:'Jewelry',image:'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=700&q=85'}
+              ].map((item,index)=>(
+                <button key={item.fr} type="button" onClick={()=>{setSelectedCategory(item.id);window.requestAnimationFrame(handleScrollToCatalog);}}
+                  className="gb-category-tile group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#eee9e2] bg-[#f6f5f3] text-center transition hover:-translate-y-1 hover:border-[#c89b57] hover:shadow-lg">
+                  <span className="aspect-[1.16] w-full overflow-hidden bg-[#f5f1e9]">
+                    <img src={item.image} alt={item[language]} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>
                   </span>
-                  <span className="flex min-h-10 items-center justify-center px-2 py-2 text-[10px] font-bold text-[#17283b] sm:text-xs">{category.name[language]||category.name.fr}</span>
+                  <span className="flex min-h-9 items-center justify-center px-1 py-2 text-[10px] font-semibold text-[#07182b] sm:text-xs">{item[language]}</span>
                 </button>
               ))}
             </div>
@@ -1048,6 +1049,8 @@ Merci de confirmer la disponibilité et la livraison.`;
           )}
         </main>
       </>)}
+
+      {!selectedCategory && !searchTerm && <TrustBadges language={language}/>}
 
       {/* 6. Professional public storefront footer */}
       <StoreFooter
