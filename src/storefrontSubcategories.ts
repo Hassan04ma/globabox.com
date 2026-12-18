@@ -35,7 +35,10 @@ export const STORE_SUBCATEGORIES:StoreSubcategory[] = [
  sub('accessoires-mode','bijoux','Bijoux & montres','مجوهرات وساعات','Jewelry & Watches',['bijou','montre','jewelry','ساعة','مجوهرات']),
  sub('accessoires-mode','ceintures','Ceintures','أحزمة','Belts',['ceinture','belt','حزام']),
  sub('portefeuilles','portefeuilles','Portefeuilles','محافظ','Wallets',['portefeuille','wallet','محفظة']),
- sub('portefeuilles','porte-cartes','Porte-cartes','حافظات البطاقات','Card Holders',['porte-cartes','card holder','حافظة بطاقات'])
+ sub('portefeuilles','porte-cartes','Porte-cartes','حافظات البطاقات','Card Holders',['porte-cartes','card holder','حافظة بطاقات']),
+ // Parfums: exactly two subcategories (no unisex, no gift sets).
+ sub('parfums','parfums-homme','Parfums Homme','عطور رجالية','Men’s Fragrances',['parfum homme','pour homme','eau de toilette homme','for men','عطر رجالي','عطور رجالية']),
+ sub('parfums','parfums-femme','Parfums Femme','عطور نسائية','Women’s Fragrances',['parfum femme','pour femme','eau de parfum femme','for women','for her','عطر نسائي','عطور نسائية'])
 ];
 
 export const getStoreSubcategories=(parent:string)=>STORE_SUBCATEGORIES.filter(x=>x.parent===parent);

@@ -23,7 +23,7 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
           desc: "Le délai estimé est confirmé avec vous avant l’expédition."
         },
         {
-          icon: <Truck className="w-5 h-5 text-[#4d9366] shrink-0" />,
+          icon: <Truck className="w-5 h-5 text-[#8f6f3c] shrink-0" />,
           title: "Couverture selon la destination",
           desc: "La disponibilité de la livraison est confirmée selon votre destination avant l’expédition."
         },
@@ -52,7 +52,7 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
           desc: "كنحددو معاك المدة المتوقعة حسب المدينة قبل إرسال الطلب."
         },
         {
-          icon: <Truck className="w-5 h-5 text-[#4d9366] shrink-0" />,
+          icon: <Truck className="w-5 h-5 text-[#8f6f3c] shrink-0" />,
           title: "التوصيل حسب المدينة",
           desc: "كنأكدو معاك إمكانية التوصيل للمدينة والعنوان ديالك قبل الإرسال."
         },
@@ -81,7 +81,7 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
           desc: "We confirm delivery timings before dispatch."
         },
         {
-          icon: <Truck className="w-5 h-5 text-[#4d9366] shrink-0" />,
+          icon: <Truck className="w-5 h-5 text-[#8f6f3c] shrink-0" />,
           title: "Delivery options by destination",
           desc: "Delivery availability is confirmed for your destination before dispatch."
         },
@@ -108,17 +108,17 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
       className="w-full max-w-none px-0 py-4 my-6"
     >
-      <div className="bg-[#191817] text-white rounded-none sm:rounded-2xl p-6 sm:p-8 md:p-10 shadow-sm border border-[#3b3833] relative overflow-hidden">
+      <div className="bg-[#59483B] text-white rounded-none sm:rounded-2xl p-6 sm:p-8 md:p-10 shadow-sm border border-[#3b3833] relative overflow-hidden">
         
         {/* Subtle glowing backgrounds */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-[#c5a77d]/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#c5a77d]/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20"></div>
+        <div className="absolute top-0 right-0 w-80 h-80 bg-[#B89455]/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20"></div>
+        <div className="absolute bottom-0 left-0 w-80 h-80 bg-[#B89455]/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20"></div>
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           {/* Left info */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2 bg-[#c5a77d]/15 text-[#e8d7bc] text-[10px] font-black uppercase px-3 py-1 rounded-full tracking-wider border border-[#8d7654]">
+            <div className="inline-flex items-center gap-2 bg-[#B89455]/15 text-[#e8d7bc] text-[10px] font-black uppercase px-3 py-1 rounded-full tracking-wider border border-[#8f6f3c]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#789887] animate-pulse"></span>
               <span>{current.tag}</span>
             </div>
@@ -135,9 +135,9 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
               <div className="flex flex-wrap items-center gap-4 mt-2">
                 <a 
                   href={`tel:${ORDER_SUPPORT_NUMBER}`}
-                  className="flex items-center gap-2 bg-white hover:bg-[#f5f1e9] text-[#191817] px-4 py-2.5 rounded-xl border border-[#4b463f] text-xs font-bold font-sans transition-all active:scale-95"
+                  className="flex items-center gap-2 bg-white hover:bg-[#f5f1e9] text-[#59483B] px-4 py-2.5 rounded-xl border border-[#4b463f] text-xs font-bold font-sans transition-all active:scale-95"
                 >
-                  <Phone size={14} className="text-[#b69a70]" />
+                  <Phone size={14} className="text-[#B89455]" />
                   <span className="font-mono text-sm tracking-wide">{ORDER_SUPPORT_NUMBER}</span>
                 </a>
                 <a 
@@ -158,7 +158,7 @@ export default function DeliveryBanner({ language }: DeliveryBannerProps) {
             {current.items.map((item, idx) => (
               <div 
                 key={idx}
-                className="bg-white border border-[#dce6dc] rounded-2xl p-4 flex gap-3.5 hover:border-[#c5a77d] hover:bg-[#24211d] transition-all duration-300 group"
+                className="bg-white border border-[#dce6dc] rounded-2xl p-4 flex gap-3.5 hover:border-[#B89455] hover:bg-[#59483B] transition-all duration-300 group"
               >
                 <div className="w-10 h-10 rounded-xl bg-[#2a2825] border border-[#4b463f] flex items-center justify-center text-[#5684b8] shrink-0 group-hover:bg-[#eaf3eb] group-hover:text-[#c58b2c] transition-colors">
                   {item.icon}

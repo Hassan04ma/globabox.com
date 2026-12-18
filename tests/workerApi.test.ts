@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker';
 import {validateTrackingConfig,DEFAULT_TRACKING_CONFIG} from '../src/trackingConfig';
+import {validateStorefrontSettings,DEFAULT_STOREFRONT_SETTINGS} from '../src/storefrontSettings';
+import {matchesStoreDepartment,isPublicStoreCategory,HOME_CATEGORY_IDS} from '../src/storefrontDepartments';
+import {getStoreSubcategories} from '../src/storefrontSubcategories';
 
 const savedOrders: any[] = [];
 const savedProducts: any[] = [];
@@ -95,8 +98,8 @@ assert.equal((await request('/api/admin/categories', {
 const publicCategories=await request('/api/categories');
 assert.equal(publicCategories.status,200,'Public category list is readable');
 const publicCategoryItems=await publicCategories.json() as any[];
-assert.equal(publicCategoryItems.length,8,'Fashion storefront shows eight active main departments');
-assert.deepEqual(publicCategoryItems.map(c=>c.id),['women','men','sacs','chaussures','sandales','echarpes','accessoires-mode','portefeuilles']);
+assert.equal(publicCategoryItems.length,12,'Fashion storefront shows twelve active main departments');
+assert.deepEqual(publicCategoryItems.map(c=>c.id),['women','men','sacs','chaussures','sandales','echarpes','lunettes','montres','portefeuilles','bijoux','parfums','accessoires-mode']);
 assert.equal(publicCategoryItems.some(c=>c.id==='cuisine'),false,'Unrelated legacy departments stay out of the fashion storefront');
 assert.equal(publicCategoryItems.some(c=>c.id==='camping'),false,'Legacy camping categories remain private in admin');
 assert.equal((await request('/api/products/demo', {method:'DELETE'})).status, 401,
@@ -122,6 +125,34 @@ assert.equal(validateTrackingConfig({...DEFAULT_TRACKING_CONFIG,metaPixelId:'htt
 assert.equal(validateTrackingConfig({...DEFAULT_TRACKING_CONFIG,webhookUrl:'https://example.com/collect'}),null,
  'Private webhook URL cannot be stored with tracking IDs');
 assert.equal(savedTrackingConfig,null,'Unauthorized tracking changes never write D1');
+// Storefront slider and social links: public read, admin-only write, strict validation.
+const storefrontGet=await request('/api/storefront-settings');
+assert.equal(storefrontGet.status,200,'Visitors can read storefront slides');
+assert.ok(((await storefrontGet.json() as any).settings.slides as any[]).length>=1,'Default slides served before the owner saves');
+assert.equal((await request('/api/admin/storefront-settings')).status,401,'Storefront admin read private');
+assert.equal((await request('/api/admin/storefront-settings',{method:'PUT',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify(DEFAULT_STOREFRONT_SETTINGS)})).status,401,'Anonymous users cannot change slides');
+assert.equal((await request('/api/storefront-settings',{method:'PUT',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify(DEFAULT_STOREFRONT_SETTINGS)})).status,404,'Public storefront write route does not exist');
+assert.ok(validateStorefrontSettings(DEFAULT_STOREFRONT_SETTINGS),'Default storefront settings are valid');
+assert.equal(validateStorefrontSettings({...DEFAULT_STOREFRONT_SETTINGS,social:{instagram:'https://evil.example.com/x'}}),null,'Social links must use the official network domain');
+assert.equal(validateStorefrontSettings({...DEFAULT_STOREFRONT_SETTINGS,social:{facebook:'javascript:alert(1)'}}),null,'Script URLs rejected');
+assert.equal(validateStorefrontSettings({slides:[{...DEFAULT_STOREFRONT_SETTINGS.slides[0],image:'http://insecure.example.com/a.jpg'}],social:{}}),null,'Slide images must be HTTPS or local');
+assert.equal(validateStorefrontSettings({slides:[{...DEFAULT_STOREFRONT_SETTINGS.slides[0],image:'/../secret.png'}],social:{}}),null,'Path traversal rejected');
+assert.equal(validateStorefrontSettings({...DEFAULT_STOREFRONT_SETTINGS,social:{instagram:'https://www.instagram.com/globabox'}})?.social.instagram,'https://www.instagram.com/globabox','Official Instagram link accepted');
+
+// Department catalog: new departments, legacy accessories stay discoverable, perfumes have exactly two subcategories.
+assert.deepEqual([...HOME_CATEGORY_IDS],['sacs','chaussures','sandales','echarpes','lunettes','montres','portefeuilles','bijoux','parfums']);
+for(const id of HOME_CATEGORY_IDS) assert.ok(isPublicStoreCategory(id),id+' is public');
+assert.deepEqual(getStoreSubcategories('parfums').map(s=>s.id),['parfums-homme','parfums-femme'],'Parfums Homme/Femme only');
+const legacyGlasses={id:'x1',category:'accessoires-mode',subcategory:'lunettes',name:{fr:'Lunettes de soleil',ar:'',en:''}} as any;
+const legacyWatch={id:'x2',category:'accessoires-mode',subcategory:'bijoux',name:{fr:'Montre classique',ar:'',en:''}} as any;
+const legacyNecklace={id:'x3',category:'accessoires-mode',subcategory:'bijoux',name:{fr:'Collier doré',ar:'',en:''}} as any;
+assert.ok(matchesStoreDepartment(legacyGlasses,'lunettes')&&matchesStoreDepartment(legacyGlasses,'accessoires-mode'),'Legacy eyewear in both departments');
+assert.ok(matchesStoreDepartment(legacyWatch,'montres')&&!matchesStoreDepartment(legacyWatch,'bijoux'),'Legacy watch shown under Montres');
+assert.ok(matchesStoreDepartment(legacyNecklace,'bijoux')&&!matchesStoreDepartment(legacyNecklace,'montres'),'Legacy jewelry shown under Bijoux');
+assert.equal(matchesStoreDepartment({id:'x4',category:'camping',name:{fr:'Tente'}} as any,'sacs'),false,'Unrelated products never relabelled');
+
 
 // Any unconfigured public launch must fail closed, even if the request is otherwise valid.
 const gatePayload = {

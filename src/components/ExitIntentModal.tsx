@@ -138,7 +138,7 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-fade-in"
     >
-      <div className="relative w-full max-w-md bg-[#0b1528] text-white border border-teal-500/20 rounded-3xl overflow-hidden shadow-2xl p-6 md:p-8 animate-scale-up">
+      <div className="relative w-full max-w-md bg-[#59483B] text-white border border-teal-500/20 rounded-3xl overflow-hidden shadow-2xl p-6 md:p-8 animate-scale-up">
         {/* Dynamic Glowing Accent Background */}
         <div className="absolute -top-24 -left-20 w-48 h-48 bg-orange-600/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-20 w-48 h-48 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -146,7 +146,7 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
         {/* Modal Close Button */}
         <button
           onClick={handleClose}
-          className={`absolute ${isRtl ? 'left-4' : 'right-4'} top-4 p-2 rounded-xl text-slate-400 hover:text-white bg-slate-900/40 hover:bg-slate-900 transition-colors cursor-pointer`}
+          className={`absolute ${isRtl ? 'left-4' : 'right-4'} top-4 p-2 rounded-xl text-slate-400 hover:text-white bg-slate-900/40 hover:bg-[#59483B] transition-colors cursor-pointer`}
           aria-label="Fermer"
         >
           <X className="w-5 h-5" />
@@ -173,7 +173,7 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
         </div>
 
         {/* Key trust badges */}
-        <div className="my-6 bg-[#13223c]/50 rounded-2xl p-4 border border-[#22395e]/50 space-y-2">
+        <div className="my-6 bg-[#59483B]/50 rounded-2xl p-4 border border-[#22395e]/50 space-y-2">
           <div className="flex items-center gap-2.5 text-xs font-bold text-slate-200">
             <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{getTxt('benefit1')}</span>
@@ -200,7 +200,7 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
           {/* Action 2: Voir les offres */}
           <button
             onClick={handleExploreClick}
-            className="w-full py-3.5 bg-[#13223c] hover:bg-[#1e3254] border border-[#22395e] text-slate-100 font-extrabold text-sm rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full py-3.5 bg-[#59483B] hover:bg-[#1e3254] border border-[#22395e] text-slate-100 font-extrabold text-sm rounded-2xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <ShoppingBag className="w-4 h-4 text-orange-500" />
             <span>{getTxt('btnExplore')}</span>

@@ -118,15 +118,15 @@ function StoreProductCard({ product, language, onViewDetails, onAddToCart, onIns
             containerClassName="h-full w-full" />
         </div>
         {discount > 0 && <span className="absolute start-3 top-3 rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-extrabold text-white">-{discount}%</span>}
-        {unavailable && <span className="absolute end-3 top-3 rounded-md bg-slate-800 px-2 py-1 text-[10px] font-bold text-white">{t.out}</span>}
+        {unavailable && <span className="absolute end-3 top-3 rounded-md bg-[#59483B] px-2 py-1 text-[10px] font-bold text-white">{t.out}</span>}
       </button>
       <div className="flex flex-1 flex-col p-3.5 sm:p-4">
-        <button type="button" onClick={() => onViewDetails(product)} className="min-h-[3rem] text-start text-sm font-semibold leading-6 text-slate-900 transition-colors hover:text-red-600 line-clamp-2">
+        <button type="button" onClick={() => onViewDetails(product)} className="min-h-[3rem] text-start text-sm font-semibold leading-6 text-[#59483B] transition-colors hover:text-red-600 line-clamp-2">
           {product.name[language] || product.name.fr}
         </button>
         <div className="mt-auto pt-4">
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="text-lg font-extrabold tracking-tight text-slate-950">{product.price.toLocaleString('fr-MA')} <small className="text-[11px] font-semibold">DH</small></span>
+            <span className="text-lg font-extrabold tracking-tight text-[#59483B]">{product.price.toLocaleString('fr-MA')} <small className="text-[11px] font-semibold">DH</small></span>
             {discount > 0 && <del className="text-xs text-slate-400">{product.originalPrice?.toLocaleString('fr-MA')} DH</del>}
           </div>
           <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
@@ -147,7 +147,7 @@ function StoreProductCard({ product, language, onViewDetails, onAddToCart, onIns
 function BlockTitle({ title, subtitle, language, extra }: { title: string; subtitle: string; language: Language; extra?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4" dir={language === 'ar' ? 'rtl' : 'ltr'}>
-      <div><p className="mb-1 text-xs font-bold uppercase tracking-wider text-red-600">{subtitle}</p><h2 className="text-2xl font-black tracking-tight text-slate-900 sm:text-[28px]">{title}</h2></div>
+      <div><p className="mb-1 text-xs font-bold uppercase tracking-wider text-red-600">{subtitle}</p><h2 className="text-2xl font-black tracking-tight text-[#59483B] sm:text-[28px]">{title}</h2></div>
       {extra}
     </div>
   );
@@ -199,12 +199,12 @@ export default function GeneralStorefront({
               <button type="button" onClick={() => changeCategory('electronique')} className="relative flex min-h-[192px] overflow-hidden rounded-3xl bg-[#e7f2fa] text-start">
                 <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=700&q=85" alt="" className="absolute bottom-0 end-0 h-full w-2/3 object-cover opacity-85" />
                 <span className="absolute inset-0 bg-gradient-to-r from-[#e7f2fa] via-[#e7f2fa]/90 to-transparent" />
-                <span className="relative z-10 flex max-w-[70%] flex-col items-start justify-center gap-2 p-6"><span className="text-[10px] font-extrabold tracking-widest text-blue-800">{t.techEyebrow}</span><strong className="text-xl font-black leading-tight text-slate-900">{t.tech}</strong><span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-blue-800">{t.browse}<ArrowUpRight size={13}/></span></span>
+                <span className="relative z-10 flex max-w-[70%] flex-col items-start justify-center gap-2 p-6"><span className="text-[10px] font-extrabold tracking-widest text-blue-800">{t.techEyebrow}</span><strong className="text-xl font-black leading-tight text-[#59483B]">{t.tech}</strong><span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-blue-800">{t.browse}<ArrowUpRight size={13}/></span></span>
               </button>
               <button type="button" onClick={() => changeCategory('maison')} className="relative flex min-h-[192px] overflow-hidden rounded-3xl bg-[#f5efe6] text-start">
                 <img src="https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=700&q=85" alt="" className="absolute bottom-0 end-0 h-full w-2/3 object-cover opacity-80" />
                 <span className="absolute inset-0 bg-gradient-to-r from-[#f5efe6] via-[#f5efe6]/90 to-transparent" />
-                <span className="relative z-10 flex max-w-[72%] flex-col items-start justify-center gap-2 p-6"><span className="text-[10px] font-extrabold tracking-widest text-amber-800">{t.homeEyebrow}</span><strong className="text-xl font-black leading-tight text-slate-900">{t.home}</strong><span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-amber-900">{t.browse}<ArrowUpRight size={13}/></span></span>
+                <span className="relative z-10 flex max-w-[72%] flex-col items-start justify-center gap-2 p-6"><span className="text-[10px] font-extrabold tracking-widest text-amber-800">{t.homeEyebrow}</span><strong className="text-xl font-black leading-tight text-[#59483B]">{t.home}</strong><span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-amber-900">{t.browse}<ArrowUpRight size={13}/></span></span>
               </button>
             </div>
           </div>
@@ -240,7 +240,7 @@ export default function GeneralStorefront({
         <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {(['all','bestsellers','newarrivals'] as const).map(option => <button key={option} type="button" onClick={() => setFilterType(option)}
-              className={'min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ' + (filterType === option ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900')}>
+              className={'min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ' + (filterType === option ? 'bg-[#59483B] text-white' : 'border border-slate-200 bg-white text-slate-600 hover:text-[#59483B]')}>
               {option === 'all' ? t.all : option === 'bestsellers' ? t.bestseller : t.newest}
             </button>)}
           </div>
@@ -273,14 +273,14 @@ export default function GeneralStorefront({
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 py-16 text-center">
             <ShoppingBag size={34} className="mb-4 text-slate-400" />
             <h3 className="text-base font-bold text-slate-800">{t.noProducts}</h3>
-            <button type="button" onClick={clearFilters} className="mt-5 rounded-lg bg-slate-900 px-5 py-3 text-xs font-bold text-white hover:bg-slate-700">{t.reset}</button>
+            <button type="button" onClick={clearFilters} className="mt-5 rounded-lg bg-[#59483B] px-5 py-3 text-xs font-bold text-white hover:bg-slate-700">{t.reset}</button>
           </div>
         )}
       </section>
       <section className="border-t border-slate-200 bg-slate-50 py-8">
         <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
           {[{Icon:Truck,title:t.delivery,detail:t.free},{Icon:CreditCard,title:t.cod,detail:t.cod},{Icon:ShieldCheck,title:t.collection,detail:t.selection},{Icon:Headphones,title:t.help,detail:t.help}].map(({Icon,title,detail},i) =>
-            <div key={i} className="flex items-center gap-3 rounded-xl bg-white p-4"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600"><Icon size={22}/></span><div><p className="text-sm font-extrabold text-slate-900">{title}</p><p className="mt-0.5 text-xs text-slate-500">{detail}</p></div></div>)}
+            <div key={i} className="flex items-center gap-3 rounded-xl bg-white p-4"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600"><Icon size={22}/></span><div><p className="text-sm font-extrabold text-[#59483B]">{title}</p><p className="mt-0.5 text-xs text-slate-500">{detail}</p></div></div>)}
         </div>
       </section>
     </div>

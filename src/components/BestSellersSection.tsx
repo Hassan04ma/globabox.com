@@ -39,7 +39,7 @@ export default function BestSellersSection({
             <Flame className="w-3.5 h-3.5 fill-orange-600 text-orange-600" />
             <span>{isRtl ? "اختيارات جلوبابوكس" : "SÉLECTION GLOBABOX"}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#59483B] tracking-tight">
             {isRtl ? "منتجات تستحق الاكتشاف" : "Notre sélection pour vous"}
           </h2>
           <p className="text-xs text-slate-500 mt-1 font-medium select-none">

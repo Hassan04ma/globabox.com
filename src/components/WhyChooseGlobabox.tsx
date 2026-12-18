@@ -112,11 +112,11 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
         
         {/* Main Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 bg-[#0b1528] text-[#f97316] text-[10px] font-black uppercase px-3 py-1.5 rounded-full mb-3 tracking-wider border border-orange-500/10">
+          <div className="inline-flex items-center gap-2 bg-[#59483B] text-[#B89455] text-[10px] font-black uppercase px-3 py-1.5 rounded-full mb-3 tracking-wider border border-orange-500/10">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{isRtl ? "فضاء الثقة والضمانات" : "ESPACE CONFIANCE & RÉASSURANCE"}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#59483B] tracking-tight leading-tight">
             {isRtl ? "تسوق بكل راحة وأمان مع جلوبابوكس المغرب" : "Pourquoi devriez-vous acheter chez Globabox ?"}
           </h2>
           <p className="mt-3 text-sm text-slate-500">
@@ -199,10 +199,10 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                 key={idx}
                 className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:shadow-md hover:border-orange-500/20 transition-all duration-300 group"
               >
-                <div className="w-12 h-12 bg-[#0B1528] rounded-2xl flex items-center justify-center mb-4 group-hover:bg-[#f97316]/10 transition-colors">
+                <div className="w-12 h-12 bg-[#59483B] rounded-2xl flex items-center justify-center mb-4 group-hover:bg-[#B89455]/10 transition-colors">
                   {adv.icon}
                 </div>
-                <h3 className="text-sm font-black text-slate-900 mb-2 font-sans tracking-tight">
+                <h3 className="text-sm font-black text-[#59483B] mb-2 font-sans tracking-tight">
                   {isRtl ? adv.titleAr : adv.titleFr}
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed font-sans font-medium">
@@ -217,7 +217,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
         {activeTab === 'how' && (
           <div className="space-y-8 animate-fade-in">
             <div className="text-center max-w-2xl mx-auto">
-              <h3 className="text-base font-black uppercase text-[#0b1528] tracking-widest mb-1">
+              <h3 className="text-base font-black uppercase text-[#59483B] tracking-widest mb-1">
                 {isRtl ? "خطوات الطلب من البداية للرعاية" : "Le cycle de commande Globabox"}
               </h3>
               <p className="text-xs text-slate-500">
@@ -234,7 +234,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                   <div className="w-8 h-8 rounded-full bg-orange-600/10 text-orange-600 flex items-center justify-center text-xs font-black font-mono mb-4">
                     {idx + 1}
                   </div>
-                  <h4 className="text-sm font-black text-slate-900 mb-2 font-sans">
+                  <h4 className="text-sm font-black text-[#59483B] mb-2 font-sans">
                     {isRtl ? s.titleAr : s.titleFr}
                   </h4>
                   <p className="text-xs text-slate-500 leading-relaxed font-sans font-medium">
@@ -256,7 +256,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
 
         {/* 3. Livraison et paiement à la livraison */}
         {activeTab === 'delivery' && (
-          <div className="bg-[#0b1528] rounded-3xl border border-[#1c2e4a] p-6 md:p-8 relative overflow-hidden animate-fade-in text-white">
+          <div className="bg-[#59483B] rounded-3xl border border-[#1c2e4a] p-6 md:p-8 relative overflow-hidden animate-fade-in text-white">
             <div className="absolute right-0 bottom-0 w-80 h-80 bg-orange-500/5 rounded-full blur-3xl pointer-events-none"></div>
             
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -274,18 +274,18 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-xs">
-                  <div className="flex items-center gap-2.5 bg-[#122037] border border-[#213757] p-3 rounded-xl">
+                  <div className="flex items-center gap-2.5 bg-[#59483B] border border-[#213757] p-3 rounded-xl">
                     <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span className="font-semibold text-slate-200">{isRtl ? "التوصيل مجاني لجميع الطلبات" : "Livraison 100% Gratuite"}</span>
                   </div>
-                  <div className="flex items-center gap-2.5 bg-[#122037] border border-[#213757] p-3 rounded-xl">
+                  <div className="flex items-center gap-2.5 bg-[#59483B] border border-[#213757] p-3 rounded-xl">
                     <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span className="font-semibold text-slate-200">{isRtl ? "فحص المحتوى مسموح تماماً" : "Inspection ouverte autorisée"}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="lg:col-span-5 bg-[#122037] border border-[#213757] rounded-2xl p-5 space-y-4 text-slate-200">
+              <div className="lg:col-span-5 bg-[#59483B] border border-[#213757] rounded-2xl p-5 space-y-4 text-slate-200">
                 <h4 className="text-xs font-black uppercase text-orange-400 tracking-wider">
                   {isRtl ? "معلومات سياسة التوصيل المعتمدة" : "Charte d'expédition & Confiance"}
                 </h4>
@@ -320,7 +320,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                   <span>{isRtl ? "دعم بشري مباشر وسريع" : "TEAM CONSEIL WHATSAPP DIRECT"}</span>
                 </div>
                 
-                <h3 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight leading-tight font-sans">
+                <h3 className="text-xl md:text-2xl font-black text-[#59483B] tracking-tight leading-tight font-sans">
                   {isRtl ? "مستشارو جلوبابوكس في خدمتكم طيلة 7 أيام" : "Une Assistance humaine marocaine via WhatsApp"}
                 </h3>
                 
@@ -356,7 +356,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                     <CheckCircle className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-xs block font-black text-slate-900">{isRtl ? "دعم مخصص 100٪" : "Interlocuteurs Humains Marocains"}</span>
+                    <span className="text-xs block font-black text-[#59483B]">{isRtl ? "دعم مخصص 100٪" : "Interlocuteurs Humains Marocains"}</span>
                     <span className="text-[11px] text-slate-500">{isRtl ? "لا نستخدم روبوتات رد آلي في المعاملات" : "Aucun robot de messagerie impersonnel"}</span>
                   </div>
                 </div>
@@ -381,7 +381,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                   {isRtl ? "معايير اختيار المنتجات الصارمة" : "PROCESSUS DE SÉLECTION RIGOUREUSE"}
                 </span>
                 
-                <h3 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight leading-tight font-sans">
+                <h3 className="text-xl md:text-2xl font-black text-[#59483B] tracking-tight leading-tight font-sans">
                   {isRtl ? "مستلزمات برية مختارة ومنتقاة بعناية فائقة" : "Des Équipements Outdoor certifiés et de haute qualité"}
                 </h3>
 
@@ -407,7 +407,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                 </ul>
               </div>
 
-              <div className="order-1 lg:order-2 bg-[#0B1528] rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between text-white border border-slate-800">
+              <div className="order-1 lg:order-2 bg-[#59483B] rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between text-white border border-slate-800">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl"></div>
                 
                 <div>

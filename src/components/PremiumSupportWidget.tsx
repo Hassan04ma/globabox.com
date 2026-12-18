@@ -209,7 +209,7 @@ export default function PremiumSupportWidget({
               transition={{ duration: 0.2, ease: 'easeOut' }}
               className={`absolute premium-support-popup ${
                 isRtl ? 'left-0' : 'left-0 sm:left-auto sm:right-0'
-              } w-[310px] sm:w-[340px] bg-[#0B1528] text-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.4)] border border-slate-800 overflow-hidden select-none`}
+              } w-[310px] sm:w-[340px] bg-[#59483B] text-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.4)] border border-slate-800 overflow-hidden select-none`}
             >
               {/* Header */}
               <div className="bg-gradient-to-r from-slate-900 to-[#12223c] p-4.5 pb-4 border-b border-slate-800 flex items-center justify-between">
@@ -224,7 +224,7 @@ export default function PremiumSupportWidget({
                 </div>
                 <button 
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-full bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer border border-slate-700/30"
+                  className="p-1.5 rounded-full bg-slate-800/60 hover:bg-[#59483B] text-slate-400 hover:text-white transition-colors cursor-pointer border border-slate-700/30"
                   aria-label={labels.close}
                 >
                   <X className="w-4 h-4" />
@@ -257,7 +257,7 @@ export default function PremiumSupportWidget({
                 {/* Option 2: Telephone Call (Premium Navy Theme / Orange Accent hover) */}
                 <button
                   onClick={handleCallClick}
-                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl bg-[#13223B]/30 hover:bg-slate-800/40 border border-[#1d355c]/30 hover:border-orange-500/20 transition-all select-none text-left cursor-pointer group hover:translate-y-[-1px] duration-200"
+                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl bg-[#59483B]/30 hover:bg-slate-800/40 border border-[#1d355c]/30 hover:border-orange-500/20 transition-all select-none text-left cursor-pointer group hover:translate-y-[-1px] duration-200"
                   style={{ textAlign: isRtl ? 'right' : 'left' }}
                 >
                   <div className="w-11 h-11 rounded-xl bg-orange-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-orange-950/20 group-hover:scale-105 transition-transform">
@@ -274,10 +274,10 @@ export default function PremiumSupportWidget({
                 {/* Option 3: Track My Order (Premium Navy Theme / Orange Accent hover) */}
                 <button
                   onClick={handleTrackClick}
-                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl bg-[#13223B]/30 hover:bg-slate-800/40 border border-[#1d355c]/30 hover:border-orange-500/20 transition-all select-none text-left cursor-pointer group hover:translate-y-[-1px] duration-200"
+                  className="w-full flex items-center gap-3.5 p-3 rounded-2xl bg-[#59483B]/30 hover:bg-slate-800/40 border border-[#1d355c]/30 hover:border-orange-500/20 transition-all select-none text-left cursor-pointer group hover:translate-y-[-1px] duration-200"
                   style={{ textAlign: isRtl ? 'right' : 'left' }}
                 >
-                  <div className="w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center text-white shrink-0 border border-slate-700 shadow-md group-hover:scale-105 transition-transform">
+                  <div className="w-11 h-11 rounded-xl bg-[#59483B] flex items-center justify-center text-white shrink-0 border border-slate-700 shadow-md group-hover:scale-105 transition-transform">
                     <Package className="w-5 h-5 text-orange-400" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -331,7 +331,7 @@ export default function PremiumSupportWidget({
               setIsOpen(!isOpen);
               setShowTooltip(false);
             }}
-            className={`relative support-btn-action rounded-full bg-[#0B1528] text-white border-2 border-slate-800 hover:border-orange-500 flex items-center justify-center shadow-[0_15px_35px_rgba(0,0,0,0.35)] cursor-pointer select-none outline-none overflow-hidden transition-all duration-300 ${
+            className={`relative support-btn-action rounded-full bg-[#59483B] text-white border-2 border-slate-800 hover:border-orange-500 flex items-center justify-center shadow-[0_15px_35px_rgba(0,0,0,0.35)] cursor-pointer select-none outline-none overflow-hidden transition-all duration-300 ${
               isOpen ? 'rotate-90 border-orange-500 scale-95 shadow-none' : 'hover:scale-105 active:scale-95'
             }`}
             aria-expanded={isOpen}

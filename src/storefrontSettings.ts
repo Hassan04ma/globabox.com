@@ -1,0 +1,154 @@
+/**
+ * Storefront content managed from the admin dashboard ("Vitrine").
+ * Shared by the Cloudflare Worker (validation + persistence in D1 store_settings)
+ * and the React storefront (rendering, with safe defaults when D1 has nothing yet).
+ */
+export type Localized = { fr: string; ar: string; en: string };
+
+export interface HomeSlide {
+  id: string;
+  image: string;
+  /** CSS object-position, e.g. "62% center". */
+  position: string;
+  alt: string;
+  /** Department opened by the call-to-action. */
+  department: string;
+  eyebrow: Localized;
+  title: Localized;
+  subtitle: Localized;
+  active: boolean;
+}
+
+export type SocialNetwork = 'whatsapp' | 'facebook' | 'instagram' | 'tiktok' | 'youtube' | 'maps';
+export type SocialLinks = Partial<Record<SocialNetwork, string>>;
+
+export interface StorefrontSettings {
+  slides: HomeSlide[];
+  /** Only links verified by the store owner are stored here; nothing is shown when empty. */
+  social: SocialLinks;
+}
+
+const L = (fr: string, ar: string, en: string): Localized => ({ fr, ar, en });
+
+export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
+  {
+    id: 'collection',
+    image: '/campaign/globabox-hero-couple.webp',
+    position: '68% center',
+    alt: 'GLOBABOX — collection mode et maroquinerie',
+    department: 'sacs',
+    eyebrow: L('NOUVELLE COLLECTION', 'تشكيلة جديدة', 'NEW COLLECTION'),
+    title: L('Élégance\nintemporelle', 'أناقة\nخالدة', 'Timeless\nelegance'),
+    subtitle: L(
+      'Sacs, chaussures et accessoires choisis pour elle et lui.',
+      'حقائب وأحذية وإكسسوارات مختارة لها وله.',
+      'Bags, shoes and accessories selected for her and him.'
+    ),
+    active: true
+  },
+  {
+    id: 'sacs',
+    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=2200&q=90',
+    position: 'center 45%',
+    alt: 'Sac à main élégant',
+    department: 'sacs',
+    eyebrow: L('MAROQUINERIE', 'الحقائب', 'LEATHER GOODS'),
+    title: L('Le détail\nqui distingue', 'تفاصيل\nتصنع الفرق', 'Details that\nset you apart'),
+    subtitle: L(
+      'Des sacs pensés pour accompagner chaque journée.',
+      'حقائب مختارة لترافقك كل يوم.',
+      'Bags designed to accompany every day.'
+    ),
+    active: true
+  },
+  {
+    id: 'parfums',
+    image: 'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=2200&q=90',
+    position: 'center 55%',
+    alt: 'Flacon de parfum ambré',
+    department: 'parfums',
+    eyebrow: L('PARFUMS', 'العطور', 'FRAGRANCES'),
+    title: L('Une signature\nolfactive', 'توقيعك\nالعطري', 'Your scent\nsignature'),
+    subtitle: L(
+      'Parfums homme et femme, sélectionnés avec soin.',
+      'عطور رجالية ونسائية مختارة بعناية.',
+      'Men’s and women’s fragrances, carefully selected.'
+    ),
+    active: true
+  }
+];
+
+export const DEFAULT_STOREFRONT_SETTINGS: StorefrontSettings = { slides: DEFAULT_HOME_SLIDES, social: {} };
+
+const SOCIAL_HOSTS: Record<SocialNetwork, RegExp> = {
+  whatsapp: /^(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|whatsapp\.com|www\.whatsapp\.com)$/,
+  facebook: /^((www|m|web)\.)?(facebook\.com|fb\.com)$/,
+  instagram: /^(www\.)?instagram\.com$/,
+  tiktok: /^(www\.)?tiktok\.com$/,
+  youtube: /^((www|m)\.)?(youtube\.com|youtu\.be)$/,
+  maps: /^((www|maps)\.)?(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)$/
+};
+export const SOCIAL_NETWORKS = Object.keys(SOCIAL_HOSTS) as SocialNetwork[];
+
+const text = (value: unknown, max: number) =>
+  typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max) : '';
+const localized = (value: unknown, max: number): Localized | null => {
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const fr = text(v.fr, max);
+  if (!fr) return null;
+  return { fr, ar: text(v.ar, max) || fr, en: text(v.en, max) || fr };
+};
+const safeImage = (value: unknown) => {
+  const raw = text(value, 600);
+  if (/^\/[a-z0-9/_\-.]+\.(webp|jpe?g|png|avif)$/i.test(raw) && !raw.includes('..')) return raw;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.toString() : '';
+  } catch { return ''; }
+};
+export const safeSocialUrl = (network: SocialNetwork, value: unknown) => {
+  const raw = text(value, 400);
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    return SOCIAL_HOSTS[network].test(url.hostname.toLowerCase()) ? url.toString() : '';
+  } catch { return ''; }
+};
+
+/** Returns null when the payload is unusable; never throws. */
+export function validateStorefrontSettings(payload: unknown): StorefrontSettings | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const p = payload as { slides?: unknown; social?: unknown };
+  if (!Array.isArray(p.slides) || p.slides.length > 8) return null;
+  const ids = new Set<string>();
+  const slides: HomeSlide[] = [];
+  for (const raw of p.slides) {
+    if (!raw || typeof raw !== 'object') return null;
+    const s = raw as Record<string, unknown>;
+    const id = text(s.id, 40).toLowerCase();
+    const image = safeImage(s.image);
+    const department = text(s.department, 64);
+    const title = localized(s.title, 80);
+    if (!/^[a-z0-9-]{2,40}$/.test(id) || ids.has(id) || !image || !/^[a-z0-9_-]{1,64}$/.test(department) || !title) return null;
+    ids.add(id);
+    const position = text(s.position, 30);
+    slides.push({
+      id, image, department, title,
+      position: /^[a-z0-9% .-]{1,30}$/i.test(position) ? position : 'center',
+      alt: text(s.alt, 160) || title.fr.replace(/\n/g, ' '),
+      eyebrow: localized(s.eyebrow, 60) || { fr: '', ar: '', en: '' },
+      subtitle: localized(s.subtitle, 200) || { fr: '', ar: '', en: '' },
+      active: s.active !== false
+    });
+  }
+  const social: SocialLinks = {};
+  const rawSocial = (p.social && typeof p.social === 'object' ? p.social : {}) as Record<string, unknown>;
+  for (const network of SOCIAL_NETWORKS) {
+    if (rawSocial[network] === undefined || rawSocial[network] === '') continue;
+    const url = safeSocialUrl(network, rawSocial[network]);
+    if (!url) return null;
+    social[network] = url;
+  }
+  return { slides, social };
+}

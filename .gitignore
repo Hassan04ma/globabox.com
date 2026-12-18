@@ -16,3 +16,4 @@ create-product-media.sql
 media-chunks/
 media-parts/
 *.bak
+.tmp/

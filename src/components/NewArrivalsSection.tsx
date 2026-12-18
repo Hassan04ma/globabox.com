@@ -36,7 +36,7 @@ export default function NewArrivalsSection({
   return (
     <section 
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="py-16 px-4 sm:px-6 lg:px-8 bg-slate-50 border-t border-b border-slate-100 text-slate-900"
+      className="py-16 px-4 sm:px-6 lg:px-8 bg-slate-50 border-t border-b border-slate-100 text-[#59483B]"
       id="new-arrivals-section"
     >
       <div className="max-w-7xl mx-auto">
@@ -46,7 +46,7 @@ export default function NewArrivalsSection({
               <Compass className="w-3.5 h-3.5" />
               <span>{isRtl ? "تجهيزات وصلت حديثاً" : "NOUVEAUTÉS EXCLUSIVES"}</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#59483B] tracking-tight">
               {isRtl ? "وصل حديثاً لمستودعاتنا" : "Nouveautés & Équipements Récents"}
             </h2>
             <p className="text-xs text-slate-400 mt-1 font-medium select-none">

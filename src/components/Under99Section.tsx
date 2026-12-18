@@ -42,7 +42,7 @@ export default function Under99Section({
               <span>{isRtl ? "أقل من 99 درهم" : "ESPACE MOINS DE 99 DH"}</span>
             </div>
             
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-none">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#59483B] tracking-tight leading-none">
               {isRtl ? "منتجات وأكسسوارات بأقل من 99 درهم" : "Le Coin des Bonnes Affaires à moins de 99 DH"}
             </h2>
             <p className="text-xs text-slate-400 mt-1 pb-1 font-medium font-sans">

@@ -1,18 +1,16 @@
 # GLOBABOX — Brand & storefront guide
 
 ## Brand
-GLOBABOX is a general online store for Morocco. It must never be presented as a camping-only retailer or a replica of another store.
+GLOBABOX is a Moroccan online fashion, beauty and accessories store.
 
-- Wordmark: `/brand/globabox-logo.svg` (public/brand)
-- Symbol/favicon: `/brand/globabox-mark.svg`
-- Primary deep green: `#104D43`
-- Dark text: `#193E38`
-- Warm yellow accent: `#F4C75A`
-- Secondary accent: `#25776B`
-- Background: `#FFFFFF`; neutral sections `#F6F8F6`
-- Tone: clear, helpful, trustworthy, practical, never exaggerated.
-- Strapline: "Votre shopping, simplifié" / "اختيارات ذكية لكل يوم" / "Smart finds, everyday".
-- Typography: existing site Inter, with Arabic fallback.
+- Logo (header): `/brand/globabox-logo.svg` — GB monogram (gold) + GLOBABOX wordmark (brown), transparent.
+- Logo with tagline (footer): `/brand/globabox-logo-tagline.svg`
+- Monogram: `/brand/globabox-mark.svg`; favicons: `/brand/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png`, `/brand/icon-192.png`, `/brand/icon-512.png`
+- Palette: White `#FFFFFF` · Ivory `#F7F3ED` · Champagne gold `#B89455` (accents, icons; `#8F6F3C` when white text sits on gold) · Dark warm brown `#59483B` (text, primary buttons)
+- No black, navy or dark-blue backgrounds. Official brand-icon colors (WhatsApp, Facebook, Instagram, TikTok, YouTube, Google Maps, Gmail) are the only exception — see `src/components/BrandIcons.tsx`.
+- Typography: Inter (FR/EN), Cairo (AR), Playfair Display for editorial titles only.
+- Homepage slider and social links are edited in Admin → Vitrine (stored in D1 `store_settings`, key `storefront`). Only verified official links are shown.
+- Departments: Sacs, Chaussures, Sandales, Foulards (`echarpes`), Lunettes, Montres, Portefeuilles, Bijoux, Parfums (Parfums Homme / Parfums Femme only), plus Femme, Homme and Accessoires.
 
 ## Catalog principles
 - New general categories: technology, kitchen, beauty, auto, fashion and home organization.

@@ -108,10 +108,10 @@ export default function FloatingPersuasionWidget({
       {totalItems > 0 && (
         <button
           onClick={onOpenCart}
-          className="fixed bottom-8 right-8 sm:right-36 md:right-44 lg:right-48 z-45 hidden sm:flex items-center gap-3 bg-[#0B1528] text-white pl-4 pr-5 py-3.5 rounded-full shadow-[0_15px_45px_rgba(11,21,40,0.3)] border border-blue-900 hover:border-orange-500 hover:-translate-y-1 transition-all duration-300 group cursor-pointer"
+          className="fixed bottom-8 right-8 sm:right-36 md:right-44 lg:right-48 z-45 hidden sm:flex items-center gap-3 bg-[#59483B] text-white pl-4 pr-5 py-3.5 rounded-full shadow-[0_15px_45px_rgba(11,21,40,0.3)] border border-blue-900 hover:border-orange-500 hover:-translate-y-1 transition-all duration-300 group cursor-pointer"
         >
           <div className="relative">
-            <span className="absolute -top-3.5 -right-3.5 bg-orange-600 text-white text-[10px] font-black w-5.5 h-5.5 rounded-full flex items-center justify-center border-2 border-[#0B1528]">
+            <span className="absolute -top-3.5 -right-3.5 bg-orange-600 text-white text-[10px] font-black w-5.5 h-5.5 rounded-full flex items-center justify-center border-2 border-[#59483B]">
               {totalItems}
             </span>
             <ShoppingCart className="w-5 h-5 text-orange-400 group-hover:scale-110 transition-transform" />
@@ -147,10 +147,10 @@ export default function FloatingPersuasionWidget({
               </div>
 
               <div>
-                <span className="text-[10px] font-black tracking-widest text-[#f97316] uppercase bg-orange-50 px-3 py-1 rounded-full">
+                <span className="text-[10px] font-black tracking-widest text-[#B89455] uppercase bg-orange-50 px-3 py-1 rounded-full">
                   {isRtl ? "مساعدة فورية مجانية" : "HÉSITATION OU BESOIN D'URGENCE ?"}
                 </span>
-                <h3 className="text-xl font-extrabold text-slate-900 mt-3 leading-tight font-sans">
+                <h3 className="text-xl font-extrabold text-[#59483B] mt-3 leading-tight font-sans">
                   {isRtl 
                     ? "هل تحتاج لمساعدة في اختيار الخيمة المناسبة؟" 
                     : "Besoin de conseils personnalisés avant de commander ?"}
