@@ -95,8 +95,9 @@ assert.equal((await request('/api/admin/categories', {
 const publicCategories=await request('/api/categories');
 assert.equal(publicCategories.status,200,'Public category list is readable');
 const publicCategoryItems=await publicCategories.json() as any[];
-assert.equal(publicCategoryItems.length,13,'Public catalog shows thirteen active main store departments');
-assert.equal(publicCategoryItems.some(c=>c.id==='cuisine'),true);
+assert.equal(publicCategoryItems.length,8,'Fashion storefront shows eight active main departments');
+assert.deepEqual(publicCategoryItems.map(c=>c.id),['women','men','sacs','chaussures','sandales','echarpes','accessoires-mode','portefeuilles']);
+assert.equal(publicCategoryItems.some(c=>c.id==='cuisine'),false,'Unrelated legacy departments stay out of the fashion storefront');
 assert.equal(publicCategoryItems.some(c=>c.id==='camping'),false,'Legacy camping categories remain private in admin');
 assert.equal((await request('/api/products/demo', {method:'DELETE'})).status, 401,
   'Public visitors cannot remove products');
