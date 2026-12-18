@@ -1,18 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 170" role="img" aria-labelledby="title desc">
-  <title id="title">GLOBABOX</title>
-  <desc id="desc">GLOBABOX luxury fashion and accessories logo in navy and gold.</desc>
-  <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b6725"/><stop offset=".48" stop-color="#e4c17a"/><stop offset="1" stop-color="#a66d2c"/></linearGradient>
-    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#09182b"/><stop offset="1" stop-color="#233d5a"/></linearGradient>
-  </defs>
-  <g transform="translate(8 6)">
-    <path d="M34 47V36c0-23 17-39 39-39s39 16 39 39v11" fill="none" stroke="url(#navy)" stroke-width="8" stroke-linecap="round"/>
-    <path d="M17 48h112l-8 99H25z" fill="none" stroke="url(#navy)" stroke-width="7" stroke-linejoin="round"/>
-    <path d="M93 77c-8-12-20-18-35-18-23 0-39 17-39 40s16 40 39 40c17 0 29-7 36-19V99H59" fill="none" stroke="url(#navy)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M5 112c25 23 62 13 94-7 19-12 34-26 54-29-21 19-39 42-70 56-31 14-60 13-78-4" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
-  </g>
-  <text x="190" y="91" font-family="Georgia,'Times New Roman',serif" font-size="73" font-weight="600" letter-spacing="1.1" fill="#0d1c31">GLOBABOX</text>
-  <path d="M194 108h520" stroke="#d9c39c" stroke-width="1.2"/>
-  <text x="196" y="132" font-family="Arial,sans-serif" font-size="14" font-weight="600" letter-spacing="5.3" fill="#25364b">FASHION &amp; ACCESSORIES</text>
-  <text x="196" y="155" font-family="Arial,sans-serif" font-size="10" letter-spacing="4.4" fill="#a8793e">YOUR STYLE. OUR WORLD.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 176" role="img" aria-labelledby="title desc">
+<title id="title">GLOBABOX</title><desc id="desc">GLOBABOX luxury fashion and accessories, gold GB shopping bag monogram.</desc>
+<defs><linearGradient id="gold" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#f0d59a"/><stop offset=".36" stop-color="#bd8b42"/><stop offset=".7" stop-color="#e5c17c"/><stop offset="1" stop-color="#8e5e25"/></linearGradient></defs>
+<g transform="translate(10 7)">
+<path d="M83 52V38c0-29-19-48-43-48S-3 9-3 38v14" fill="none" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+<path d="M9 52h107l-7 101H16z" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+<path d="M91 75c-8-13-21-20-37-20-25 0-42 18-42 43s17 43 42 43c18 0 31-8 39-21V99H58" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 112c25 24 61 19 94-2 17-11 30-24 45-28-17 17-35 38-63 51-31 15-59 13-76-4" fill="none" stroke="url(#gold)" stroke-width="5.5" stroke-linecap="round"/>
+</g>
+<text x="183" y="100" font-family="Georgia,'Times New Roman',serif" font-size="83" font-weight="600" letter-spacing="1.1" fill="#07182b">GLOBABOX</text>
+<path d="M188 119h530" stroke="#c89b57" stroke-width="1.5"/>
+<text x="190" y="146" font-family="Arial,sans-serif" font-size="15" font-weight="600" letter-spacing="5.2" fill="#17283b">FASHION · ACCESSORIES · MORE</text>
 </svg>
