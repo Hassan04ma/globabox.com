@@ -1,100 +1,35 @@
 import type { Category } from './types';
 
-/**
- * Public merchandising departments. This changes only the customer-facing
- * navigation. D1 products, categories, old orders and admin are untouched.
- * Photo subjects reflect each department; no products are invented.
- */
+/** Fashion-first public navigation. Legacy order/product records remain untouched. */
 export const STORE_DEPARTMENTS: Category[] = [
-  {
-    id: 'maison',
-    name: {fr:'Maison & Déco',ar:'المنزل والديكور',en:'Home & Decor'},
-    image:'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'cuisine',
-    name: {fr:'Cuisine & Maison',ar:'المطبخ والأواني',en:'Kitchen & Dining'},
-    image:'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'technologie',
-    name: {fr:'Électronique & Tech',ar:'الإلكترونيات والتقنية',en:'Electronics & Tech'},
-    image:'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'beaute',
-    name: {fr:'Beauté & Bien-être',ar:'الجمال والعناية',en:'Beauty & Care'},
-    image:'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'mode',
-    name: {fr:'Mode & Accessoires',ar:'الموضة والإكسسوارات',en:'Fashion & Accessories'},
-    image:'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'automobile',
-    name: {fr:'Auto & Accessoires',ar:'السيارات والإكسسوارات',en:'Car Accessories'},
-    image:'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'sport_loisirs',
-    name: {fr:'Sport & Fitness',ar:'الرياضة واللياقة',en:'Sports & Fitness'},
-    image:'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'enfants',
-    name: {fr:'Bébé & Enfants',ar:'الأطفال والرضع',en:'Baby & Kids'},
-    image:'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'jardin',
-    name: {fr:'Jardin & Extérieur',ar:'الحديقة والبيت',en:'Garden & Outdoor Home'},
-    image:'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'entretien',
-    name: {fr:'Entretien & Nettoyage',ar:'التنظيف والعناية بالمنزل',en:'Cleaning & Home Care'},
-    image:'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'eclairage',
-    name: {fr:'Éclairage & Ambiance',ar:'الإنارة والإضاءة',en:'Lighting & Decor'},
-    image:'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'animaux',
-    name: {fr:'Animaux & Accessoires',ar:'الحيوانات الأليفة ومستلزماتها',en:'Pet Accessories'},
-    image:'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=700&h=700&q=82'
-  },
-  {
-    id: 'bureau',
-    name: {fr:'Bureau & Organisation',ar:'المكتب والتنظيم',en:'Office & Organization'},
-    image:'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=700&h=700&q=82'
-  }
+  { id:'women', name:{fr:'Mode Femme',ar:'أزياء نسائية',en:'Women'}, image:'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85' },
+  { id:'men', name:{fr:'Mode Homme',ar:'أزياء رجالية',en:'Men'}, image:'https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&w=900&q=85' },
+  { id:'sacs', name:{fr:'Sacs & Maroquinerie',ar:'الحقائب والمنتجات الجلدية',en:'Bags & Leather'}, image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85' },
+  { id:'chaussures', name:{fr:'Chaussures',ar:'الأحذية',en:'Shoes'}, image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=900&q=85' },
+  { id:'sandales', name:{fr:'Sandales',ar:'الصنادل',en:'Sandals'}, image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=900&q=85' },
+  { id:'echarpes', name:{fr:'Écharpes & Foulards',ar:'الأوشحة والكاشكولات',en:'Scarves & Shawls'}, image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=900&q=85' },
+  { id:'accessoires-mode', name:{fr:'Accessoires',ar:'الإكسسوارات',en:'Accessories'}, image:'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=900&q=85' },
+  { id:'portefeuilles', name:{fr:'Portefeuilles & Ceintures',ar:'المحافظ والأحزمة',en:'Wallets & Belts'}, image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=900&q=85' }
 ];
 
-/** Existing D1 categories used by the old camping/outdoor site, not shown publicly. */
+/** Do not expose unrelated legacy departments in the fashion storefront. */
 export const HIDDEN_LEGACY_CATEGORIES = new Set([
-  'sacs_trekking','camping','tentes','sacs_de_couchage',
-  'rechauds','tables_chaises','chasse','peche',
-  'outdoor-tools','chaussures','moins_99','offres_packs'
+  'technologie','cuisine','beaute','automobile','rangement','sacs_trekking',
+  'camping','tentes','sacs_de_couchage','rechauds','tables_chaises','chasse',
+  'peche','outdoor-tools','sport_loisirs','maison','jardin','entretien',
+  'eclairage','animaux','bureau','enfants','moins_99','offres_packs'
 ]);
 
-/** Existing related categories consolidated rather than repeated in navigation. */
+/** Product categories are intentionally exact: unrelated old inventory is not relabelled as fashion. */
 export const CATEGORY_GROUPS: Record<string,string[]> = {
-  maison: ['maison','rangement'],
-  mode: ['mode','casquettes'],
-  sport_loisirs: ['sport_loisirs'],
-  technologie: ['technologie'],
-  cuisine: ['cuisine'],
-  beaute: ['beaute'],
-  automobile: ['automobile'],
-  enfants: ['enfants'],
-  jardin: ['jardin'],
-  bureau: ['bureau'],
-  entretien: ['entretien'],
-  eclairage: ['eclairage'],
-  animaux: ['animaux']
+  women: ['women'],
+  men: ['men'],
+  sacs: ['sacs'],
+  chaussures: ['chaussures'],
+  sandales: ['sandales'],
+  echarpes: ['echarpes'],
+  'accessoires-mode': ['accessoires-mode'],
+  portefeuilles: ['portefeuilles']
 };
 
 export const isPublicStoreCategory = (id: string) =>
