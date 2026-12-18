@@ -1,4 +1,4 @@
-import { Search, ShoppingCart, Truck, Menu, ShieldCheck, Headphones, Home, UserRound, Shirt, BriefcaseBusiness, Footprints, Sun, Gem, Instagram, Facebook, Youtube, Music2, ChevronDown, Flame } from 'lucide-react';
+import { Search, ShoppingCart, Truck, Menu, ShieldCheck, Headphones, Home, UserRound, Shirt, BriefcaseBusiness, Footprints, Sun, Gem, ChevronDown } from 'lucide-react';
 import type { Language, CartItem, Category } from '../types';
 
 interface HeaderProps {
@@ -24,7 +24,6 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
     <span className="hidden items-center gap-2 whitespace-nowrap border-s border-white/30 ps-5 md:flex"><Headphones size={18}/>{c.support}</span>
    </div>
    <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-    <div className="hidden items-center gap-3 border-e border-white/30 pe-4 text-white/95 sm:flex" aria-label="Social media"><Instagram size={17}/><Facebook size={17}/><Music2 size={17}/><Youtube size={18}/></div>
     <label className="flex items-center gap-1.5 text-[10px] font-semibold sm:text-xs"><span className="sr-only">Language</span><select value={language} onChange={e=>setLanguage(e.target.value as Language)} className="max-w-[90px] cursor-pointer bg-transparent py-1 text-white outline-none"><option className="text-[#07182b]" value="fr">🇫🇷 Français</option><option className="text-[#07182b]" value="ar">العربية</option><option className="text-[#07182b]" value="en">🇬🇧 English</option></select><ChevronDown size={13}/></label>
    </div>
   </div>
@@ -34,7 +33,7 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
     <button type="button" onClick={()=>setIsCartOpen(true)} aria-label={c.cart} className="relative hidden h-10 items-center gap-2 text-[#17283b] transition hover:text-[#b9823d] sm:flex"><ShoppingCart size={30} strokeWidth={1.8} className="text-[#c89b57]"/><span className="hidden text-[12px] font-semibold sm:inline">{c.cart}</span><span className="absolute -end-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#07182b] px-1 text-[9px] font-bold text-white">{count}</span></button>
    </div>
    <a href="/" onClick={e=>{e.preventDefault();all();}} aria-label="GLOBABOX — home" className="flex min-w-0 justify-center">
-    <img src="/brand/globabox-logo.svg" alt="GLOBABOX — Fashion, Accessories, More" className="h-[68px] w-[225px] max-w-[42vw] object-contain sm:h-[92px] sm:w-[390px] lg:w-[440px]"/>
+    <img src="/brand/globabox-logo.svg" alt="GLOBABOX — Fashion, Accessories, More" className="h-[72px] w-[260px] max-w-[58vw] object-contain sm:h-[100px] sm:w-[440px] lg:w-[480px]"/>
    </a>
    <div className="flex min-w-0 items-center justify-end">
     <label className="gb-fashion-search hidden h-[46px] w-[min(28vw,380px)] items-center gap-2 overflow-hidden rounded-full border ps-4 md:flex">
@@ -49,7 +48,6 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
    <button type="button" onClick={all} className="flex shrink-0 items-center gap-2 rounded-xl bg-[#07182b] px-3 py-3 text-white transition hover:bg-[#17334e] sm:px-4"><Menu size={17}/><span>{c.all}</span><ChevronDown size={13}/></button>
    <button type="button" onClick={all} className="flex shrink-0 items-center gap-2 rounded-lg border-b-2 border-[#c89b57] px-2.5 py-3 text-[#07182b]"><Home size={17}/>{c.home}</button>
    {nav.map(({id,label,icon:Icon})=><button key={id} type="button" onClick={()=>goCategory(id)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-3 text-[#17283b] transition hover:bg-[#f7f2e9] hover:text-[#a87332]"><Icon size={16}/><span>{label}</span><ChevronDown size={11}/></button>)}
-   <button type="button" onClick={()=>goCategory('accessoires-mode')} className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#f3e6cf] px-3 py-3 text-[#07182b] transition hover:bg-[#e7d0a7]"><Flame size={16}/>{c.promos}</button>
   </nav>
  </header>;
 }
