@@ -1,4 +1,4 @@
-import { Search, ShoppingCart, Truck, PackageCheck, Menu, ShieldCheck, Headphones, Home, UserRound, Shirt, BriefcaseBusiness, Footprints, Sun, Gem, Wallet, Tag, Instagram, Facebook, Youtube, Music2, ChevronDown, Flame } from 'lucide-react';
+import { Search, ShoppingCart, Truck, Menu, ShieldCheck, Headphones, Home, UserRound, Shirt, BriefcaseBusiness, Footprints, Sun, Gem, Instagram, Facebook, Youtube, Music2, ChevronDown, Flame } from 'lucide-react';
 import type { Language, CartItem, Category } from '../types';
 
 interface HeaderProps {
