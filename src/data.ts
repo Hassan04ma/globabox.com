@@ -946,7 +946,7 @@ export const PRODUCTS: Product[] = [
     reviewsCount: 46,
     inStock: false,
     stockStatus: 'out_of_stock'
-  }
+  },
   // Preview-only sample catalogue. Prices and products are illustrative, not real offers.
   {
     id:'demo-women-handbag',
