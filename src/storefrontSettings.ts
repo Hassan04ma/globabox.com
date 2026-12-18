@@ -30,50 +30,63 @@ export interface StorefrontSettings {
 
 const L = (fr: string, ar: string, en: string): Localized => ({ fr, ar, en });
 
+const pexels = (id: number, w = 2200) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+
+/** Five campaign slides — editorial photos only, no logos added on the products. */
 export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'collection',
-    image: '/campaign/globabox-hero-couple.webp',
+    image: '/campaign/globabox-hero-v2.webp',
     position: '68% center',
-    alt: 'GLOBABOX — collection mode et maroquinerie',
+    alt: 'Couple élégant et sac à main en cuir noir',
     department: 'sacs',
     eyebrow: L('NOUVELLE COLLECTION', 'تشكيلة جديدة', 'NEW COLLECTION'),
     title: L('Élégance\nintemporelle', 'أناقة\nخالدة', 'Timeless\nelegance'),
-    subtitle: L(
-      'Sacs, chaussures et accessoires choisis pour elle et lui.',
-      'حقائب وأحذية وإكسسوارات مختارة لها وله.',
-      'Bags, shoes and accessories selected for her and him.'
-    ),
+    subtitle: L('Sacs, chaussures et accessoires choisis pour elle et lui.', 'حقائب وأحذية وإكسسوارات مختارة لها وله.', 'Bags, shoes and accessories selected for her and him.'),
     active: true
   },
   {
-    id: 'sacs',
-    image: 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=2200&q=90',
+    id: 'femme',
+    image: pexels(14039947),
+    position: 'center 22%',
+    alt: 'Tailleur ivoire et sac en cuir beige',
+    department: 'women',
+    eyebrow: L('COLLECTION FEMME', 'تشكيلة النساء', "WOMEN'S COLLECTION"),
+    title: L('L’allure\nau naturel', 'أناقة\nبكل بساطة', 'Effortless\nallure'),
+    subtitle: L('Des pièces sobres et raffinées pour chaque moment de la journée.', 'قطع راقية وبسيطة لكل لحظة من يومك.', 'Refined, understated pieces for every moment of the day.'),
+    active: true
+  },
+  {
+    id: 'bijoux',
+    image: pexels(29502931),
     position: 'center 45%',
-    alt: 'Sac à main élégant',
-    department: 'sacs',
-    eyebrow: L('MAROQUINERIE', 'الحقائب', 'LEATHER GOODS'),
-    title: L('Le détail\nqui distingue', 'تفاصيل\nتصنع الفرق', 'Details that\nset you apart'),
-    subtitle: L(
-      'Des sacs pensés pour accompagner chaque journée.',
-      'حقائب مختارة لترافقك كل يوم.',
-      'Bags designed to accompany every day.'
-    ),
+    alt: 'Colliers et bague dorés',
+    department: 'bijoux',
+    eyebrow: L('BIJOUX', 'المجوهرات', 'JEWELRY'),
+    title: L('L’éclat\ndu détail', 'لمعة\nالتفاصيل', 'The glow\nof detail'),
+    subtitle: L('Colliers, bagues et bracelets dorés pour sublimer chaque tenue.', 'قلائد وخواتم وأساور ذهبية تكمل إطلالتك.', 'Golden necklaces, rings and bracelets to finish every look.'),
+    active: true
+  },
+  {
+    id: 'lunettes',
+    image: pexels(36312853),
+    position: 'center 42%',
+    alt: 'Lunettes de soleil sur un tissu blanc baigné de lumière',
+    department: 'lunettes',
+    eyebrow: L('LUNETTES', 'النظارات', 'EYEWEAR'),
+    title: L('Sous le soleil,\navec style', 'تحت الشمس\nبأناقة', 'In the sun,\nin style'),
+    subtitle: L('Des montures choisies pour la lumière et l’élégance.', 'إطارات مختارة للضوء والأناقة.', 'Frames chosen for light and elegance.'),
     active: true
   },
   {
     id: 'parfums',
     image: 'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=2200&q=90',
-    position: 'center 55%',
-    alt: 'Flacon de parfum ambré',
+    position: 'center 52%',
+    alt: 'Flacon de parfum ambré dans la lumière',
     department: 'parfums',
     eyebrow: L('PARFUMS', 'العطور', 'FRAGRANCES'),
     title: L('Une signature\nolfactive', 'توقيعك\nالعطري', 'Your scent\nsignature'),
-    subtitle: L(
-      'Parfums homme et femme, sélectionnés avec soin.',
-      'عطور رجالية ونسائية مختارة بعناية.',
-      'Men’s and women’s fragrances, carefully selected.'
-    ),
+    subtitle: L('Parfums homme et femme, sélectionnés avec soin.', 'عطور رجالية ونسائية مختارة بعناية.', 'Men’s and women’s fragrances, carefully selected.'),
     active: true
   }
 ];
