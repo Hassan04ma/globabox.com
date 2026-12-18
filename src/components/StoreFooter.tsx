@@ -84,7 +84,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
         </nav>
 
         <nav aria-label={c.shop}>
-          <h2 className="mb-4 border-b border-white/15 pb-3 text-sm font-extrabold text-white">{c.shop}</h2>
+          <h2 className="mb-4 border-b border-[#dfe5eb] pb-3 text-sm font-extrabold text-[#17283b]">{c.shop}</h2>
           <div className="space-y-0.5">
             <button type="button" onClick={onHome} className={linkClass}><House size={17} className={iconClass}/>{c.home}</button>
             <button type="button" onClick={onBrowse} className={linkClass}><ShoppingBag size={17} className={iconClass}/>{c.browse}</button>
@@ -95,7 +95,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
         </nav>
 
         <section aria-label={c.contact}>
-          <h2 className="mb-4 border-b border-white/15 pb-3 text-sm font-extrabold text-white">{c.contact}</h2>
+          <h2 className="mb-4 border-b border-[#dfe5eb] pb-3 text-sm font-extrabold text-[#17283b]">{c.contact}</h2>
           <div className="space-y-3">
             <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer"
               className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#e2e7ec] bg-white px-4 text-[#17283b] transition hover:border-[#25d366] hover:bg-[#f8fffa]"
@@ -104,16 +104,16 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
               <span className="min-w-0 flex-1 text-[13px] font-semibold">{c.whatsapp}</span><ArrowUpRight size={16} className="text-[#536273]"/>
             </a>
             <a href={'tel:'+ORDER_SUPPORT_NUMBER}
-              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#44403c] bg-[#292524] px-4 transition hover:border-[#f97316] hover:bg-[#44403c]">
+              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#e2e7ec] bg-white px-4 text-[#17283b] transition hover:border-[#d5e0e9] hover:bg-[#f4f7fa]">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eaf2ff] text-[#2878d0]"><PhoneCall size={19}/></span>
               <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#778493]">{c.call}</span><span className="block text-sm font-bold" dir="ltr">{ORDER_SUPPORT_NUMBER}</span></span>
             </a>
-            {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#44403c] bg-[#292524] px-4 transition hover:border-[#f97316] hover:bg-[#44403c]">
+            {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#e2e7ec] bg-white px-4 text-[#17283b] transition hover:border-[#d5e0e9] hover:bg-[#f4f7fa]">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#edf2f7] text-[#536a80]"><Mail size={19}/></span>
-              <span className="min-w-0 flex-1"><span className="block text-[11px] text-white/60">{c.email}</span><span dir="ltr" className="block break-all text-[13px] font-bold">{CONTACT_EMAIL}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#778493]">{c.email}</span><span dir="ltr" className="block break-all text-[13px] font-bold">{CONTACT_EMAIL}</span></span>
             </a>}
             <div className="flex items-start gap-3 rounded-xl border border-[#e2e7ec] bg-white px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f97316]"><MapPin size={20}/></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#edf2f7] text-[#536a80]"><MapPin size={20}/></span>
               <div><p className="text-[12px] font-bold">{c.zone}</p><p className="mt-1 text-xs leading-5 text-[#667482]">{c.morocco}</p></div>
             </div>
           </div>
