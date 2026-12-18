@@ -1,10 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-primary: "Inter", sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-primary: "DM Sans", sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -193,3 +193,45 @@ footer p,footer button,footer a{color:#d6dce3}
 footer button:hover,footer a:hover{color:#e4bd7b!important}
 footer>div:last-child{background:#07182b!important;border-color:#344458!important}
 footer>div:last-child p{color:#c6ced7!important}
+
+
+/* Screenshot-matched GLOBABOX boutique finish. */
+:root{--font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;--font-display:"Playfair Display",Georgia,serif}
+body{font-family:var(--font-sans);background:#fff;color:#07182b}
+.gb-fashion-header{box-shadow:0 3px 16px rgba(7,24,43,.08);border-bottom:0}
+.gb-fashion-topline{background:#07182b;color:#fff;font-size:12px;font-weight:600}
+.gb-fashion-middle{background:#fff}
+.gb-fashion-nav{background:#fff;border-color:#e8e5e0;min-height:58px}
+.gb-fashion-nav button{white-space:nowrap}
+.gb-fashion-search{border-color:#d6d2cc;background:#fff;color:#07182b}
+.gb-fashion-search:focus-within{border-color:#c89b57;box-shadow:0 0 0 2px rgba(200,155,87,.13)}
+.gb-fashion-hero{max-width:none}
+.gb-fashion-hero-frame{height:400px;min-height:0}
+.gb-fashion-hero-image.is-active{animation:gb-fashion-image-drift 8s ease-in-out both}
+.gb-fashion-hero-copy{animation:gb-fashion-copy-rise .65s cubic-bezier(.2,.7,.2,1) both}
+.gb-category-strip{background:#fff;padding-top:20px;padding-bottom:20px}
+.gb-category-tile{border-color:#eeeae5;background:#f6f5f3;border-radius:12px}
+.gb-category-tile img{display:block}
+.gb-category-tile span:last-child{font-size:12px;color:#07182b}
+.gb-trust-strip{background:#fbf1e6;border-top:1px solid #f1e5d7;border-bottom:1px solid #e9d9c7}
+footer{background:#07182b!important;color:#f7f3eb!important;border-color:#c89b57!important}
+footer h2{color:#fff!important;border-color:#526071!important}
+footer p,footer button,footer a{color:#e1e4e8}
+footer button:hover,footer a:hover{color:#e4bd7b!important}
+footer section>div:first-child img{max-width:100%}
+footer section>div:first-child p:first-of-type{color:#e6c68f!important}
+footer section>div:first-child div{background:#10263c!important;border-color:#34465b!important;color:#e2e7ed!important}
+footer section>div:first-child div svg{color:#d6ad69!important}
+footer>div:last-child{background:#07182b!important;border-color:#34465b!important}
+footer>div:last-child p{color:#c6ced7!important}
+@media(max-width:767px){
+ .gb-fashion-middle{min-height:88px}
+ .gb-fashion-hero-frame{height:350px}
+ .gb-fashion-hero-copy{width:82%}
+ .gb-fashion-hero-copy h1{font-size:40px}
+ .gb-fashion-hero-frame>button{height:34px;width:34px}
+ .gb-fashion-hero-frame>button svg{height:18px;width:18px}
+ .gb-category-strip{padding:12px}
+ .gb-category-tile span:last-child{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.gb-fashion-hero-image.is-active,.gb-fashion-hero-copy{animation:none!important}}
