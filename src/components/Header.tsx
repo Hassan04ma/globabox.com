@@ -64,10 +64,13 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
    </div>
    <div className="col-span-3 pb-3 md:hidden"><label className="gb-fashion-search flex h-10 items-center gap-3 overflow-hidden rounded-full border ps-4"><Search size={16} className="text-[#B89455]" aria-hidden="true"/><input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/></label></div>
   </div>
-  <nav aria-label={c.all} className="gb-fashion-nav no-scrollbar flex min-h-[52px] w-full items-center gap-1 overflow-x-auto border-y px-3 py-1.5 text-[12px] font-semibold sm:gap-2 sm:px-6 lg:justify-center lg:px-10 lg:text-[13px]">
+  <nav aria-label={c.all} className="gb-fashion-nav no-scrollbar flex min-h-[52px] w-full items-center overflow-x-auto border-y px-3 py-1.5 text-[12px] font-semibold sm:px-6 lg:px-10 lg:text-[13px]">
+   {/* w-max + mx-auto: centred when it fits, scrollable from the first item when it does not. */}
+   <div className="mx-auto flex w-max items-center gap-1 sm:gap-2">
    <button type="button" onClick={all} className="flex shrink-0 items-center gap-2 rounded-full border border-[#e6dccd] bg-[#F7F3ED] px-4 py-2 text-[#59483B] transition hover:border-[#B89455]"><Menu size={16} aria-hidden="true"/><span>{c.all}</span></button>
    <button type="button" onClick={all} aria-current={!selectedCategory?'page':undefined} className={'flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 transition '+(!selectedCategory?'border-[#B89455] text-[#59483B]':'border-transparent text-[#6f5f52] hover:text-[#8f6f3c]')}><Home size={15} aria-hidden="true"/>{c.home}</button>
    {nav.map(({id,label})=><button key={id} type="button" onClick={()=>goCategory(id)} aria-current={selectedCategory===id?'page':undefined} className={'shrink-0 border-b-2 px-2.5 py-2.5 transition '+(selectedCategory===id?'border-[#B89455] text-[#59483B]':'border-transparent text-[#6f5f52] hover:text-[#8f6f3c]')}>{label}</button>)}
+   </div>
   </nav>
  </header>;
 }
