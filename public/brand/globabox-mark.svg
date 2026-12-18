@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="GLOBABOX fashion mark">
- <rect x="5" y="5" width="98" height="98" rx="28" fill="#191817"/>
- <path d="M77 36c-7-8-15-12-25-12-19 0-33 14-33 32s14 32 33 32c11 0 21-4 27-11V57H52" fill="none" stroke="#fffdfa" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
- <rect x="67" y="57" width="16" height="16" rx="3" fill="#c5a77d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">GLOBABOX monogram</title>
+  <circle cx="64" cy="64" r="58" fill="#fff" stroke="#17283b" stroke-width="2.5"/>
+  <circle cx="64" cy="64" r="50" fill="none" stroke="#c7d0d9" stroke-width="1"/>
+  <path d="M85 42.5C78 33 68 28 56 28 36 28 22 43 22 64s14 36 34 36c13 0 23-5 30-14V61H58" fill="none" stroke="#17283b" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M76 61h10v10H76z" fill="#8b9cac"/>
+  <path d="M64 6v7M64 115v7M6 64h7M115 64h7" stroke="#8b9cac" stroke-width="1.5"/>
 </svg>
