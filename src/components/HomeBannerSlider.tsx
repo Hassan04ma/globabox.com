@@ -1,44 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Language, Category } from '../types';
 import { STORE_DEPARTMENTS } from '../storefrontDepartments';
-
-interface Props {
-  language: Language;
-  categories: Category[];
-  onShopAll: () => void;
-  onSelectDepartment: (id: string) => void;
-}
-
-export default function HomeBannerSlider({language,categories,onShopAll,onSelectDepartment}:Props) {
-  const slides = STORE_DEPARTMENTS.filter(category=>category.image).slice(0,6);
-  const [active,setActive] = useState(0);
-  useEffect(()=>{
-    if(slides.length<2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer=window.setInterval(()=>setActive(index=>(index+1)%slides.length),5500);
-    return ()=>window.clearInterval(timer);
-  },[slides.length]);
-  const slide=slides[active];
-  const title=language==='ar'?'اكتشف عالم GLOBABOX للأناقة':language==='en'?'Discover GLOBABOX fashion':'L’élégance commence ici.';
-  const subtitle=language==='ar'?'حقائب وأحذية وإكسسوارات مختارة للنساء والرجال.':language==='en'?'Curated bags, shoes and accessories for her and him.':'Des pièces choisies pour affirmer votre style.';
-  return (
-    <section className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6 lg:px-8" aria-label="GLOBABOX">
-      <div className="relative h-[176px] overflow-hidden bg-[#eeeae4] sm:h-[210px] lg:h-[245px]">
-        {slides.map((item,index)=>(
-          <button key={item.id} type="button" onClick={()=>onSelectDepartment(item.id)} aria-hidden={active!==index} tabIndex={active===index?0:-1}
-            className={'absolute inset-0 h-full w-full text-start transition-opacity duration-700 '+(active===index?'opacity-100':'pointer-events-none opacity-0')}>
-            <img src={item.image} alt="" className="absolute inset-0 h-full w-full object-cover" loading={index===0?'eager':'lazy'}/>
-            <span className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/25 to-transparent"/>
-            <span className="absolute inset-y-0 start-0 flex max-w-[620px] flex-col justify-center px-5 text-white sm:px-9 lg:px-14">
-              <span className="text-[10px] font-semibold uppercase tracking-[.18em] text-white/80">GLOBABOX</span>
-              <span className="mt-2 text-2xl font-bold leading-tight sm:text-3xl lg:text-4xl">{item.name[language]||item.name.fr||title}</span>
-              <span className="mt-2 max-w-md text-xs leading-5 text-white/90 sm:text-sm">{subtitle}</span>
-              <span className="mt-4 inline-flex w-fit items-center border-b border-[#f1a64a] pb-1 text-xs font-bold">{language==='ar'?'اكتشف الآن':language==='en'?'Discover now':'Découvrir'}</span>
-            </span>
-          </button>
-        ))}
-        {!slide && <button type="button" onClick={onShopAll} className="flex h-full w-full flex-col justify-center bg-[#eeeae4] px-6 text-start"><span className="text-2xl font-bold">{title}</span><span className="mt-2 text-sm text-[#555]">{subtitle}</span></button>}
-        {slides.length>1 && <div className="absolute bottom-3 end-4 flex gap-2">{slides.map((item,index)=><button key={item.id} type="button" onClick={()=>setActive(index)} aria-label={'Slide '+(index+1)} className={'h-1.5 rounded-full transition-all '+(active===index?'w-7 bg-[#f1a64a]':'w-2 bg-white/80')}/>)}</div>}
-      </div>
-    </section>
-  );
+import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+interface Props{language:Language;categories:Category[];onShopAll:()=>void;onSelectDepartment:(id:string)=>void;}
+export default function HomeBannerSlider({language,onShopAll,onSelectDepartment}:Props){
+ const slides=useMemo(()=>STORE_DEPARTMENTS.filter(category=>category.image).slice(0,6),[]);
+ const [active,setActive]=useState(0);
+ useEffect(()=>{if(slides.length<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const timer=window.setInterval(()=>setActive(index=>(index+1)%slides.length),6500);return()=>window.clearInterval(timer);},[slides.length]);
+ const slide=slides[active];
+ const title=language==='ar'?'الأناقة تبدأ من التفاصيل':language==='en'?'An eye for every detail':'L’élégance, dans chaque détail.';
+ const subtitle=language==='ar'?'قطع مختارة للنساء والرجال، بتصميم يرافق أسلوبك كل يوم.':language==='en'?'Considered pieces for her and him, made to move with your everyday style.':'Des pièces choisies pour elle et lui, pensées pour accompagner votre style.';
+ const discover=language==='ar'?'اكتشف المجموعة':language==='en'?'Discover the collection':'Découvrir la collection';
+ return <section className="gb-fashion-hero mx-auto w-full max-w-[1600px] px-3 pt-4 sm:px-6 lg:px-10" aria-label="GLOBABOX campaign">
+  <div className="relative min-h-[330px] overflow-hidden bg-[#dce2e7] sm:min-h-[430px] lg:min-h-[560px]">
+   {slides.map((item,index)=><button key={item.id} type="button" onClick={()=>onSelectDepartment(item.id)} aria-hidden={active!==index} tabIndex={active===index?0:-1} className={'absolute inset-0 h-full w-full text-start transition-opacity duration-1000 '+(active===index?'opacity-100':'pointer-events-none opacity-0')}>
+    <img src={item.image} alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading={index===0?'eager':'lazy'}/>
+    <span className="absolute inset-0 bg-gradient-to-r from-[#111d2b]/65 via-[#111d2b]/20 to-transparent"/>
+    <span className="absolute inset-y-0 start-0 flex max-w-[720px] flex-col justify-center px-6 text-white sm:px-12 lg:px-20">
+     <span className="text-[9px] font-bold uppercase tracking-[.28em] text-white/80">GLOBABOX · THE STYLE EDIT</span>
+     <span className="mt-5 font-[var(--font-display)] text-4xl font-medium leading-[1.06] tracking-[-.035em] sm:text-5xl lg:text-7xl">{item.name[language]||item.name.fr||title}</span>
+     <span className="mt-5 max-w-md text-xs leading-6 text-white/90 sm:text-sm sm:leading-7">{subtitle}</span>
+     <span className="mt-8 inline-flex w-fit items-center gap-3 border-b border-white/70 pb-2 text-[10px] font-bold uppercase tracking-[.17em]">{discover}<ArrowUpRight size={15}/></span>
+    </span>
+   </button>)}
+   {!slide&&<button type="button" onClick={onShopAll} className="flex min-h-[330px] w-full flex-col justify-center px-8 text-start sm:min-h-[430px]"><span className="font-[var(--font-display)] text-4xl">{title}</span><span className="mt-3 text-sm">{subtitle}</span></button>}
+   {slides.length>1&&<div className="absolute inset-x-5 bottom-5 flex items-center justify-between sm:inset-x-8 sm:bottom-8">
+    <div className="flex gap-2">{slides.map((item,index)=><button key={item.id} type="button" onClick={()=>setActive(index)} aria-label={'Slide '+(index+1)} aria-current={active===index} className={'h-[3px] transition-all '+(active===index?'w-10 bg-white':'w-5 bg-white/45 hover:bg-white/80')}/>)}</div>
+    <div className="flex gap-2"><button type="button" onClick={()=>setActive(i=>(i+slides.length-1)%slides.length)} aria-label="Previous campaign" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/50 text-white transition hover:bg-white hover:text-[#17283b]"><ChevronLeft size={17}/></button><button type="button" onClick={()=>setActive(i=>(i+1)%slides.length)} aria-label="Next campaign" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/50 text-white transition hover:bg-white hover:text-[#17283b]"><ChevronRight size={17}/></button></div>
+   </div>}
+  </div>
+  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e9ed] py-4 text-[9px] font-semibold uppercase tracking-[.15em] text-[#687684] sm:py-5 sm:text-[10px]">
+   <span>{language==='ar'?'اختيارات الموسم · للنساء والرجال':language==='en'?'THE SEASON EDIT · FOR HER & HIM':'SÉLECTION DE SAISON · POUR ELLE & LUI'}</span><span className="hidden sm:inline">DISCOVER · SELECT · MAKE IT YOURS</span>
+  </div>
+ </section>;
 }
