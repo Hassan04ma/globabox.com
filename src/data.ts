@@ -51,6 +51,8 @@ export interface Product {
   createdAt?: string;
   sizes?: string[];
   colors?: string[];
+  /** Clearly labelled, non-orderable sample item used only in isolated preview deployments. */
+  isDemo?: boolean;
 }
 
 export interface Category {
@@ -944,6 +946,103 @@ export const PRODUCTS: Product[] = [
     reviewsCount: 46,
     inStock: false,
     stockStatus: 'out_of_stock'
+  }
+  // Preview-only sample catalogue. Prices and products are illustrative, not real offers.
+  {
+    id:'demo-women-handbag',
+    name:{fr:'Sac à main structuré — Échantillon',ar:'حقيبة يد أنيقة — نموذج تجريبي',en:'Structured Handbag — Demo Sample'},
+    price:390,
+    description:{fr:'Produit de démonstration uniquement. Modèle, prix et disponibilité fictifs pour prévisualiser la boutique.',ar:'منتج تجريبي فقط. الموديل والثمن والتوفر افتراضيون لمعاينة المتجر.',en:'Demonstration item only. Model, price and availability are illustrative for storefront preview.'},
+    features:{fr:['Exemple de fiche produit','Options de couleur à titre indicatif'],ar:['مثال لصفحة منتج','ألوان افتراضية للعرض'],en:['Example product detail','Illustrative color options']},
+    category:'women',subcategory:'sacs-femme',tags:['demo','preview','women','handbag'],
+    image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Noir','Beige'],isDemo:true
+  },
+  {
+    id:'demo-men-crossbody-bag',
+    name:{fr:'Sac bandoulière urbain — Échantillon',ar:'حقيبة كتف عصرية — نموذج تجريبي',en:'Urban Crossbody Bag — Demo Sample'},
+    price:260,
+    description:{fr:'Produit de démonstration uniquement. Prix et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والتوفر افتراضيان.',en:'Demonstration item only. Price and availability are illustrative.'},
+    features:{fr:['Exemple de collection homme','Format quotidien'],ar:['مثال لتشكيلة الرجال','حجم للاستعمال اليومي'],en:['Men collection example','Everyday size']},
+    category:'men',subcategory:'sacs-homme',tags:['demo','preview','men','bag'],
+    image:'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Noir','Marron'],isDemo:true
+  },
+  {
+    id:'demo-leather-handbag',
+    name:{fr:'Sac cabas minimaliste — Échantillon',ar:'حقيبة كاباس بسيطة — نموذج تجريبي',en:'Minimal Tote Bag — Demo Sample'},
+    price:320,
+    description:{fr:'Produit de démonstration uniquement. Prix et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والتوفر افتراضيان.',en:'Demonstration item only. Price and availability are illustrative.'},
+    features:{fr:['Exemple de maroquinerie','Deux coloris illustratifs'],ar:['مثال للمنتجات الجلدية','لونان افتراضيان'],en:['Leather goods example','Two illustrative colors']},
+    category:'sacs',subcategory:'sacs-main',tags:['demo','preview','tote','bag'],
+    image:'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Camel','Noir'],isDemo:true
+  },
+  {
+    id:'demo-sneakers',
+    name:{fr:'Sneakers essentiels — Échantillon',ar:'حذاء رياضي يومي — نموذج تجريبي',en:'Everyday Sneakers — Demo Sample'},
+    price:450,
+    description:{fr:'Produit de démonstration uniquement. Tailles et prix fictifs.',ar:'منتج تجريبي فقط. المقاسات والأثمنة افتراضية.',en:'Demonstration item only. Sizes and price are illustrative.'},
+    features:{fr:['Exemple de sélection chaussures','Pointures de démonstration'],ar:['مثال لقسم الأحذية','مقاسات للعرض فقط'],en:['Footwear catalogue example','Demo size range']},
+    category:'chaussures',subcategory:'baskets',tags:['demo','preview','sneakers'],
+    image:'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:['38','39','40','41','42','43'],colors:['Rouge','Noir'],isDemo:true
+  },
+  {
+    id:'demo-sandals',
+    name:{fr:'Sandales confort — Échantillon',ar:'صنادل مريحة — نموذج تجريبي',en:'Comfort Sandals — Demo Sample'},
+    price:290,
+    description:{fr:'Produit de démonstration uniquement. Prix, tailles et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والمقاسات والتوفر افتراضية.',en:'Demonstration item only. Price, sizes and availability are illustrative.'},
+    features:{fr:['Exemple de catégorie sandales','Pointures indicatives'],ar:['مثال لقسم الصنادل','مقاسات افتراضية'],en:['Sandals category example','Illustrative size range']},
+    category:'sandales',subcategory:'sandales-femme',tags:['demo','preview','sandals'],
+    image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:['36','37','38','39','40'],colors:['Beige','Noir'],isDemo:true
+  },
+  {
+    id:'demo-scarf',
+    name:{fr:'Foulard doux — Échantillon',ar:'وشاح ناعم — نموذج تجريبي',en:'Soft Scarf — Demo Sample'},
+    price:150,
+    description:{fr:'Produit de démonstration uniquement. Prix et matière à confirmer.',ar:'منتج تجريبي فقط. الثمن والخامة يحتاجان إلى التأكيد.',en:'Demonstration item only. Price and material require confirmation.'},
+    features:{fr:['Exemple de foulard et châle','Coloris illustratifs'],ar:['مثال للفولار والشال','ألوان افتراضية'],en:['Scarf and shawl example','Illustrative colors']},
+    category:'echarpes',subcategory:'foulards',tags:['demo','preview','scarf','shawl'],
+    image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Crème','Camel','Noir'],isDemo:true
+  },
+  {
+    id:'demo-fashion-accessories',
+    name:{fr:'Lunettes & accessoires — Échantillon',ar:'نظارات وإكسسوارات — نموذج تجريبي',en:'Eyewear & Accessories — Demo Sample'},
+    price:220,
+    description:{fr:'Produit de démonstration uniquement. Prix et références fictifs.',ar:'منتج تجريبي فقط. الثمن والموديل افتراضيان.',en:'Demonstration item only. Price and references are illustrative.'},
+    features:{fr:['Exemple de rubrique accessoires','Fiche produit multilingue'],ar:['مثال لقسم الإكسسوارات','صفحة منتج بثلاث لغات'],en:['Accessories category example','Three-language product page']},
+    category:'accessoires-mode',subcategory:'lunettes',tags:['demo','preview','accessories'],
+    image:'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Noir','Tortoise'],isDemo:true
+  },
+  {
+    id:'demo-wallet',
+    name:{fr:'Portefeuille compact — Échantillon',ar:'محفظة صغيرة — نموذج تجريبي',en:'Compact Wallet — Demo Sample'},
+    price:180,
+    description:{fr:'Produit de démonstration uniquement. Prix et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والتوفر افتراضيان.',en:'Demonstration item only. Price and availability are illustrative.'},
+    features:{fr:['Exemple de petite maroquinerie','Coloris illustratifs'],ar:['مثال للمحافظ','ألوان افتراضية'],en:['Small leather goods example','Illustrative colors']},
+    category:'portefeuilles',subcategory:'portefeuilles',tags:['demo','preview','wallet'],
+    image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Marron','Noir'],isDemo:true
   }
 ];
 
