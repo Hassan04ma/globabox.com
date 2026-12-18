@@ -20,7 +20,7 @@ export const STORE_DEPARTMENTS: Category[] = [
   { id:'montres', name:{fr:'Montres',ar:'الساعات',en:'Watches'}, image:pex(1136589) },
   { id:'portefeuilles', name:{fr:'Portefeuilles',ar:'المحافظ',en:'Wallets'}, image:pex(23371092) },
   { id:'bijoux', name:{fr:'Bijoux',ar:'المجوهرات',en:'Jewelry'}, image:pex(29502931) },
-  { id:'parfums', name:{fr:'Parfums',ar:'العطور',en:'Fragrances'}, image:img('photo-1588405748880-12d1d2a59f75') },
+  { id:'parfums', name:{fr:'Parfums',ar:'العطور',en:'Fragrances'}, image:pex(34089130) },
   { id:'accessoires-mode', name:{fr:'Accessoires',ar:'الإكسسوارات',en:'Accessories'}, image:img('photo-1611652022419-a9419f74343d') }
 ];
 
@@ -28,7 +28,7 @@ export const STORE_DEPARTMENTS: Category[] = [
 export const CATEGORY_IMAGE_FOCUS: Record<string,{position:string;zoom?:number}> = {
   echarpes: { position: '78% 22%', zoom: 1.7 },
   montres: { position: '72% 50%', zoom: 1.25 },
-  parfums: { position: 'center 50%' }
+  parfums: { position: '30% 70%', zoom: 1.15 }
 };
 
 /** Visual category navigation shown above the homepage hero, in this exact order. */
@@ -101,7 +101,7 @@ export function departmentLabel(id: string, liveName: Partial<Record<'fr'|'ar'|'
 }
 
 /** Previous built-in photos: when a saved category still points at one of them, the new professional photo is shown instead. */
-const LEGACY_DEFAULT_IMAGE_IDS = ['photo-1584917865442-de89df76afd3','photo-1543163521-1bf539c55dd2','photo-1603487742131-4160ec999306','photo-1601924994987-69e26d50dc26','photo-1511499767150-a48a237f0083','photo-1523170335258-f5ed11844a49','photo-1627123424574-724758594e93','photo-1611652022419-a9419f74343d'];
+const LEGACY_DEFAULT_IMAGE_IDS = ['photo-1584917865442-de89df76afd3','photo-1543163521-1bf539c55dd2','photo-1603487742131-4160ec999306','photo-1601924994987-69e26d50dc26','photo-1511499767150-a48a237f0083','photo-1523170335258-f5ed11844a49','photo-1627123424574-724758594e93','photo-1611652022419-a9419f74343d','photo-1588405748880-12d1d2a59f75'];
 export function departmentImage(id: string, liveImage?: string | null): string {
   const fallback = STORE_DEPARTMENTS.find(d => d.id === id)?.image || '';
   if (!liveImage) return fallback;
