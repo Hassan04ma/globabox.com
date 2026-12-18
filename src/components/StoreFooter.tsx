@@ -51,28 +51,28 @@ const messages = {
 
 export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onLegal}:StoreFooterProps) {
   const c=messages[language];
-  const linkClass='group flex w-full items-center gap-2.5 rounded-lg py-2 text-start text-[13px] text-white/70 transition-colors hover:text-[#c5a77d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316]';
-  const iconClass='shrink-0 text-[#d6c2a3] transition-colors group-hover:text-[#f97316]';
+  const linkClass='group flex w-full items-center gap-2.5 rounded-lg py-2 text-start text-[13px] text-[#5b6875] transition-colors hover:text-[#17283b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#71869a]';
+  const iconClass='shrink-0 text-[#71869a] transition-colors group-hover:text-[#17283b]';
   const openFAQ=()=>document.getElementById('faq-section')?.scrollIntoView({behavior:'smooth',block:'start'});
   return (
-    <footer className="border-t border-[#292524] bg-[#171717] text-white" dir={language==='ar'?'rtl':'ltr'}>
+    <footer className="border-t border-[#e2e7ec] bg-[#f7f9fb] text-[#17283b]" dir={language==='ar'?'rtl':'ltr'}>
       <div className="grid w-full max-w-none gap-10 px-5 pb-12 pt-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.2fr_1fr_1fr_1.15fr] lg:gap-8 lg:px-8">
         <section aria-label="GLOBABOX" className="max-w-sm">
           <div className="mb-4 flex items-center gap-3">
             <img src="/brand/globabox-mark.svg" alt="" className="h-12 w-12 shrink-0 rounded-xl" loading="lazy" />
-            <span className="text-[23px] font-black tracking-tight">GLOBA<span className="text-[#f97316]">BOX</span></span>
+            <span className="text-[23px] font-black tracking-tight text-[#17283b]">GLOBA<span className="text-[#71869a]">BOX</span></span>
           </div>
-          <p className="text-sm font-bold text-[#f97316]">{c.tagline}</p>
-          <p className="mt-3 text-[13px] leading-7 text-white/70">{c.intro}</p>
-          <div className="mt-6 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[11px] font-medium text-white/80">
-            <ShieldCheck size={17} className="shrink-0 text-[#f97316]" />
+          <p className="text-sm font-bold text-[#536a80]">{c.tagline}</p>
+          <p className="mt-3 text-[13px] leading-7 text-[#667482]">{c.intro}</p>
+          <div className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#e2e7ec] bg-white px-3 py-2 text-[11px] font-medium text-[#536273]">
+            <ShieldCheck size={17} className="shrink-0 text-[#71869a]" />
             {c.notice}
           </div>
         </section>
 
         {/* Dedicated policy column directly after the brand — never a duplicate link list. */}
         <nav aria-label={c.policy}>
-          <h2 className="mb-4 border-b border-white/15 pb-3 text-sm font-extrabold text-white">{c.policy}</h2>
+          <h2 className="mb-4 border-b border-[#dfe5eb] pb-3 text-sm font-extrabold text-[#17283b]">{c.policy}</h2>
           <div className="space-y-0.5">
             <button type="button" onClick={()=>onLegal('about')} className={linkClass}><CircleHelp size={17} className={iconClass}/>{c.about}</button>
             <button type="button" onClick={()=>onLegal('delivery')} className={linkClass}><Truck size={17} className={iconClass}/>{c.shipping}</button>
@@ -98,29 +98,29 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
           <h2 className="mb-4 border-b border-white/15 pb-3 text-sm font-extrabold text-white">{c.contact}</h2>
           <div className="space-y-3">
             <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer"
-              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#44403c] bg-[#292524] px-4 transition hover:border-[#f97316] hover:bg-[#44403c]"
+              className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#e2e7ec] bg-white px-4 text-[#17283b] transition hover:border-[#25d366] hover:bg-[#f8fffa]"
               aria-label={c.whatsapp}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#25d366] text-white"><WhatsAppIcon className="h-5 w-5"/></span>
-              <span className="min-w-0 flex-1 text-[13px] font-semibold">{c.whatsapp}</span><ArrowUpRight size={16} className="text-white/70"/>
+              <span className="min-w-0 flex-1 text-[13px] font-semibold">{c.whatsapp}</span><ArrowUpRight size={16} className="text-[#536273]"/>
             </a>
             <a href={'tel:'+ORDER_SUPPORT_NUMBER}
               className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#44403c] bg-[#292524] px-4 transition hover:border-[#f97316] hover:bg-[#44403c]">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f97316]"><PhoneCall size={19}/></span>
-              <span className="min-w-0 flex-1"><span className="block text-[11px] text-white/60">{c.call}</span><span className="block text-sm font-bold" dir="ltr">{ORDER_SUPPORT_NUMBER}</span></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eaf2ff] text-[#2878d0]"><PhoneCall size={19}/></span>
+              <span className="min-w-0 flex-1"><span className="block text-[11px] text-[#778493]">{c.call}</span><span className="block text-sm font-bold" dir="ltr">{ORDER_SUPPORT_NUMBER}</span></span>
             </a>
             {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="group flex min-h-[52px] items-center gap-3 rounded-xl border border-[#44403c] bg-[#292524] px-4 transition hover:border-[#f97316] hover:bg-[#44403c]">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f97316]"><Mail size={19}/></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#edf2f7] text-[#536a80]"><Mail size={19}/></span>
               <span className="min-w-0 flex-1"><span className="block text-[11px] text-white/60">{c.email}</span><span dir="ltr" className="block break-all text-[13px] font-bold">{CONTACT_EMAIL}</span></span>
             </a>}
-            <div className="flex items-start gap-3 rounded-xl border border-white/10 px-4 py-3">
+            <div className="flex items-start gap-3 rounded-xl border border-[#e2e7ec] bg-white px-4 py-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#f97316]"><MapPin size={20}/></span>
-              <div><p className="text-[12px] font-bold">{c.zone}</p><p className="mt-1 text-xs leading-5 text-white/65">{c.morocco}</p></div>
+              <div><p className="text-[12px] font-bold">{c.zone}</p><p className="mt-1 text-xs leading-5 text-[#667482]">{c.morocco}</p></div>
             </div>
           </div>
         </section>
       </div>
-      <div className="border-t border-white/10 bg-[#090909]">
-        <div className="flex w-full max-w-none flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-white/60 sm:flex-row sm:px-6 lg:px-8">
+      <div className="border-t border-[#e2e7ec] bg-white">
+        <div className="flex w-full max-w-none flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-[#778493] sm:flex-row sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} GLOBABOX. {c.rights}</p>
           <p>{c.notice}</p>
         </div>
