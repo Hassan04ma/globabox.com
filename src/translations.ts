@@ -7,19 +7,19 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Globabox"
   },
   tagline: {
-    fr: "Votre shopping, simplifié",
-    ar: "اختيارات ذكية لكل يوم",
-    en: "Smart finds, everyday"
+    fr: "Mode & accessoires pour elle et lui",
+    ar: "أناقة واختيارات مميزة للنساء والرجال",
+    en: "Style for her & him"
   },
   heroTitle: {
-    fr: "Découvrez tout ce qu’il vous faut au quotidien",
-    ar: "تسوق كل ما تحتاجه لحياتك اليومية",
-    en: "Discover everyday essentials and more"
+    fr: "L’élégance au quotidien, pour elle et lui",
+    ar: "اكتشف الأناقة والإكسسوارات للنساء والرجال",
+    en: "Discover fashion and accessories for her & him"
   },
   heroSubtitle: {
-    fr: "Maison, technologie, accessoires, sport et bien plus — des produits utiles à prix clairs, livrés au Maroc.",
-    ar: "منتجات للمنزل والمطبخ والإلكترونيات والجمال والإكسسوارات وغيرها، بأثمنة واضحة والدفع عند الاستلام داخل المغرب.",
-    en: "Home, kitchen, electronics, beauty, accessories and more — clear prices and cash on delivery across Morocco."
+    fr: "Sacs, chaussures, sandales, foulards et accessoires soigneusement sélectionnés au Maroc.",
+    ar: "حقائب وأحذية وصنادل وأوشحة وإكسسوارات مختارة للنساء والرجال، مع التوصيل داخل المغرب.",
+    en: "Bags, shoes, sandals, scarves and accessories for her and him, delivered across Morocco."
   },
   btnDiscover: {
     fr: "Découvrir la boutique",
@@ -97,9 +97,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Flexible return or replacement within 7 days if you are not fully satisfied."
   },
   categoryTitle: {
-    fr: "Explorer par Catégorie",
-    ar: "تصفح حسب الفئات",
-    en: "Browse by Category"
+    fr: "Explorer la collection",
+    ar: "تصفح تشكيلتنا",
+    en: "Explore the collection"
   },
   bestSellersTitle: {
     fr: "Meilleures Ventes & Nouveautés",
@@ -107,9 +107,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Best Sellers & New Arrivals"
   },
   allProductsTitle: {
-    fr: "Tous les produits de notre boutique",
-    ar: "تصفح جميع منتجات المتجر",
-    en: "Explore All Our Products"
+    fr: "La sélection GLOBABOX",
+    ar: "تشكيلة GLOBABOX",
+    en: "Explore the GLOBABOX edit"
   },
   searchPlaceholder: {
     fr: "Rechercher un produit ou une catégorie...",
