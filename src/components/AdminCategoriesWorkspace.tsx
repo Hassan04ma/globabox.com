@@ -105,6 +105,8 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
     const id=newCategory?form.id.trim():form.id;
     if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(id)){setError('Identifiant requis : 2 à 64 caractères (a-z, 0-9, tiret).');return;}
     if(!form.fr.trim()||!form.image.trim()){setError('Nom français et image requis.');return;}
+    const existsInDatabase=all.some(c=>c.id===id);
+    const shouldCreate=newCategory || !existsInDatabase;
     setSaving(true);
     try {
       const body={
@@ -112,8 +114,8 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
         image:form.image.trim(),isActive:form.active,
         description:{fr:form.descriptionFr.trim(),ar:form.descriptionAr.trim(),en:form.descriptionEn.trim()}
       };
-      const r=await fetch(newCategory?'/api/admin/categories':'/api/admin/categories/'+encodeURIComponent(id),{
-        method:newCategory?'POST':'PUT',credentials:'same-origin',
+      const r=await fetch(shouldCreate?'/api/admin/categories':'/api/admin/categories/'+encodeURIComponent(id),{
+        method:shouldCreate?'POST':'PUT',credentials:'same-origin',
         headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
       });
       const data:any=await r.json();
@@ -150,7 +152,7 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
         <section className="rounded-[20px] border border-[#dbe8df] bg-white p-5 shadow-sm">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div><h3 className="text-base font-black text-[#193e38]">Rayons visibles dans la boutique</h3>
-              <p className="mt-1 text-xs leading-6 text-slate-500">Les 13 rayons correspondent à la boutique et aux bannières. Modifiez les noms et les images ici : les changements sont enregistrés dans D1.</p></div>
+              <p className="mt-1 text-xs leading-6 text-slate-500">Les 8 rayons correspondent à la boutique et aux bannières. Modifiez les noms et les images ici : les changements sont enregistrés dans D1.</p></div>
             <span className="rounded-full bg-[#edf6ef] px-3 py-1.5 text-xs font-bold text-[#104d43]">{STORE_DEPARTMENTS.length} rayons</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
