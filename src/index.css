@@ -1,10 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-primary: "Inter", sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-primary: "DM Sans", sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -69,3 +69,169 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 body { background: #fff; color: #202020; }
 ::selection { background: #f4dfc9; color: #202020; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: #b66b24; }
+
+
+/* GLOBABOX premium fashion system — charcoal, ivory and champagne. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+:root {
+  --gb-ink:#191817;
+  --gb-forest:#191817;
+  --gb-sage:#b69a70;
+  --gb-sage-dark:#8d7654;
+  --gb-sage-soft:#f5f1e9;
+  --gb-canvas:#fffdfa;
+  --gb-line:#e9e2d6;
+  --gb-accent:#c5a77d;
+  --font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --font-display:"Playfair Display",Georgia,serif;
+}
+body{background:#fffdfa;color:#191817;font-family:var(--font-sans)}
+::selection{background:#e8dcc9;color:#191817}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#b69a70}
+
+
+/* Harmonize legacy utility accents with the new champagne brand palette. */
+[class*="text-[#b66b24]"],[class*="text-[#a65e20]"],[class*="text-orange-"]{color:#9d815a!important}
+[class*="bg-[#f1a64a]"],[class*="bg-orange-"]{background-color:#c5a77d!important}
+[class*="border-[#e9b979]"],[class*="border-orange-"]{border-color:#c5a77d!important}
+[class*="ring-[#d69a55]"]{--tw-ring-color:#c5a77d!important}
+
+/* GLOBABOX — cool-toned Parisian boutique design system */
+:root{
+ --gb-ink:#17283b;--gb-forest:#17283b;--gb-sage:#71869a;--gb-sage-dark:#536a80;
+ --gb-sage-soft:#edf1f4;--gb-canvas:#fff;--gb-line:#e2e7ec;--gb-accent:#a9b8c6;
+ --font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+ --font-display:"Playfair Display",Georgia,serif;
+}
+html{scroll-padding-top:154px}
+body{background:#fff;color:#17283b;font-family:var(--font-sans)}
+::selection{background:#dce4eb;color:#17283b}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#7b91a6}
+.gb-fashion-header{box-shadow:0 5px 24px rgba(23,40,59,.045);border-bottom:1px solid #e3e8ed}
+.gb-fashion-topline{background:#17283b;color:#e8edf2}
+.gb-fashion-search{border-color:#d9e0e6;color:#667789}
+.gb-fashion-search:focus-within{border-color:#71869a}
+.gb-fashion-search input{color:#17283b}
+.gb-fashion-nav{border-color:#e6eaee;background:#fff;color:#536273}
+.gb-fashion-nav button{transition:color .2s}
+.gb-fashion-nav button:hover{color:#17283b}
+.gb-fashion-hero{padding-top:16px}
+#product-catalog{scroll-margin-top:160px}
+#product-catalog h2,.gb-fashion-section-title{font-family:var(--font-display);font-weight:500;letter-spacing:-.025em;color:#17283b}
+#product-catalog .group{border-radius:2px}
+#product-catalog .group:hover{border-color:#e1e6eb;box-shadow:0 14px 36px rgba(23,40,59,.08)}
+#product-catalog .group button[class*="bg-[#202020]"]{background:#17283b}
+#product-catalog .group button[class*="bg-[#202020]"]:hover{background:#536a80}
+@media(max-width:767px){.gb-fashion-hero{padding-top:10px}.gb-fashion-nav{justify-content:flex-start}#product-catalog{scroll-margin-top:170px}}
+@media(prefers-reduced-motion:reduce){.gb-fashion-hero *{transition:none!important}}
+
+
+/* Gentle editorial motion: each campaign image glides like a product showcase. */
+@keyframes gb-fashion-image-drift {
+  0% { transform: scale(1.025) translate3d(0, 0, 0); }
+  50% { transform: scale(1.085) translate3d(-1.1%, -.35%, 0); }
+  100% { transform: scale(1.025) translate3d(0, 0, 0); }
+}
+@keyframes gb-fashion-copy-rise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.gb-fashion-hero-image.is-active { animation: gb-fashion-image-drift 8s ease-in-out both; }
+.gb-fashion-hero-copy { animation: gb-fashion-copy-rise .7s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gb-fashion-hero-image.is-active, .gb-fashion-hero-copy { animation: none !important; }
+}
+
+
+/* Approved GLOBABOX visual direction: deep midnight navy, champagne gold and warm ivory. */
+:root{
+ --gb-ink:#07182b;--gb-forest:#07182b;--gb-sage:#c89b57;--gb-sage-dark:#a87332;
+ --gb-sage-soft:#f7f2e9;--gb-canvas:#fff;--gb-line:#e8dfd1;--gb-accent:#c89b57;
+ --font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+ --font-display:"Playfair Display",Georgia,serif;
+}
+html{scroll-padding-top:180px}
+body{background:#fff;color:#07182b}
+::selection{background:#ead7b4;color:#07182b}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#c89b57}
+.gb-fashion-header{box-shadow:0 4px 22px rgba(7,24,43,.08);border-bottom:1px solid #e7dfd3}
+.gb-fashion-topline{background:#07182b;color:#fff}
+.gb-fashion-search{border-color:#d8d0c4;color:#07182b;background:#fff}
+.gb-fashion-search:focus-within{border-color:#c89b57;box-shadow:0 0 0 2px rgba(200,155,87,.12)}
+.gb-fashion-search input{color:#07182b}
+.gb-fashion-nav{border-color:#e8dfd1;background:#fff;color:#17283b}
+.gb-fashion-nav button:hover{color:#a87332}
+.gb-fashion-hero{padding-top:0}
+.gb-fashion-hero-frame{border-radius:0}
+.gb-fashion-hero-image.is-active{animation:gb-fashion-image-drift 8s ease-in-out both}
+.gb-fashion-hero-copy{animation:gb-fashion-copy-rise .65s cubic-bezier(.2,.7,.2,1) both}
+.gb-category-strip{background:#fff}
+.gb-category-tile img{display:block}
+.gb-trust-strip{border-color:#e8dfd1;background:#fbf8f2}
+#product-catalog h2,.gb-fashion-section-title{font-family:var(--font-display);font-weight:600;color:#07182b}
+#product-catalog .group{border-radius:10px;border-color:#eee7dc}
+#product-catalog .group:hover{border-color:#c89b57;box-shadow:0 12px 30px rgba(7,24,43,.09)}
+#product-catalog .group button[class*="bg-[#202020]"]{background:#07182b}
+#product-catalog .group button[class*="bg-[#202020]"]:hover{background:#bd8b42;color:#07182b}
+#product-catalog .group button[class*="text-[#292521]"]{color:#17283b}
+#product-catalog .group [class*="text-[#282522]"]{color:#07182b}
+#product-catalog .group [class*="bg-[#f6f5f2]"]{background:#f7f4ef}
+footer{border-color:#e7dfd3}
+@media(max-width:767px){
+ .gb-fashion-hero{padding-top:0}
+ .gb-fashion-nav{justify-content:flex-start}
+ #product-catalog{scroll-margin-top:196px}
+}
+@media(prefers-reduced-motion:reduce){
+ .gb-fashion-hero-image.is-active,.gb-fashion-hero-copy{animation:none!important}
+}
+
+/* Premium dark footer finish and consistent champagne details. */
+footer{background:#07182b!important;color:#f8f4ed!important;border-color:#23364a!important}
+footer h2{color:#f8f4ed!important;border-color:#344458!important}
+footer p,footer button,footer a{color:#d6dce3}
+footer button:hover,footer a:hover{color:#e4bd7b!important}
+footer>div:last-child{background:#07182b!important;border-color:#344458!important}
+footer>div:last-child p{color:#c6ced7!important}
+
+
+/* Screenshot-matched GLOBABOX boutique finish. */
+:root{--font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;--font-display:"Playfair Display",Georgia,serif}
+body{font-family:var(--font-sans);background:#fff;color:#07182b}
+.gb-fashion-header{box-shadow:0 3px 16px rgba(7,24,43,.08);border-bottom:0}
+.gb-fashion-topline{background:#07182b;color:#fff;font-size:12px;font-weight:600}
+.gb-fashion-middle{background:#fff}
+.gb-fashion-nav{background:#fff;border-color:#e8e5e0;min-height:58px}
+.gb-fashion-nav button{white-space:nowrap}
+.gb-fashion-search{border-color:#d6d2cc;background:#fff;color:#07182b}
+.gb-fashion-search:focus-within{border-color:#c89b57;box-shadow:0 0 0 2px rgba(200,155,87,.13)}
+.gb-fashion-hero{max-width:none}
+.gb-fashion-hero-frame{height:400px;min-height:0}
+.gb-fashion-hero-image.is-active{animation:gb-fashion-image-drift 8s ease-in-out both}
+.gb-fashion-hero-copy{animation:gb-fashion-copy-rise .65s cubic-bezier(.2,.7,.2,1) both}
+.gb-category-strip{background:#fff;padding-top:20px;padding-bottom:20px}
+.gb-category-tile{border-color:#eeeae5;background:#f6f5f3;border-radius:12px}
+.gb-category-tile img{display:block}
+.gb-category-tile span:last-child{font-size:12px;color:#07182b}
+.gb-trust-strip{background:#fbf1e6;border-top:1px solid #f1e5d7;border-bottom:1px solid #e9d9c7}
+footer{background:#07182b!important;color:#f7f3eb!important;border-color:#c89b57!important}
+footer h2{color:#fff!important;border-color:#526071!important}
+footer p,footer button,footer a{color:#e1e4e8}
+footer button:hover,footer a:hover{color:#e4bd7b!important}
+footer section>div:first-child img{max-width:100%}
+footer section>div:first-child p:first-of-type{color:#e6c68f!important}
+footer section>div:first-child div{background:#10263c!important;border-color:#34465b!important;color:#e2e7ed!important}
+footer section>div:first-child div svg{color:#d6ad69!important}
+footer>div:last-child{background:#07182b!important;border-color:#34465b!important}
+footer>div:last-child p{color:#c6ced7!important}
+@media(max-width:767px){
+ .gb-fashion-middle{min-height:88px}
+ .gb-fashion-hero-frame{height:350px}
+ .gb-fashion-hero-copy{width:82%}
+ .gb-fashion-hero-copy h1{font-size:40px}
+ .gb-fashion-hero-frame>button{height:34px;width:34px}
+ .gb-fashion-hero-frame>button svg{height:18px;width:18px}
+ .gb-category-strip{padding:12px}
+ .gb-category-tile span:last-child{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.gb-fashion-hero-image.is-active,.gb-fashion-hero-copy{animation:none!important}}

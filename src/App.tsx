@@ -508,12 +508,12 @@ export default function App() {
     };
 
     let titleText = language === "ar" 
-      ? "جلوبابوكس | متجر إلكتروني عام بالمغرب" 
-      : "Globabox | Boutique en ligne multi-catégories au Maroc";
+      ? "GLOBABOX | أزياء وحقائب وأحذية وإكسسوارات في المغرب" 
+      : "GLOBABOX | Boutique de mode, sacs, chaussures & accessoires au Maroc";
     
     let metaDesc = language === "ar"
-      ? "تسوق منتجات متنوعة للمنزل والتكنولوجيا والحياة اليومية من جلوبابوكس، مع الدفع عند الاستلام بالمغرب."
-      : "Découvrez des produits pour la maison, les accessoires, la technologie et le quotidien au Maroc, avec paiement à la livraison.";
+      ? "اكتشف تشكيلة مختارة من الأزياء والحقائب والأحذية والإكسسوارات للنساء والرجال مع الدفع عند الاستلام في المغرب."
+      : "Découvrez une sélection de mode, sacs, chaussures et accessoires pour elle et lui. Paiement à la livraison au Maroc.";
 
     if (selectedProduct) {
       if (selectedProduct.id === "tente-dome-camping-2-3-personnes") {
@@ -955,7 +955,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
 
       {/* Header offset */}
-      <div className="h-[190px] md:h-[146px]"></div>
+      <div className="h-[210px] lg:h-[218px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
@@ -963,32 +963,34 @@ Merci de confirmer la disponibilité et la livraison.`;
           onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
       ) : (<>
         {!selectedCategory && !searchTerm && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="home-categories-title">
-            <div className="mb-5 flex items-end justify-between gap-3">
-              <h2 id="home-categories-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
-                {language==='ar'?'اكتشف أقسامنا':language==='en'?'Explore our categories':'Que trouve-t-on ici ?'}
-              </h2>
-              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">
-                {language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
-              {categories.slice(0,4).map(category=>(
-                <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
-                  className="group relative aspect-[1.18] overflow-hidden rounded-sm bg-[#f2f0ec] text-start">
-                  {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent"/>
-                  <span className="absolute inset-x-0 bottom-0 p-3 text-sm font-semibold text-white sm:p-4">{category.name[language]||category.name.fr}</span>
+          <HomeBannerSlider language={language} categories={categories}
+            onShopAll={handleScrollToCatalog}
+            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+        )}
+
+        {!selectedCategory && !searchTerm && (
+          <section className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-6 lg:px-10" aria-label="Shop by category">
+            <div className="grid grid-cols-4 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-8 lg:gap-5">
+              {[
+                {id:'sacs',fr:'Sacs',ar:'حقائب',en:'Handbags',image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=700&q=85'},
+                {id:'chaussures',fr:'Chaussures',ar:'أحذية',en:'Shoes',image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=700&q=85'},
+                {id:'sandales',fr:'Sandales',ar:'صنادل',en:'Sandals',image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=700&q=85'},
+                {id:'echarpes',fr:'Écharpes',ar:'أوشحة',en:'Scarves',image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=700&q=85'},
+                {id:'accessoires-mode',fr:'Lunettes',ar:'نظارات',en:'Sunglasses',image:'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=700&q=85'},
+                {id:'accessoires-mode',fr:'Montres',ar:'ساعات',en:'Watches',image:'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=700&q=85'},
+                {id:'portefeuilles',fr:'Portefeuilles',ar:'محافظ',en:'Wallets',image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=700&q=85'},
+                {id:'accessoires-mode',fr:'Bijoux',ar:'مجوهرات',en:'Jewelry',image:'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=700&q=85'}
+              ].map((item,index)=>(
+                <button key={item.fr} type="button" onClick={()=>{setSelectedCategory(item.id);window.requestAnimationFrame(handleScrollToCatalog);}}
+                  className="gb-category-tile group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#eee9e2] bg-[#f6f5f3] text-center transition hover:-translate-y-1 hover:border-[#c89b57] hover:shadow-lg">
+                  <span className="aspect-[1.16] w-full overflow-hidden bg-[#f5f1e9]">
+                    <img src={item.image} alt={item[language]} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>
+                  </span>
+                  <span className="flex min-h-9 items-center justify-center px-1 py-2 text-[10px] font-semibold text-[#07182b] sm:text-xs">{item[language]}</span>
                 </button>
               ))}
             </div>
           </section>
-        )}
-
-        {!selectedCategory && !searchTerm && (
-          <HomeBannerSlider language={language} categories={categories}
-            onShopAll={handleScrollToCatalog}
-            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
         )}
 
         {!selectedCategory && !searchTerm && activeProducts.some(p=>p.bestSeller) && (
@@ -1021,23 +1023,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           </section>
         )}
 
-        {!selectedCategory && !searchTerm && categories.length>4 && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="collections-title">
-            <h2 id="collections-title" className="mb-5 text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
-              {language==='ar'?'مجموعات مختارة':language==='en'?'Everyday collections':'Collections de style quotidien'}
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-              {categories.slice(4,8).map(category=>(
-                <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
-                  className="group relative aspect-[1.25] overflow-hidden bg-[#f2f0ec] text-start">
-                  {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
-                  <span className="absolute inset-0 bg-black/25 transition group-hover:bg-black/40"/>
-                  <span className="absolute inset-x-0 bottom-0 p-3 text-sm font-semibold text-white sm:p-4">{category.name[language]||category.name.fr}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+
 
         <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1440px] scroll-mt-32 px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-end justify-between gap-3">
@@ -1062,33 +1048,9 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
           )}
         </main>
-
-        {!selectedCategory && !searchTerm && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8" aria-labelledby="why-globabox-title">
-            <div className="mb-7 text-center">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#b66b24]">GLOBABOX</p>
-              <h2 id="why-globabox-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'تجربة تسوق أسهل وأكثر وضوحاً':language==='en'?'A simpler, clearer shopping experience':'Une expérience d’achat simple et claire'}</h2>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><Truck size={23}/></span>
-                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'التوصيل داخل المغرب':language==='en'?'Delivery across Morocco':'Livraison au Maroc'}</strong>
-                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'اطلب من أي مدينة مغربية، وسنوضح لك تفاصيل التوصيل عند تأكيد الطلب.':language==='en'?'Order from anywhere in Morocco; delivery details are clarified when your order is confirmed.':'Commandez depuis le Maroc ; les détails de livraison sont précisés lors de la confirmation.'}</p>
-              </div>
-              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><ShieldCheck size={23}/></span>
-                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'الدفع عند الاستلام':language==='en'?'Cash on delivery':'Paiement à la réception'}</strong>
-                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'أدِ ثمن مشترياتك عند وصول الطلب إليك.':language==='en'?'Pay for your purchase when your order is delivered.':'Réglez votre achat à la réception de votre commande.'}</p>
-              </div>
-              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><BadgeCheck size={23}/></span>
-                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'تتبع واضح للطلب':language==='en'?'Clear order tracking':'Suivi clair de commande'}</strong>
-                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'استعمل خدمة تتبع الطلب لمعرفة آخر تحديث متوفر حول طلبك.':language==='en'?'Use order tracking to check the latest available update on your purchase.':'Consultez le suivi pour connaître la dernière mise à jour disponible.'}</p>
-              </div>
-            </div>
-          </section>
-        )}
       </>)}
+
+      {!selectedCategory && !searchTerm && <TrustBadges language={language}/>}
 
       {/* 6. Professional public storefront footer */}
       <StoreFooter

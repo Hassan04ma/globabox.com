@@ -51,6 +51,8 @@ export interface Product {
   createdAt?: string;
   sizes?: string[];
   colors?: string[];
+  /** Clearly labelled, non-orderable sample item used only in isolated preview deployments. */
+  isDemo?: boolean;
 }
 
 export interface Category {
@@ -69,195 +71,14 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  {
-    id: "technologie",
-    name: { fr: "Électronique & Tech", ar: "الإلكترونيات والتكنولوجيا", en: "Electronics & Tech" },
-    image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=900&h=700&q=80",
-    description: { fr: "Accessoires électroniques et objets utiles au quotidien.", ar: "إكسسوارات إلكترونية ومنتجات تقنية للحياة اليومية.", en: "Electronics accessories and useful tech products." }
-  },
-  {
-    id: "cuisine",
-    name: { fr: "Cuisine & Repas", ar: "المطبخ والأواني", en: "Kitchen & Dining" },
-    image: "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&h=700&q=80",
-    description: { fr: "Ustensiles pratiques et accessoires pour la cuisine.", ar: "أواني وأدوات عملية للمطبخ.", en: "Practical kitchen tools and accessories." }
-  },
-  {
-    id: "beaute",
-    name: { fr: "Beauté & Bien-être", ar: "الجمال والعناية", en: "Beauty & Care" },
-    image: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=900&h=700&q=80",
-    description: { fr: "Accessoires beauté et soins du quotidien.", ar: "إكسسوارات الجمال والعناية اليومية.", en: "Beauty and daily care accessories." }
-  },
-  {
-    id: "automobile",
-    name: { fr: "Auto & Accessoires", ar: "السيارات والإكسسوارات", en: "Car Accessories" },
-    image: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=900&h=700&q=80",
-    description: { fr: "Accessoires utiles pour votre véhicule.", ar: "إكسسوارات عملية للسيارات.", en: "Useful accessories for your vehicle." }
-  },
-  {
-    id: "mode",
-    name: { fr: "Mode & Accessoires", ar: "الموضة والإكسسوارات", en: "Fashion & Accessories" },
-    image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=900&h=700&q=80",
-    description: { fr: "Accessoires, sacs et essentiels de mode.", ar: "إكسسوارات وحقائب وأغراض الموضة.", en: "Fashion accessories, bags and everyday essentials." }
-  },
-  {
-    id: "rangement",
-    name: { fr: "Maison & Rangement", ar: "المنزل والتنظيم", en: "Home & Storage" },
-    image: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=900&h=700&q=80",
-    description: { fr: "Objets pratiques pour aménager et organiser la maison.", ar: "منتجات عملية لتنظيم وتجهيز المنزل.", en: "Practical products to organize and improve your home." }
-  },
-
-  { id: 'sacs_trekking', name: {fr:'Sacs à dos Trekking',ar:'حقائب الظهر للرحلات',en:'Trekking Backpacks'},
-    image:'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&h=900&q=85', description:{fr:'Sacs à dos de randonnée et voyage.',ar:'حقائب ظهر للتخييم والرحلات والسفر.',en:'Backpacks for travel and hiking.'} },
-  {
-    id: "camping",
-    name: { fr: "Camping", ar: "التخييم", en: "Camping" },
-    image: "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Matériel de camping professionnel pour le bivouac et l'outdoor au Maroc.",
-      ar: "معدات تخييم برية احترافية للمبيت الخارجي في المغرب.",
-      en: "Professional camping gear for bivouac and outdoor adventures in Morocco."
-    }
-  },
-  {
-    id: "tentes",
-    name: { fr: "Tentes", ar: "الخيام", en: "Tents" },
-    image: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Tentes imperméables, robustes et faciles à installer de 2 à 8 personnes.",
-      ar: "خيام مقاومة للماء، متينة وسهلة التركيب لـ 2 إلى 8 أشخاص.",
-      en: "Waterproof, robust and easy to set up tents for 2 to 8 people."
-    }
-  },
-  {
-    id: "sacs_de_couchage",
-    name: { fr: "Sacs de couchage", ar: "أكياس النوم", en: "Sleeping Bags" },
-    image: "https://images.unsplash.com/photo-1515621061946-eff1c2a352bd?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Sacs de couchage chauds, compacts et confortables pour vos nuits à la belle étoile.",
-      ar: "أكياس نوم دافئة، مدمجة ومريحة لياليك تحت النجوم.",
-      en: "Warm, compact, and comfortable sleeping bags for sleeping under the stars."
-    }
-  },
-  {
-    id: "casquettes",
-    name: { fr: "Casquettes", ar: "قبعات", en: "Caps" },
-    image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Casquettes de protection solaire légères et ventilées pour vos randonnées.",
-      ar: "قبعات خفيفة ومقواة للحماية من الشمس ومناسبة للمشي الطويل.",
-      en: "Lightweight and ventilated caps for sun protection during hikes."
-    }
-  },
-  {
-    id: "chaussures",
-    name: { fr: "Chaussures", ar: "أحذية", en: "Shoes" },
-    image: "https://images.unsplash.com/photo-1520639888713-7851133b1ed0?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Chaussures de randonnée robustes et confortables pour tous types de terrains marocains.",
-      ar: "أحذية مشي متينة ومريحة لجميع أنواع التضاريس المغربية.",
-      en: "Robust and comfortable hiking shoes for all types of Moroccan terrain."
-    }
-  },
-  {
-    id: "rechauds",
-    name: { fr: "Réchauds & Cuisine", ar: "مواقد ومطابخ", en: "Stoves & Kitchen" },
-    image: "https://images.unsplash.com/photo-1598048604770-5bfa37b1cc11?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Réchauds à gaz, ustensiles de cuisine légers et accessoires en aluminium.",
-      ar: "مواقد غاز وأواني طبخ خفيفة وإكسسوارات من الألمنيوم للتخييم.",
-      en: "Gas stoves, lightweight cooking utensils, and aluminum outdoor kitchen accessories."
-    }
-  },
-  {
-    id: "tables_chaises",
-    name: { fr: "Tables & Chaises", ar: "طاولات وكراسي", en: "Tables & Chairs" },
-    image: "https://images.unsplash.com/photo-1617103996702-96ff29b1c467?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Tables pliantes légères, chaises de camping ultra compactes et pliables.",
-      ar: "طاولات قابلة للطي وكراسي تخييم مدمجة وخفيفة الوزن.",
-      en: "Lightweight folding tables and ultra-compact, foldable camping chairs."
-    }
-  },
-  {
-    id: "chasse",
-    name: { fr: "Chasse & Nature", ar: "الصيد والطبيعة", en: "Hunting & Nature" },
-    image: "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Équipement de chasse, vêtements de camouflage, jumelles et accessoires nature.",
-      ar: "معدات صيد بري، ملابس تمويه، مناظير وإكسسوارات طبيعية.",
-      en: "Hunting gear, camouflage clothing, binoculars, and wilderness accessories."
-    }
-  },
-  {
-    id: "peche",
-    name: { fr: "Pêche", ar: "صيد السمك", en: "Fishing" },
-    image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Cannes à pêche, moulinets, leurres et accessoires de pêche de qualité.",
-      ar: "قصبات صيد، بكرات، طعوم وإكسسوارات صيد ذات جودة عالية للبحار والوديان.",
-      en: "Quality fishing rods, reels, lures, and fishing accessories."
-    }
-  },
-  {
-    id: "accessoires",
-    name: { fr: "Accessoires", ar: "أكسسوارات", en: "Accessories" },
-    image: "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Accessoires indispensables d'outdoor, lampes frontales, gourdes et boussoles.",
-      ar: "ملحقات برية لا غنى عنها، مصابيح رأس، مطارات مياه وبوصلات.",
-      en: "Must-have outdoor accessories, headlamps, water bottles, and compasses."
-    }
-  },
-  {
-    id: "outdoor-tools",
-    name: { fr: "Outdoor Tools", ar: "أدوات ومعدات برية", en: "Outdoor Tools" },
-    image: "https://images.unsplash.com/photo-1540324155974-72413d906757?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Outils et équipements indispensables d'outdoor, lampes frontales, couteaux et boussoles.",
-      ar: "أدوات ومعدات ضرورية للتخييم والرحلات ومصابيح رأس.",
-      en: "Essential outdoor tools, headlamps, knives and pocket tools."
-    }
-  },
-  {
-    id: "maison",
-    name: { fr: "Maison", ar: "للمنزل", en: "Home Outdoor" },
-    image: "https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Solutions pratiques d'outdoor pour le jardin, balcon et la maison.",
-      ar: "حلول برية وخارجية عملية للحديقة والشرفة والمنزل.",
-      en: "Practical outdoor solutions for the garden, balcony, and home."
-    }
-  },
-  {
-    id: "sport_loisirs",
-    name: { fr: "Sport & Loisirs", ar: "الرياضة والترفيه", en: "Sport & Leisure" },
-    image: "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Équipements sportifs et sacs à dos résistants pour vos activités de loisirs.",
-      ar: "حقائب ظهر ومعدات رياضية متينة لأنشطتك الترفيهية والرياضية.",
-      en: "Durable sports equipment and backpacks for your leisure activities."
-    }
-  },
-  {
-    id: "moins_99",
-    name: { fr: "Moins 99 DH", ar: "أقل من 99 درهم", en: "Under 99 DH" },
-    image: "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Une sélection de gadgets et accessoires d'outdoor indispensables à moins de 99 DH.",
-      ar: "تشكيلة من الملحقات البرية والأدوات الأساسية بأقل من 99 درهم.",
-      en: "A selection of indispensable outdoor gadgets and accessories for under 99 DH."
-    }
-  },
-  {
-    id: "offres_packs",
-    name: { fr: "Offres Packs", ar: "عروض الحزم", en: "Pack Offers" },
-    image: "https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=900&h=900&q=85",
-    description: {
-      fr: "Packs économiques et combos d'équipements pour économiser au maximum.",
-      ar: "حزم ومجموعات اقتصادية لتوفير المال والحصول على التجهيز الكامل.",
-      en: "Value bundle packs and multi-item combos to maximize outdoor savings."
-    }
-  }
+  {id:'women',name:{fr:'Mode Femme',ar:'أزياء نسائية',en:'Women'},image:'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85'},
+  {id:'men',name:{fr:'Mode Homme',ar:'أزياء رجالية',en:'Men'},image:'https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&w=900&q=85'},
+  {id:'sacs',name:{fr:'Sacs & Maroquinerie',ar:'الحقائب والمنتجات الجلدية',en:'Bags & Leather'},image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85'},
+  {id:'chaussures',name:{fr:'Chaussures',ar:'الأحذية',en:'Shoes'},image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=900&q=85'},
+  {id:'sandales',name:{fr:'Sandales',ar:'الصنادل',en:'Sandals'},image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=900&q=85'},
+  {id:'echarpes',name:{fr:'Écharpes & Foulards',ar:'الأوشحة والكاشكولات',en:'Scarves & Shawls'},image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=900&q=85'},
+  {id:'accessoires-mode',name:{fr:'Accessoires',ar:'الإكسسوارات',en:'Accessories'},image:'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=900&q=85'},
+  {id:'portefeuilles',name:{fr:'Portefeuilles & Ceintures',ar:'المحافظ والأحزمة',en:'Wallets & Belts'},image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=900&q=85'}
 ];
 
 export const PRODUCTS: Product[] = [
@@ -1125,6 +946,103 @@ export const PRODUCTS: Product[] = [
     reviewsCount: 46,
     inStock: false,
     stockStatus: 'out_of_stock'
+  },
+  // Preview-only sample catalogue. Prices and products are illustrative, not real offers.
+  {
+    id:'demo-women-handbag',
+    name:{fr:'Sac à main structuré — Échantillon',ar:'حقيبة يد أنيقة — نموذج تجريبي',en:'Structured Handbag — Demo Sample'},
+    price:390,
+    description:{fr:'Produit de démonstration uniquement. Modèle, prix et disponibilité fictifs pour prévisualiser la boutique.',ar:'منتج تجريبي فقط. الموديل والثمن والتوفر افتراضيون لمعاينة المتجر.',en:'Demonstration item only. Model, price and availability are illustrative for storefront preview.'},
+    features:{fr:['Exemple de fiche produit','Options de couleur à titre indicatif'],ar:['مثال لصفحة منتج','ألوان افتراضية للعرض'],en:['Example product detail','Illustrative color options']},
+    category:'women',subcategory:'sacs-femme',tags:['demo','preview','women','handbag'],
+    image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Noir','Beige'],isDemo:true
+  },
+  {
+    id:'demo-men-crossbody-bag',
+    name:{fr:'Sac bandoulière urbain — Échantillon',ar:'حقيبة كتف عصرية — نموذج تجريبي',en:'Urban Crossbody Bag — Demo Sample'},
+    price:260,
+    description:{fr:'Produit de démonstration uniquement. Prix et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والتوفر افتراضيان.',en:'Demonstration item only. Price and availability are illustrative.'},
+    features:{fr:['Exemple de collection homme','Format quotidien'],ar:['مثال لتشكيلة الرجال','حجم للاستعمال اليومي'],en:['Men collection example','Everyday size']},
+    category:'men',subcategory:'sacs-homme',tags:['demo','preview','men','bag'],
+    image:'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Noir','Marron'],isDemo:true
+  },
+  {
+    id:'demo-leather-handbag',
+    name:{fr:'Sac cabas minimaliste — Échantillon',ar:'حقيبة كاباس بسيطة — نموذج تجريبي',en:'Minimal Tote Bag — Demo Sample'},
+    price:320,
+    description:{fr:'Produit de démonstration uniquement. Prix et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والتوفر افتراضيان.',en:'Demonstration item only. Price and availability are illustrative.'},
+    features:{fr:['Exemple de maroquinerie','Deux coloris illustratifs'],ar:['مثال للمنتجات الجلدية','لونان افتراضيان'],en:['Leather goods example','Two illustrative colors']},
+    category:'sacs',subcategory:'sacs-main',tags:['demo','preview','tote','bag'],
+    image:'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Camel','Noir'],isDemo:true
+  },
+  {
+    id:'demo-sneakers',
+    name:{fr:'Sneakers essentiels — Échantillon',ar:'حذاء رياضي يومي — نموذج تجريبي',en:'Everyday Sneakers — Demo Sample'},
+    price:450,
+    description:{fr:'Produit de démonstration uniquement. Tailles et prix fictifs.',ar:'منتج تجريبي فقط. المقاسات والأثمنة افتراضية.',en:'Demonstration item only. Sizes and price are illustrative.'},
+    features:{fr:['Exemple de sélection chaussures','Pointures de démonstration'],ar:['مثال لقسم الأحذية','مقاسات للعرض فقط'],en:['Footwear catalogue example','Demo size range']},
+    category:'chaussures',subcategory:'baskets',tags:['demo','preview','sneakers'],
+    image:'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:['38','39','40','41','42','43'],colors:['Rouge','Noir'],isDemo:true
+  },
+  {
+    id:'demo-sandals',
+    name:{fr:'Sandales confort — Échantillon',ar:'صنادل مريحة — نموذج تجريبي',en:'Comfort Sandals — Demo Sample'},
+    price:290,
+    description:{fr:'Produit de démonstration uniquement. Prix, tailles et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والمقاسات والتوفر افتراضية.',en:'Demonstration item only. Price, sizes and availability are illustrative.'},
+    features:{fr:['Exemple de catégorie sandales','Pointures indicatives'],ar:['مثال لقسم الصنادل','مقاسات افتراضية'],en:['Sandals category example','Illustrative size range']},
+    category:'sandales',subcategory:'sandales-femme',tags:['demo','preview','sandals'],
+    image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:['36','37','38','39','40'],colors:['Beige','Noir'],isDemo:true
+  },
+  {
+    id:'demo-scarf',
+    name:{fr:'Foulard doux — Échantillon',ar:'وشاح ناعم — نموذج تجريبي',en:'Soft Scarf — Demo Sample'},
+    price:150,
+    description:{fr:'Produit de démonstration uniquement. Prix et matière à confirmer.',ar:'منتج تجريبي فقط. الثمن والخامة يحتاجان إلى التأكيد.',en:'Demonstration item only. Price and material require confirmation.'},
+    features:{fr:['Exemple de foulard et châle','Coloris illustratifs'],ar:['مثال للفولار والشال','ألوان افتراضية'],en:['Scarf and shawl example','Illustrative colors']},
+    category:'echarpes',subcategory:'foulards',tags:['demo','preview','scarf','shawl'],
+    image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Crème','Camel','Noir'],isDemo:true
+  },
+  {
+    id:'demo-fashion-accessories',
+    name:{fr:'Lunettes & accessoires — Échantillon',ar:'نظارات وإكسسوارات — نموذج تجريبي',en:'Eyewear & Accessories — Demo Sample'},
+    price:220,
+    description:{fr:'Produit de démonstration uniquement. Prix et références fictifs.',ar:'منتج تجريبي فقط. الثمن والموديل افتراضيان.',en:'Demonstration item only. Price and references are illustrative.'},
+    features:{fr:['Exemple de rubrique accessoires','Fiche produit multilingue'],ar:['مثال لقسم الإكسسوارات','صفحة منتج بثلاث لغات'],en:['Accessories category example','Three-language product page']},
+    category:'accessoires-mode',subcategory:'lunettes',tags:['demo','preview','accessories'],
+    image:'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Noir','Tortoise'],isDemo:true
+  },
+  {
+    id:'demo-wallet',
+    name:{fr:'Portefeuille compact — Échantillon',ar:'محفظة صغيرة — نموذج تجريبي',en:'Compact Wallet — Demo Sample'},
+    price:180,
+    description:{fr:'Produit de démonstration uniquement. Prix et disponibilité fictifs.',ar:'منتج تجريبي فقط. الثمن والتوفر افتراضيان.',en:'Demonstration item only. Price and availability are illustrative.'},
+    features:{fr:['Exemple de petite maroquinerie','Coloris illustratifs'],ar:['مثال للمحافظ','ألوان افتراضية'],en:['Small leather goods example','Illustrative colors']},
+    category:'portefeuilles',subcategory:'portefeuilles',tags:['demo','preview','wallet'],
+    image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=1000&q=85',
+    images:['https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=1000&q=85'],
+    additionalImages:[],rating:0,reviewsCount:0,inStock:true,stockStatus:'in_stock',isActive:true,
+    sizes:[],colors:['Marron','Noir'],isDemo:true
   }
 ];
 

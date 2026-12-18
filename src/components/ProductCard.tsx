@@ -32,6 +32,7 @@ export default function ProductCard({ product, language, onViewDetails }: Produc
             language={language} className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.045]"
             containerClassName="h-full w-full"/>
         </div>
+        {product.isDemo && <span className="absolute start-3 bottom-3 rounded-full bg-[#191817] px-2.5 py-1 text-[9px] font-bold tracking-wide text-[#f5e6d0]">DEMO · EXAMPLE</span>}
         {discountPercent > 0 && <span className="absolute start-3 top-3 rounded-full bg-[#b94735] px-3 py-1.5 text-[10px] font-black tracking-wide text-white shadow-sm">-{discountPercent}%</span>}
         <span className="absolute bottom-3 end-3 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-white/95 text-[#282522] opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><ArrowUpRight size={17}/></span>
       </button>

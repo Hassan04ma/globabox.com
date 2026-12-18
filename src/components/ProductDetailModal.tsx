@@ -210,6 +210,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           </button>
         </div>
 
+        {product.isDemo && <div className="mx-4 mt-3 rounded-xl border border-[#c5a77d] bg-[#f7f2e9] px-4 py-3 text-sm font-semibold text-[#6f5838] sm:mx-6 lg:mx-8">{language==='ar'?'هذا منتج تجريبي للمعاينة فقط. الثمن والمقاسات والتوفر افتراضية، والطلب معطل في نسخة التجربة.':language==='en'?'Preview sample only. Price, sizes and availability are illustrative; checkout is disabled in this preview.':'Produit de démonstration uniquement. Prix, tailles et disponibilité indicatifs ; commande désactivée sur cette prévisualisation.'}</div>}
         {/* Modal Body Container */}
         <div className="p-4 sm:p-6 lg:p-8 overflow-visible flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-6 lg:gap-10">
           
