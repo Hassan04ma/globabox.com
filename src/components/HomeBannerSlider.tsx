@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Language, Category } from '../types';
+import { STORE_DEPARTMENTS } from '../storefrontDepartments';
 
 interface Props {
   language: Language;
@@ -9,7 +10,7 @@ interface Props {
 }
 
 export default function HomeBannerSlider({language,categories,onShopAll,onSelectDepartment}:Props) {
-  const slides = categories.filter(category=>category.image).slice(0,4);
+  const slides = STORE_DEPARTMENTS.filter(category=>category.image).slice(0,6);
   const [active,setActive] = useState(0);
   useEffect(()=>{
     if(slides.length<2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -17,8 +18,8 @@ export default function HomeBannerSlider({language,categories,onShopAll,onSelect
     return ()=>window.clearInterval(timer);
   },[slides.length]);
   const slide=slides[active];
-  const title=language==='ar'?'اكتشف اختيارات GLOBABOX':language==='en'?'Discover GLOBABOX picks':'L’art du quotidien commence ici.';
-  const subtitle=language==='ar'?'منتجات مختارة لتسهيل تفاصيل حياتك اليومية.':language==='en'?'Useful finds for the moments that make up everyday life.':'Des idées utiles pour rendre votre quotidien plus simple.';
+  const title=language==='ar'?'اكتشف عالم GLOBABOX للأناقة':language==='en'?'Discover GLOBABOX fashion':'L’élégance commence ici.';
+  const subtitle=language==='ar'?'حقائب وأحذية وإكسسوارات مختارة للنساء والرجال.':language==='en'?'Curated bags, shoes and accessories for her and him.':'Des pièces choisies pour affirmer votre style.';
   return (
     <section className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6 lg:px-8" aria-label="GLOBABOX">
       <div className="relative h-[176px] overflow-hidden bg-[#eeeae4] sm:h-[210px] lg:h-[245px]">
