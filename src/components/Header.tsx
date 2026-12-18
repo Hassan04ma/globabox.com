@@ -1,6 +1,7 @@
 import { Search, ShoppingCart, Truck, Phone, PackageCheck } from 'lucide-react';
 import type { Language, CartItem, Category } from '../types';
 import { ORDER_SUPPORT_NUMBER } from '../data';
+import { STORE_DEPARTMENTS } from '../storefrontDepartments';
 
 interface HeaderProps {
   language: Language;
@@ -16,9 +17,9 @@ interface HeaderProps {
 }
 
 const copy = {
- fr:{delivery:'Livraison au Maroc · Paiement à la réception',search:'Rechercher un produit...',track:'Suivre ma commande',cart:'Mon panier',all:'Tous les produits'},
- ar:{delivery:'التوصيل داخل المغرب · الدفع عند الاستلام',search:'قلب على شي منتج...',track:'تتبع طلبي',cart:'سلة التسوق',all:'جميع المنتجات'},
- en:{delivery:'Delivery in Morocco · Cash on delivery',search:'Search products...',track:'Track order',cart:'My cart',all:'All products'}
+ fr:{delivery:'Mode & accessoires pour elle et lui · Livraison au Maroc',search:'Rechercher un produit...',track:'Suivre ma commande',cart:'Mon panier',all:'Tous les produits'},
+ ar:{delivery:'أناقة للنساء والرجال · التوصيل داخل المغرب',search:'قلب على شي منتج...',track:'تتبع طلبي',cart:'سلة التسوق',all:'جميع المنتجات'},
+ en:{delivery:'Fashion for her & him · Delivery across Morocco',search:'Search products...',track:'Track order',cart:'My cart',all:'All products'}
 } as const;
 
 export default function Header({language,setLanguage,searchTerm,onSearchChange,setSelectedCategory,cart,setIsCartOpen,onOpenTracking,categories=[]}:HeaderProps){
@@ -60,7 +61,7 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
     </div>
     <nav aria-label="Store categories" className="flex w-full items-center justify-start gap-5 overflow-x-auto border-t border-[#f0ece6] bg-[#fffdfa] px-4 py-2.5 text-[11px] font-semibold text-[#51483e] no-scrollbar sm:justify-center sm:gap-7 sm:px-5 sm:text-xs">
       <button type="button" onClick={all} className="whitespace-nowrap text-[#a65e20] transition hover:text-[#202020]">{c.all}</button>
-      {categories.slice(0,8).map(category=><button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(()=>document.getElementById('product-catalog')?.scrollIntoView({behavior:'smooth',block:'start'}));}} className="whitespace-nowrap transition hover:text-[#a65e20]">{category.name[language]||category.name.fr}</button>)}
+      {STORE_DEPARTMENTS.map(category=><button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(()=>document.getElementById('product-catalog')?.scrollIntoView({behavior:'smooth',block:'start'}));}} className="whitespace-nowrap transition hover:text-[#a65e20]">{category.name[language]||category.name.fr}</button>)}
     </nav>
   </header>;
 }
