@@ -124,3 +124,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #product-catalog .group button[class*="bg-[#202020]"]:hover{background:#536a80}
 @media(max-width:767px){.gb-fashion-hero{padding-top:10px}.gb-fashion-nav{justify-content:flex-start}#product-catalog{scroll-margin-top:170px}}
 @media(prefers-reduced-motion:reduce){.gb-fashion-hero *{transition:none!important}}
+
+
+/* Gentle editorial motion: each campaign image glides like a product showcase. */
+@keyframes gb-fashion-image-drift {
+  0% { transform: scale(1.025) translate3d(0, 0, 0); }
+  50% { transform: scale(1.085) translate3d(-1.1%, -.35%, 0); }
+  100% { transform: scale(1.025) translate3d(0, 0, 0); }
+}
+@keyframes gb-fashion-copy-rise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.gb-fashion-hero-image.is-active { animation: gb-fashion-image-drift 8s ease-in-out both; }
+.gb-fashion-hero-copy { animation: gb-fashion-copy-rise .7s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gb-fashion-hero-image.is-active, .gb-fashion-hero-copy { animation: none !important; }
+}
