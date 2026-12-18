@@ -973,7 +973,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
-              {categories.slice(0,4).map(category=>(
+              {STORE_DEPARTMENTS.slice(0,4).map(category=>(
                 <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
                   className="group relative aspect-[1.18] overflow-hidden rounded-sm bg-[#f2f0ec] text-start">
                   {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
