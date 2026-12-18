@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Language, Category } from '../types';
-import { STORE_DEPARTMENTS } from '../storefrontDepartments';
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 interface Props{language:Language;categories:Category[];onShopAll:()=>void;onSelectDepartment:(id:string)=>void;}
 const campaigns=[
