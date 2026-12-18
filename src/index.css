@@ -112,3 +112,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .gb-hero-veil{background:linear-gradient(90deg,#F7F3ED 0%,rgba(247,243,237,.9) 20%,rgba(247,243,237,.55) 34%,rgba(247,243,237,0) 50%)}
   .gb-hero-veil.is-rtl{background:linear-gradient(270deg,#F7F3ED 0%,rgba(247,243,237,.9) 20%,rgba(247,243,237,.55) 34%,rgba(247,243,237,0) 50%)}
 }
+
+/* ── 3D: turning category carousel ───────────────────────────── */
+.gb-showcase-stage { perspective: 1600px; perspective-origin: 50% 35%; display: flex; align-items: center; justify-content: center; }
+.gb-showcase-ring { position: relative; transform-style: preserve-3d; animation: gb-ring-spin 42s linear infinite; margin: 0; padding: 0; list-style: none; }
+.gb-showcase-stage:hover .gb-showcase-ring, .gb-showcase-ring:focus-within { animation-play-state: paused; }
+.gb-showcase-card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+@keyframes gb-ring-spin { from { transform: translateZ(-40px) rotateX(-6deg) rotateY(0deg); } to { transform: translateZ(-40px) rotateX(-6deg) rotateY(-360deg); } }
+
+/* ── 3D: tilt on category tiles (follows the pointer) ────────── */
+.gb-tilt { transform: perspective(700px) rotateX(var(--gb-rx, 0deg)) rotateY(var(--gb-ry, 0deg)) translateZ(0); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; will-change: transform; }
+.gb-tilt:hover { box-shadow: 0 18px 34px rgba(89,72,59,.16); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-showcase-ring { animation: none; }
+  .gb-tilt { transform: none !important; }
+}

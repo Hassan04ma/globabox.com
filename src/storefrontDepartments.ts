@@ -17,7 +17,7 @@ export const STORE_DEPARTMENTS: Category[] = [
   { id:'sandales', name:{fr:'Sandales',ar:'الصنادل',en:'Sandals'}, image:pex(26965817) },
   { id:'echarpes', name:{fr:'Foulards',ar:'الأوشحة والفولارات',en:'Scarves'}, image:pex(17740560) },
   { id:'lunettes', name:{fr:'Lunettes',ar:'النظارات',en:'Eyewear'}, image:pex(36312853) },
-  { id:'montres', name:{fr:'Montres',ar:'الساعات',en:'Watches'}, image:pex(1136589) },
+  { id:'montres', name:{fr:'Montres',ar:'الساعات',en:'Watches'}, image:pex(16189380) },
   { id:'portefeuilles', name:{fr:'Portefeuilles',ar:'المحافظ',en:'Wallets'}, image:pex(23371092) },
   { id:'bijoux', name:{fr:'Bijoux',ar:'المجوهرات',en:'Jewelry'}, image:pex(29502931) },
   { id:'parfums', name:{fr:'Parfums',ar:'العطور',en:'Fragrances'}, image:pex(34089130) },
@@ -27,7 +27,7 @@ export const STORE_DEPARTMENTS: Category[] = [
 /** Focal point of each category photo in the square tiles (CSS object-position + zoom). */
 export const CATEGORY_IMAGE_FOCUS: Record<string,{position:string;zoom?:number}> = {
   echarpes: { position: '78% 22%', zoom: 1.7 },
-  montres: { position: '72% 50%', zoom: 1.25 },
+  montres: { position: '50% 60%', zoom: 1.45 },
   parfums: { position: '8% 80%', zoom: 1.1 }
 };
 

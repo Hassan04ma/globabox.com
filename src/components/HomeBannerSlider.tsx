@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { bannerSrcSet } from '../utils/responsiveImage';
 import type { Language, Category } from '../types';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DEFAULT_HOME_SLIDES, type HomeSlide } from '../storefrontSettings';
@@ -27,7 +28,7 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
     const isActive=active===index;
     return <div key={item.id} role="group" aria-roledescription="slide" aria-label={(index+1)+' / '+total} aria-hidden={!isActive}
       className={'absolute inset-0 transition-opacity duration-700 '+(isActive?'opacity-100':'pointer-events-none opacity-0')}>
-     <img src={item.image} alt={item.alt} style={{objectPosition:item.position,...(item.mirror?{scale:'-1 1'}:{})}} decoding="async"
+     <img src={item.image} srcSet={bannerSrcSet(item.image)} sizes="100vw" alt={item.alt} style={{objectPosition:item.position,...(item.mirror?{scale:'-1 1'}:{})}} decoding="async"
       fetchPriority={index===0?'high':'auto'} loading={index===0?'eager':'lazy'}
       className={'gb-fashion-hero-image absolute inset-0 h-full w-full object-cover '+(isActive?'is-active':'')}/>
      {/* Copy always sits on the left, over the calm part of the photo, in every language. */}

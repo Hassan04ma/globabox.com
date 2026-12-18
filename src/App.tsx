@@ -53,6 +53,9 @@ import FreeDeliverySection from './components/FreeDeliverySection';
 import WhyChooseGlobabox from './components/WhyChooseGlobabox';
 import CustomerReviews from './components/CustomerReviews';
 import FAQSection from './components/FAQSection';
+import CampaignFilm from './components/CampaignFilm';
+import Showcase3D from './components/Showcase3D';
+import { squareSrc, squareSrcSet } from './utils/responsiveImage';
 import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
 import FloatingPersuasionWidget from './components/FloatingPersuasionWidget';
 import ProductFilters from './components/ProductFilters';
@@ -949,6 +952,24 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   const totalCartItems = cart.reduce((acc, item) => acc + item.quantity, 0);
   const isHome = !selectedCategory && !searchTerm && !showWishlist;
+  useEffect(()=>{
+    if(typeof window==='undefined'||!window.matchMedia?.('(hover: hover)').matches)return;
+    const move=(e:PointerEvent)=>{
+      const el=(e.target as HTMLElement|null)?.closest?.('.gb-tilt') as HTMLElement|null;
+      if(!el)return;
+      const r=el.getBoundingClientRect();
+      const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+      el.style.setProperty('--gb-ry',(x*14).toFixed(2)+'deg');
+      el.style.setProperty('--gb-rx',(-y*14).toFixed(2)+'deg');
+    };
+    const out=(e:PointerEvent)=>{
+      const el=(e.target as HTMLElement|null)?.closest?.('.gb-tilt') as HTMLElement|null;
+      if(el&&!el.contains(e.relatedTarget as Node)){el.style.setProperty('--gb-ry','0deg');el.style.setProperty('--gb-rx','0deg');}
+    };
+    document.addEventListener('pointermove',move,{passive:true});
+    document.addEventListener('pointerout',out,{passive:true});
+    return()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerout',out);};
+  },[]);
   
   const activeCategoryObj = STORE_DEPARTMENTS.find(cat => cat.id === selectedCategory) || categories.find(cat => cat.id === selectedCategory);
   const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
@@ -995,9 +1016,9 @@ Merci de confirmer la disponibilité et la livraison.`;
                 return (
                   <li key={id} className="min-w-0">
                     <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
-                      className="gb-category-tile group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center transition hover:-translate-y-0.5 hover:border-[#B89455] hover:shadow-[0_10px_24px_rgba(89,72,59,.10)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
+                      className="gb-category-tile gb-tilt group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
                       <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
-                        <img src={item.image} alt="" loading="lazy" decoding="async" width="300" height="300" style={focus?{objectPosition:focus.position,transform:focus.zoom?`scale(${focus.zoom})`:undefined}:undefined} className="h-full w-full object-cover transition duration-500 group-hover:brightness-105"/>
+                        <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="lazy" decoding="async" width="300" height="300" style={focus?{objectPosition:focus.position,transform:focus.zoom?`scale(${focus.zoom})`:undefined}:undefined} className="h-full w-full object-cover transition duration-500 group-hover:brightness-105"/>
                       </span>
                       <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[11px] font-semibold text-[#59483B] sm:text-[13px]">{label}</span>
                     </button>
@@ -1012,6 +1033,17 @@ Merci de confirmer la disponibilité et la livraison.`;
           <HomeBannerSlider language={language} categories={categories} slides={storefront.slides}
             onShopAll={handleScrollToCatalog}
             onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+        )}
+
+        {isHome && (
+          <Showcase3D language={language}
+            items={HOME_CATEGORY_IDS.filter(id=>categories.find(c=>c.id===id)?.isActive!==false).map(id=>{
+              const fallback=STORE_DEPARTMENTS.find(d=>d.id===id)!;
+              const live=categories.find(c=>c.id===id);
+              const focus=CATEGORY_IMAGE_FOCUS[id];
+              return {id,label:departmentLabel(id,live?.name,language),image:departmentImage(id,live?.image)||fallback.image,position:focus?.position,zoom:focus?.zoom};
+            })}
+            onSelect={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
         )}
 
         {isHome && activeProducts.some(p=>p.bestSeller) && (
@@ -1071,6 +1103,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         </main>
       </>)}
 
+      {isHome && !infoPage && <CampaignFilm language={language} onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>}
       {isHome && !infoPage && <TrustBadges language={language}/>}
       {isHome && !infoPage && <FAQSection language={language}/>}
 
