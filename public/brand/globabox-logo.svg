@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 112" role="img" aria-labelledby="title desc">
-  <title id="title">GLOBABOX</title><desc id="desc">Premium charcoal and champagne GLOBABOX fashion wordmark</desc>
-  <rect x="4" y="5" width="100" height="100" rx="28" fill="#191817"/>
-  <path d="M77 35c-7-8-15-12-25-12-19 0-33 14-33 32s14 32 33 32c11 0 21-4 27-11V57H52" fill="none" stroke="#fffdfa" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="67" y="57" width="16" height="16" rx="3" fill="#c5a77d"/>
-  <text x="124" y="62" font-family="DM Sans,Arial,Helvetica,sans-serif" font-size="48" font-weight="800" letter-spacing="-1.8" fill="#191817">GLOBA<tspan fill="#b69a70">BOX</tspan></text>
-  <text x="127" y="87" font-family="DM Sans,Arial,Helvetica,sans-serif" font-size="12" font-weight="650" letter-spacing="3.1" fill="#8d7654">FASHION &amp; ACCESSORIES</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 132" role="img" aria-labelledby="title desc">
+  <title id="title">GLOBABOX</title>
+  <desc id="desc">GLOBABOX — Maison de mode et accessoires. Minimal premium monogram and wordmark.</desc>
+  <g transform="translate(5 5)">
+    <circle cx="61" cy="61" r="55" fill="none" stroke="#17283b" stroke-width="2"/>
+    <circle cx="61" cy="61" r="48" fill="none" stroke="#c7d0d9" stroke-width="1"/>
+    <path d="M82 39.5C75 30 65 25 53 25 33 25 19 40 19 61s14 36 34 36c13 0 23-5 30-14V58H55" fill="none" stroke="#17283b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M73 58h10v10H73z" fill="#8b9cac"/>
+    <path d="M61 5v7M61 110v7M5 61h7M110 61h7" stroke="#8b9cac" stroke-width="1.5"/>
+  </g>
+  <text x="145" y="77" font-family="'Playfair Display',Georgia,serif" font-size="61" font-weight="600" letter-spacing="1.4" fill="#17283b">GLOBABOX</text>
+  <path d="M148 91h425" stroke="#d6dee5" stroke-width="1"/>
+  <text x="149" y="113" font-family="'DM Sans',Arial,sans-serif" font-size="11" font-weight="600" letter-spacing="4.1" fill="#718397">MODE  ·  ACCESSOIRES</text>
 </svg>
