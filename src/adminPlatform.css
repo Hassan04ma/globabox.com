@@ -2,12 +2,12 @@
 /* GLOBABOX Commerce Console — coherent admin design layer.
    Isolated under .gb-admin-platform so storefront components remain unchanged. */
 .gb-admin-platform{
- --gb-green:#174d40;--gb-ink:#243436;--gb-surface:#ffffff;--gb-line:#e2e8e7;
+ --gb-green:#59483B;--gb-ink:#59483B;--gb-surface:#ffffff;--gb-line:#e8dfd1;
  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
  letter-spacing:-.005em;
  -webkit-font-smoothing:antialiased;
 }
-.gb-admin-platform *{scrollbar-color:#c9d8d0 transparent;scrollbar-width:thin;}
+.gb-admin-platform *{scrollbar-color:#e8dfd1 transparent;scrollbar-width:thin;}
 .gb-admin-platform .gb-admin-side-scroll{scrollbar-color:#536e6a transparent;}
 .gb-admin-platform main > div > div{max-width:100%;}
 .gb-admin-platform main .space-y-6 > section,
@@ -20,10 +20,10 @@
 .gb-admin-platform main a:focus-visible,
 .gb-admin-platform header button:focus-visible,
 .gb-admin-platform aside button:focus-visible{
- outline:3px solid #94d2b0;outline-offset:2px;
+ outline:3px solid #B89455;outline-offset:2px;
 }
 .gb-admin-platform main table th{font-weight:750;text-transform:none;letter-spacing:.01em;}
-.gb-admin-platform main table tr:hover td{background-color:#f7faf8;}
+.gb-admin-platform main table tr:hover td{background-color:#F7F3ED;}
 .gb-admin-platform main details>summary{list-style:none;user-select:none;}
 .gb-admin-platform main details>summary::-webkit-details-marker{display:none;}
 .gb-admin-platform main details[open]>summary{border-bottom:1px solid #e8edeb;padding-bottom:12px;margin-bottom:12px;}
@@ -40,11 +40,11 @@
 
 /* Admin workspace refresh — consistent surfaces, typography and responsive rhythm. */
 .gb-admin-platform{
- --gb-admin-bg:#f4f6f5;
+ --gb-admin-bg:#F7F3ED;
  --gb-admin-card:#fff;
- --gb-admin-border:#e3eae5;
- --gb-admin-text:#19372d;
- --gb-admin-muted:#718279;
+ --gb-admin-border:#e8dfd1;
+ --gb-admin-text:#59483B;
+ --gb-admin-muted:#7d6c5e;
  background:var(--gb-admin-bg);
  color:var(--gb-admin-text);
 }
@@ -58,7 +58,7 @@
 .gb-admin-platform main > div > .space-y-5 > section{
  border-color:var(--gb-admin-border);
  border-radius:18px;
- box-shadow:0 2px 8px rgba(22,55,39,.035);
+ box-shadow:0 2px 8px rgba(89,72,59,.04);
 }
 .gb-admin-platform main h2,
 .gb-admin-platform main h3,
@@ -81,7 +81,7 @@
  position:sticky;
  top:0;
  z-index:2;
- background:#f5f8f5;
+ background:#F7F3ED;
 }
 .gb-admin-platform main table tbody tr:last-child td:first-child{border-bottom-left-radius:12px;}
 .gb-admin-platform main table tbody tr:last-child td:last-child{border-bottom-right-radius:12px;}
@@ -106,163 +106,26 @@
 }
 
 
-/* AMEEX-inspired commerce workspace: consistent visual language across every admin tab. */
+/* GLOBABOX final premium release — white, ivory and champagne-gold admin identity. */
 .gb-admin-platform{
- --gb-green:#ed6b2f;
- --gb-ink:#263b52;
- --gb-surface:#fff;
- --gb-line:#dfe5ec;
- --gb-admin-bg:#f3f5f8;
- --gb-admin-card:#fff;
- --gb-admin-border:#dfe5ec;
- --gb-admin-text:#263b52;
- --gb-admin-muted:#78879a;
- background:#f3f5f8;
- color:#263b52;
- font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+ --gb-admin-bg:#F7F3ED;--gb-admin-card:#fff;--gb-admin-border:#e8dfd1;
+ --gb-admin-text:#59483B;--gb-admin-muted:#7d6c5e;
+ font-family:"Inter",ui-sans-serif,system-ui,sans-serif;
+ background:var(--gb-admin-bg);color:var(--gb-admin-text);
 }
-.gb-admin-platform main{background:#f3f5f8!important;}
-.gb-admin-platform main > div{padding:20px clamp(14px,2vw,30px) 40px;}
-.gb-admin-platform main [class*="rounded-"][class*="border"]{
- border-color:#dfe5ec;
-}
-.gb-admin-platform main [class*="shadow-"]{box-shadow:0 2px 8px rgba(38,59,82,.045);}
-.gb-admin-platform main h1,.gb-admin-platform main h2,.gb-admin-platform main h3,.gb-admin-platform main h4{
- color:#263b52;
- letter-spacing:-.025em;
-}
-.gb-admin-platform main button[class*="bg-[#104d43]"],
-.gb-admin-platform main button[class*="bg-[#174d3d]"],
-.gb-admin-platform main button[class*="bg-[#195c41]"],
-.gb-admin-platform main button[class*="bg-[#104d43]"]:hover{
- background-color:#ed6b2f;
- color:#fff;
-}
-.gb-admin-platform main button[class*="text-[#104d43]"],
-.gb-admin-platform main button[class*="text-[#31584a]"],
-.gb-admin-platform main a[class*="text-[#104d43]"]{color:#d95f27;}
+.gb-admin-platform[dir="rtl"],.gb-admin-platform [dir="rtl"]{font-family:"Cairo","Inter",sans-serif;}
+.gb-admin-platform *{scrollbar-color:#d9ccb8 transparent;}
+.gb-admin-platform main button:focus-visible,.gb-admin-platform main a:focus-visible,
+.gb-admin-platform header button:focus-visible,.gb-admin-platform aside button:focus-visible{outline:3px solid rgba(184,148,85,.55);outline-offset:2px;}
+.gb-admin-platform main table tr:hover td{background-color:#fbf8f3;}
+.gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+.gb-admin-platform main textarea:focus,.gb-admin-platform main select:focus{border-color:#B89455;box-shadow:0 0 0 3px rgba(184,148,85,.15);}
+.gb-admin-platform main > div > .space-y-6 > section,.gb-admin-platform main > div > .space-y-5 > section{border-color:var(--gb-admin-border);}
+.gb-admin-platform > aside{background:#fff;}
+.gb-admin-platform header{background:#fff;border-color:#e8dfd1;}
+.gb-admin-platform main{background:#F7F3ED;}
+.gb-admin-platform main h1,.gb-admin-platform main h2,.gb-admin-platform main h3,.gb-admin-platform main h4{color:#59483B;}
+.gb-admin-platform main table thead th{background:#F7F3ED;color:#7d6c5e;border-bottom:1px solid #e8dfd1;}
 .gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),
-.gb-admin-platform main textarea,.gb-admin-platform main select{
- border-color:#d8e0e9;
- border-radius:9px;
- background-color:#fff;
- color:#263b52;
-}
-.gb-admin-platform main input:focus,.gb-admin-platform main textarea:focus,.gb-admin-platform main select:focus{
- border-color:#ed9b73;
- outline-color:#f4c3a9;
-}
-.gb-admin-platform main table{border-collapse:separate;border-spacing:0;}
-.gb-admin-platform main table thead th{
- position:sticky;top:0;z-index:2;
- background:#f5f7fa;color:#607187;
- border-bottom:1px solid #dfe5ec;
-}
-.gb-admin-platform main table tbody tr:hover td{background:#fff8f4;}
-.gb-admin-platform main [class*="bg-[#104d43]"],
-.gb-admin-platform main [class*="bg-[#174d3d]"]{background-color:#ed6b2f;}
-.gb-admin-platform main [class*="text-[#193e38]"],
-.gb-admin-platform main [class*="text-[#1c3832]"]{color:#263b52;}
-.gb-admin-platform main [class*="border-[#e0e8e5]"],
-.gb-admin-platform main [class*="border-[#e0e7e3]"],
-.gb-admin-platform main [class*="border-[#dce6df]"]{border-color:#dfe5ec;}
-.gb-admin-platform main [class*="bg-[#eaf5ef]"],
-.gb-admin-platform main [class*="bg-[#eff7f1]"]{background-color:#fff1e9;}
-.gb-admin-platform main [class*="text-[#327960]"],
-.gb-admin-platform main [class*="text-[#38866e]"]{color:#d95f27;}
-.gb-admin-platform main button:focus-visible,
-.gb-admin-platform main a:focus-visible,
-.gb-admin-platform header button:focus-visible,
-.gb-admin-platform aside button:focus-visible{outline:3px solid #f4b18e;outline-offset:2px;}
-@media(max-width:767px){
- .gb-admin-platform main > div{padding:14px 12px 28px;}
- .gb-admin-platform main table{min-width:680px;}
- .gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),
- .gb-admin-platform main select{min-height:42px;}
-}
-
-
-/* Final AMEEX dashboard alignment: orange icon rail, white navigation,
-   navy typography, pale workspace and clean white data surfaces. */
-.gb-admin-platform{
- --gb-green:#ed6b2f;
- --gb-ink:#263b52;
- --gb-surface:#fff;
- --gb-line:#dfe5ec;
- --gb-admin-bg:#f3f5f8;
- --gb-admin-card:#fff;
- --gb-admin-border:#dfe5ec;
- --gb-admin-text:#263b52;
- --gb-admin-muted:#78879a;
- background:#f3f5f8!important;
- color:#263b52!important;
-}
-.gb-admin-platform > aside{border-right:1px solid #dfe5ec;background:#fff;}
-.gb-admin-platform header{min-height:72px;border-color:#dfe5ec;background:#fff;}
-.gb-admin-platform main{background:#f3f5f8!important;}
-.gb-admin-platform main > div{padding:20px clamp(14px,2vw,30px) 40px;}
-.gb-admin-platform main [class*="bg-[#104d43]"],
-.gb-admin-platform main [class*="bg-[#174d3d]"],
-.gb-admin-platform main [class*="bg-[#195c41]"],
-.gb-admin-platform main [class*="bg-[#174d40]"]{
- background-color:#ed6b2f!important;color:#fff!important;
-}
-.gb-admin-platform main [class*="text-[#104d43]"],
-.gb-admin-platform main [class*="text-[#174d3d]"],
-.gb-admin-platform main [class*="text-[#315b49]"],
-.gb-admin-platform main [class*="text-[#31584a]"],
-.gb-admin-platform main [class*="text-[#193e38]"],
-.gb-admin-platform main [class*="text-[#1c3832]"]{color:#263b52!important;}
-.gb-admin-platform main [class*="bg-[#eaf5ef]"],
-.gb-admin-platform main [class*="bg-[#eff7f1]"],
-.gb-admin-platform main [class*="bg-[#eaf6ed]"]{background-color:#fff1e9!important;}
-.gb-admin-platform main [class*="border-[#e0e8e5]"],
-.gb-admin-platform main [class*="border-[#e0e7e3]"],
-.gb-admin-platform main [class*="border-[#dce6df]"]{border-color:#dfe5ec!important;}
-.gb-admin-platform main [class*="rounded-"][class*="border"]{border-color:#dfe5ec;}
-.gb-admin-platform main [class*="shadow-"]{box-shadow:0 2px 8px rgba(38,59,82,.045);}
-.gb-admin-platform main table thead th{background:#f5f7fa;color:#607187;border-color:#dfe5ec;}
-.gb-admin-platform main table tbody tr:hover td{background:#fff8f4;}
-.gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),
-.gb-admin-platform main textarea,.gb-admin-platform main select{
- border-color:#d8e0e9;border-radius:9px;background:#fff;color:#263b52;
-}
-.gb-admin-platform main button:focus-visible,
-.gb-admin-platform main a:focus-visible,
-.gb-admin-platform header button:focus-visible,
-.gb-admin-platform aside button:focus-visible{outline:3px solid #f4b18e;outline-offset:2px;}
-@media(max-width:1023px){
- .gb-admin-platform > aside{display:none;}
-}
-
-/* Premium cool-slate admin console — aligned with the public fashion identity */
-.gb-admin-platform{
- --gb-green:#263b52;--gb-ink:#17283b;--gb-surface:#fff;--gb-line:#dfe5eb;
- --gb-admin-bg:#f2f5f8;--gb-admin-card:#fff;--gb-admin-border:#e0e6ec;
- --gb-admin-text:#263b52;--gb-admin-muted:#778696;
- background:#f2f5f8!important;color:#263b52!important;
- font-family:"DM Sans",Inter,ui-sans-serif,system-ui,sans-serif;
-}
-.gb-admin-platform aside > div > div:first-child{background:#17283b!important}
-.gb-admin-platform aside > div > div:first-child button[aria-current="page"]{background:#fff!important;color:#17283b!important}
-.gb-admin-platform aside > div > div:first-child button:not([aria-current="page"]){color:#e8edf2!important}
-.gb-admin-platform aside > div > div:first-child button:not([aria-current="page"]):hover{background:#31475e!important}
-.gb-admin-platform aside nav button[aria-current="page"]{background:#eaf0f5!important;color:#263b52!important}
-.gb-admin-platform aside nav button[aria-current="page"] span:last-child{background:#263b52!important;color:#fff!important}
-.gb-admin-platform aside nav button:hover{background:#f1f4f7!important;color:#263b52!important}
-.gb-admin-platform aside nav .border{border-color:#dfe6ec!important}
-.gb-admin-platform aside nav .text-[#104d43],.gb-admin-platform aside nav .text-[#315b49]{color:#263b52!important}
-.gb-admin-platform header{background:#fff!important;border-color:#e0e6ec!important}
-.gb-admin-platform header button[class*="border"]{border-color:#dfe5eb!important;color:#536273!important}
-.gb-admin-platform main{background:#f2f5f8!important}
-.gb-admin-platform main > div{padding:22px clamp(14px,2.2vw,34px) 42px}
-.gb-admin-platform main [class*="bg-[#174d3d]"],.gb-admin-platform main [class*="bg-[#174d40]"],.gb-admin-platform main [class*="bg-[#104d43]"]{background-color:#263b52!important;color:#fff!important}
-.gb-admin-platform main [class*="text-[#174d3d]"],.gb-admin-platform main [class*="text-[#104d43]"],.gb-admin-platform main [class*="text-emerald-700"]{color:#536a80!important}
-.gb-admin-platform main [class*="bg-emerald-50"]{background-color:#eaf0f5!important}
-.gb-admin-platform main [class*="border-[#dce7df]"],.gb-admin-platform main [class*="border-[#e0e8e5]"]{border-color:#dfe5eb!important}
-.gb-admin-platform main h1,.gb-admin-platform main h2,.gb-admin-platform main h3,.gb-admin-platform main h4{color:#263b52!important}
-.gb-admin-platform main table thead th{background:#f0f3f6!important;color:#617184!important}
-.gb-admin-platform main table tbody tr:hover td{background:#f6f8fa!important}
-.gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),.gb-admin-platform main textarea,.gb-admin-platform main select{border-color:#d8e0e7!important;border-radius:9px!important}
-.gb-admin-platform main button:focus-visible,.gb-admin-platform main a:focus-visible,.gb-admin-platform header button:focus-visible,.gb-admin-platform aside button:focus-visible{outline-color:#879bad!important}
-@media(max-width:767px){.gb-admin-platform main > div{padding:14px 12px 30px}}
+.gb-admin-platform main textarea,.gb-admin-platform main select{border-color:#e8dfd1;background-color:#fff;color:#59483B;}
+@media(max-width:1023px){.gb-admin-platform > aside{display:none;}}

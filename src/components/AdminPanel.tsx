@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { Package, ClipboardList, Settings, Plus, Trash2, Edit2, CheckCircle2, RefreshCw, X, Search, ChevronRight, Ban, Truck, ShieldCheck, CornerDownRight, BarChart3, MapPin, Phone, ShoppingCart, BadgeCheck, Compass } from 'lucide-react';
 import { Product, Category, Order, Language } from '../types';
 import { MOROCCAN_CITIES, ORDER_SUPPORT_NUMBER, WHATSAPP_NUMBER } from '../data';
+import AdminStorefrontWorkspace from './AdminStorefrontWorkspace';
 import AdminTrackingWorkspace from './AdminTrackingWorkspace';
 import AdminShippingEditor from './AdminShippingEditor';
 import ProductImage from './ProductImage';
@@ -49,7 +50,7 @@ export default function AdminPanel({
     }).format(date);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'marketing'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'storefront' | 'marketing'>('dashboard');
 
   const [launchStatus, setLaunchStatus] = useState<{databaseReady:boolean;adminConfigured:boolean;checkoutEnabled:boolean;checkoutVerified:boolean}|null>(null);
   const [d1ProbeStatus, setD1ProbeStatus] = useState<'idle'|'running'|'success'|'error'>('idle');
@@ -1452,7 +1453,7 @@ export default function AdminPanel({
     return matches && statusMatches;
   });
 
-  if (authLoading) return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f4f8f5] text-sm font-bold text-[#104d43]">Vérification de la session administrateur…</div>;
+  if (authLoading) return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#F7F3ED] text-sm font-bold text-[#59483B]">Vérification de la session administrateur…</div>;
   if (!isAuthenticated) {
     return (
       <div className="fixed inset-0 z-[80] flex min-h-[100dvh] items-center justify-center bg-[#eef5f0] p-4">
@@ -1460,23 +1461,23 @@ export default function AdminPanel({
           <button type="button" onClick={onClose} title="Fermer" aria-label="Fermer" className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-[#f1f7f3]"><X size={19}/></button>
           <div className="mb-8 text-center">
             <img src="/brand/globabox-mark.svg" alt="" className="mx-auto h-16 w-16 rounded-2xl shadow-sm"/>
-            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#38866e]">GLOBABOX · ESPACE SÉCURISÉ</p>
-            <h2 className="mt-2 text-2xl font-black text-[#173e34]">Administration</h2>
+            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#8f6f3c]">GLOBABOX · ESPACE SÉCURISÉ</p>
+            <h2 className="mt-2 text-2xl font-black text-[#59483B]">Administration</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Connectez-vous pour gérer vos produits, commandes et expéditions.</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label htmlFor="gb-admin-username" className="mb-2 block text-xs font-extrabold text-[#274c3e]">Identifiant</label>
+              <label htmlFor="gb-admin-username" className="mb-2 block text-xs font-extrabold text-[#59483B]">Identifiant</label>
               <input id="gb-admin-username" type="text" autoComplete="username" required value={usernameInput} onChange={e=>setUsernameInput(e.target.value)}
-                placeholder="Nom d’utilisateur" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#173e34] outline-none focus:border-[#104d43] focus:ring-2 focus:ring-[#104d43]/15"/>
+                placeholder="Nom d’utilisateur" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/15"/>
             </div>
             <div>
-              <label htmlFor="gb-admin-password" className="mb-2 block text-xs font-extrabold text-[#274c3e]">Mot de passe</label>
+              <label htmlFor="gb-admin-password" className="mb-2 block text-xs font-extrabold text-[#59483B]">Mot de passe</label>
               <input id="gb-admin-password" type="password" autoComplete="current-password" required value={passwordInput} onChange={e=>setPasswordInput(e.target.value)}
-                placeholder="Votre mot de passe" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#173e34] outline-none focus:border-[#104d43] focus:ring-2 focus:ring-[#104d43]/15"/>
+                placeholder="Votre mot de passe" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/15"/>
             </div>
             {errorMessage&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-6 font-semibold text-red-700">{errorMessage}</p>}
-            <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#104d43] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b3931]"><ShieldCheck size={18}/>Se connecter</button>
+            <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#59483B] px-5 text-sm font-extrabold text-white transition hover:bg-[#59483B]"><ShieldCheck size={18}/>Se connecter</button>
           </form>
           <p className="mt-6 text-center text-xs leading-6 text-slate-500">Accès réservé aux administrateurs autorisés de GLOBABOX.</p>
         </div>
@@ -1509,7 +1510,7 @@ export default function AdminPanel({
     >
       {/* Keep current business screens and permissions, redesign navigation only. */}
       {/* Main panel body */}
-      <div className={activeTab === 'categories' ? 'min-h-full bg-[#f3f5f7] p-4 sm:p-5 xl:p-7' : 'min-h-full bg-[#f3f5f7] p-4 text-[#213638] sm:p-5 xl:p-7'}>
+      <div className={activeTab === 'categories' ? 'min-h-full bg-[#F7F3ED] p-4 sm:p-5 xl:p-7' : 'min-h-full bg-[#F7F3ED] p-4 text-[#59483B] sm:p-5 xl:p-7'}>
         
         {activeTab === 'dashboard' && (
           <AdminDashboardWorkspace
@@ -1612,6 +1613,8 @@ export default function AdminPanel({
         )}
 
         {activeTab === 'customers' && <AdminCustomersWorkspace orders={orders} language={language} />}
+
+        {activeTab === 'storefront' && <AdminStorefrontWorkspace language={language} />}
 
         {activeTab === 'marketing' && <AdminTrackingWorkspace language={language} />}
 

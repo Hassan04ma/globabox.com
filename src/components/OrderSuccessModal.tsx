@@ -122,7 +122,7 @@ Merci de confirmer la disponibilité et la livraison.`;
   return (
     <div
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="fixed inset-0 z-50 bg-[#070d1a]/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-50 bg-[#2b221b]/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-fade-in"
     >
       <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-3xl shadow-2xl text-center flex flex-col max-h-[92vh] overflow-hidden">
         
@@ -140,23 +140,23 @@ Merci de confirmer la disponibilité et la livraison.`;
           
           {/* Globabox brand header */}
           <div className="flex items-center justify-center gap-3 select-none mt-1 mb-2">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#104d43] flex items-center justify-center text-white text-3xl sm:text-4xl font-black font-sans shadow-lg">G</div>
-            <div className="text-left"><div className="text-2xl sm:text-3xl font-black tracking-tight text-[#104d43] font-sans">GLOBABOX</div><div className="text-[10px] sm:text-xs font-semibold tracking-[0.24em] text-slate-400 font-sans">SHOP WITH CONFIDENCE</div></div>
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#59483B] flex items-center justify-center text-white text-3xl sm:text-4xl font-black font-sans shadow-lg">G</div>
+            <div className="text-left"><div className="text-2xl sm:text-3xl font-black tracking-tight text-[#59483B] font-sans">GLOBABOX</div><div className="text-[10px] sm:text-xs font-semibold tracking-[0.24em] text-slate-400 font-sans">SHOP WITH CONFIDENCE</div></div>
           </div>
 
           {/* Success Icon Badge */}
           <div className="mx-auto w-20 h-20 rounded-full bg-emerald-50 flex items-center justify-center border border-orange-200 shadow-sm relative shrink-0">
-            <CheckCircle className="w-11 h-11 text-[#176b5c]" />
+            <CheckCircle className="w-11 h-11 text-[#59483B]" />
           </div>
 
           {/* Modal Head text */}
           <div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 leading-tight">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-[#59483B] leading-tight">
               {isRtl ? 'شكراً لكم على طلبكم !' : 'Merci pour votre commande !'}
             </h2>
             <p className="text-xs text-slate-500 mt-2 font-sans px-2">
               {t('orderSuccessDesc')}{' '}
-              <span className="font-mono text-[#104d43] font-bold bg-emerald-50 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded border border-slate-200 inline-block mt-1">
+              <span className="font-mono text-[#59483B] font-bold bg-emerald-50 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded border border-slate-200 inline-block mt-1">
                 {reference}
               </span>
             </p>
@@ -174,7 +174,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
             <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
               <span className="text-slate-500">{isRtl ? 'المدينة :' : 'Ville :'}</span>
-              <span className="text-[#176b5c] font-bold">{form.city}</span>
+              <span className="text-[#59483B] font-bold">{form.city}</span>
             </div>
             <div className={`flex justify-between items-start pb-1.5 border-b border-slate-150`}>
               <span className="text-slate-500 shrink-0 mr-4">{isRtl ? 'العنوان :' : 'Adresse :'}</span>
@@ -216,20 +216,20 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
             <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
               <span className="text-slate-500">{isRtl ? 'حالة الطلب :' : 'Statut :'}</span>
-              <span className="font-bold text-[#104d43] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+              <span className="font-bold text-[#59483B] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                 {isRtl ? 'في انتظار التأكيد' : 'En attente de confirmation'}
               </span>
             </div>
-            <div className="flex justify-between items-center font-bold text-sm pt-1 text-slate-900">
+            <div className="flex justify-between items-center font-bold text-sm pt-1 text-[#59483B]">
               <span>{t('totalLabel')} :</span>
-              <span className="font-mono text-base sm:text-lg text-[#104d43]">{total} DH</span>
+              <span className="font-mono text-base sm:text-lg text-[#59483B]">{total} DH</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#104d43] flex items-center justify-center shrink-0"><ShieldAlert size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'الدفع عند الاستلام، بلا تسبيق' : language === 'en' ? 'Cash on delivery, no deposit' : 'Paiement à la livraison, sans acompte'}</span></div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#104d43] flex items-center justify-center shrink-0"><Compass size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'التوصيل لجميع أنحاء المغرب' : language === 'en' ? 'Delivery across Morocco' : 'Livraison partout au Maroc'}</span></div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#104d43] flex items-center justify-center shrink-0"><MessageSquare size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'تأكيد ومتابعة عبر واتساب' : language === 'en' ? 'WhatsApp confirmation and support' : 'Confirmation et suivi sur WhatsApp'}</span></div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#59483B] flex items-center justify-center shrink-0"><ShieldAlert size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'الدفع عند الاستلام، بلا تسبيق' : language === 'en' ? 'Cash on delivery, no deposit' : 'Paiement à la livraison, sans acompte'}</span></div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#59483B] flex items-center justify-center shrink-0"><Compass size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'التوصيل لجميع أنحاء المغرب' : language === 'en' ? 'Delivery across Morocco' : 'Livraison partout au Maroc'}</span></div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#59483B] flex items-center justify-center shrink-0"><MessageSquare size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'تأكيد ومتابعة عبر واتساب' : language === 'en' ? 'WhatsApp confirmation and support' : 'Confirmation et suivi sur WhatsApp'}</span></div>
           </div>
 
           {/* Informative Instructions */}
@@ -254,7 +254,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           {/* Confirmer sur WhatsApp */}
           <button
             onClick={handleWhatsAppConfirm}
-            className="w-full bg-[#104d43] hover:bg-[#176b5c] text-white font-extrabold text-xs sm:text-sm py-3 px-6 rounded-2xl transition-all shadow-md shadow-emerald-100 cursor-pointer flex items-center justify-center gap-2"
+            className="w-full bg-[#59483B] hover:bg-[#59483B] text-white font-extrabold text-xs sm:text-sm py-3 px-6 rounded-2xl transition-all shadow-md shadow-emerald-100 cursor-pointer flex items-center justify-center gap-2"
           >
             {/* Custom WhatsApp Icon */}
             <svg className="w-5 h-5 fill-current text-white shrink-0" viewBox="0 0 24 24">
@@ -269,12 +269,12 @@ Merci de confirmer la disponibilité et la livraison.`;
               onClick={onOpenTracking || onClose}
               className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-extrabold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm "
             >
-              <Info className="w-4 h-4 text-[#176b5c]" />
+              <Info className="w-4 h-4 text-[#59483B]" />
               <span>{isRtl ? 'تتبع طلبي' : 'Suivre ma commande'}</span>
             </button>
             <button
               onClick={onClose}
-              className="bg-[#104d43] hover:bg-[#176b5c] text-white font-extrabold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+              className="bg-[#59483B] hover:bg-[#59483B] text-white font-extrabold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
             >
               <ShoppingBag className="w-4 h-4 text-white" />
               <span>{isRtl ? 'العودة للمتجر' : 'Retour à la boutique'}</span>

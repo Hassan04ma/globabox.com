@@ -58,10 +58,10 @@ export default function CustomerReviews({ language, products }: CustomerReviewsP
     <section id="customer-reviews-section" dir={language === 'ar' ? 'rtl' : 'ltr'} className="w-full max-w-none px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-7">
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#f97316]">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#B89455]">
             {language === 'ar' ? 'تجارب زبناء مؤكدة' : language === 'en' ? 'Verified customer feedback' : 'Avis clients vérifiés'}
           </p>
-          <h2 className="mt-2 text-2xl font-black tracking-tight text-[#171717] sm:text-3xl">
+          <h2 className="mt-2 text-2xl font-black tracking-tight text-[#59483B] sm:text-3xl">
             {language === 'ar' ? 'آراء زبناء جلوبابوكس' : language === 'en' ? 'What customers say' : 'Les avis de nos clients'}
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
@@ -73,7 +73,7 @@ export default function CustomerReviews({ language, products }: CustomerReviewsP
             <article key={review.id} className="flex h-full flex-col rounded-2xl border border-stone-200 bg-white p-5 shadow-[0_4px_18px_rgba(0,0,0,.04)]">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1" aria-label={`${review.rating} / 5`}>
-                  {[1,2,3,4,5].map(star => <Star key={star} size={14} className={star <= review.rating ? 'fill-[#f97316] text-[#f97316]' : 'text-stone-300'} />)}
+                  {[1,2,3,4,5].map(star => <Star key={star} size={14} className={star <= review.rating ? 'fill-[#B89455] text-[#B89455]' : 'text-stone-300'} />)}
                 </div>
                 <span className="rounded-full bg-orange-50 px-2.5 py-1 text-[9px] font-bold text-[#9a3412]">
                   {language === 'ar' ? 'شراء مؤكد' : language === 'en' ? 'Verified purchase' : 'Achat vérifié'}
@@ -82,7 +82,7 @@ export default function CustomerReviews({ language, products }: CustomerReviewsP
               <Quote size={20} className="mb-2 text-orange-300" />
               <p className="flex-1 text-sm leading-6 text-stone-700">{review.comment}</p>
               <div className="mt-4 border-t border-stone-100 pt-3">
-                <p className="text-xs font-extrabold text-[#171717]">{review.name || (language === 'ar' ? 'زبون' : language === 'en' ? 'Customer' : 'Client')}</p>
+                <p className="text-xs font-extrabold text-[#59483B]">{review.name || (language === 'ar' ? 'زبون' : language === 'en' ? 'Customer' : 'Client')}</p>
                 <p className="mt-1 text-[10px] text-slate-500">{review.productName}</p>
               </div>
             </article>

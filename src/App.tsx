@@ -11,7 +11,9 @@ import StoreSidebar from './components/StoreSidebar';
 import StoreInfoPage from './components/StoreInfoPage';
 import CookieConsent from './components/CookieConsent';
 import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategories';
-import { STORE_DEPARTMENTS, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
+import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
+import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings, type StorefrontSettings } from './storefrontSettings';
+import { useWishlist } from './utils/wishlist';
 
 import ProductCard from './components/ProductCard';
 import TrustBadges from './components/TrustBadges';
@@ -261,6 +263,20 @@ export default function App() {
       .then(data => { if (Array.isArray(data)) setCategories(data); })
       .catch(error => console.warn('[GLOBABOX CATEGORIES] Using bundled fallback:',error));
   }, []);
+
+  // Homepage slider and verified social links, managed from the admin ("Vitrine").
+  const [storefront, setStorefront] = useState<StorefrontSettings>(DEFAULT_STOREFRONT_SETTINGS);
+  useEffect(() => {
+    fetch('/api/storefront-settings', {cache:'no-store'})
+      .then(response => { if (!response.ok) throw new Error('Storefront HTTP ' + response.status); return response.json(); })
+      .then((data: { settings?: unknown }) => { const valid = validateStorefrontSettings(data?.settings); if (valid) setStorefront(valid); })
+      .catch(error => console.warn('[GLOBABOX STOREFRONT] Using bundled defaults:', error));
+  }, []);
+
+  // Per-browser wishlist (product ids only).
+  const wishlist = useWishlist();
+  const [showWishlist, setShowWishlist] = useState(false);
+  useEffect(() => { if (selectedCategory || searchTerm) setShowWishlist(false); }, [selectedCategory, searchTerm]);
 
   // Admin-only order state: never hydrate customers' private orders from browser storage.
   const [orders, setOrders] = useState<Order[]>([]);
@@ -861,8 +877,10 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   // Step-by-step filter operations
   const activeProducts = products.filter(p => p.isActive !== false && p.isActive !== 'FALSE' && isPublicStoreCategory(p.category));
-  const afterCategory = selectedCategory 
-    ? activeProducts.filter(p => matchesStoreDepartment(p.category, selectedCategory)) 
+  const afterCategory = showWishlist
+    ? activeProducts.filter(p => wishlist.ids.includes(p.id))
+    : selectedCategory
+    ? activeProducts.filter(p => matchesStoreDepartment(p, selectedCategory))
     : activeProducts;
 
   // Apply search and sorting
@@ -930,14 +948,15 @@ Merci de confirmer la disponibilité et la livraison.`;
   }
 
   const totalCartItems = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const isHome = !selectedCategory && !searchTerm && !showWishlist;
   
   const activeCategoryObj = STORE_DEPARTMENTS.find(cat => cat.id === selectedCategory) || categories.find(cat => cat.id === selectedCategory);
   const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
-  const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? (activeCategoryObj.name[language] || activeCategoryObj.name['fr']) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
+  const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? departmentLabel(selectedCategory, categories.find(cat => cat.id === selectedCategory)?.name, language) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
 
   return (
     <div 
-      className="min-h-screen bg-white text-[#202020] selection:bg-[#f4dfc9] selection:text-[#202020]"
+      className="min-h-screen bg-white text-[#59483B] selection:bg-[#f4dfc9] selection:text-[#59483B]"
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
       {/* 1. Header */}
@@ -952,71 +971,71 @@ Merci de confirmer la disponibilité et la livraison.`;
         setIsCartOpen={setIsCartOpen}
         categories={categories}
         onOpenTracking={() => setIsTrackingOpen(true)}
+        social={storefront.social}
+        wishlistCount={wishlist.ids.length}
+        onOpenWishlist={() => { setInfoPage(null); setSelectedCategory(''); setSelectedSubcategory(''); setSearchTerm(''); setShowWishlist(true); window.requestAnimationFrame(handleScrollToCatalog); }}
       />
-
-      {/* Header offset */}
-      <div className="h-[210px] lg:h-[218px]"></div>
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
           onSelectPage={(tab)=>{setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'});}}
           onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
       ) : (<>
-        {!selectedCategory && !searchTerm && (
-          <HomeBannerSlider language={language} categories={categories}
+        {isHome && (
+          <nav className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 pb-4 pt-5 sm:px-6 lg:px-10" aria-label={language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Acheter par catégorie'}>
+            <ul className="no-scrollbar grid auto-cols-[30%] grid-flow-col gap-3 overflow-x-auto sm:auto-cols-[19%] lg:grid-flow-row lg:grid-cols-9 lg:gap-4 lg:overflow-visible">
+              {HOME_CATEGORY_IDS.map(id=>{
+                const fallback=STORE_DEPARTMENTS.find(d=>d.id===id)!;
+                const live=categories.find(c=>c.id===id);
+                const item=live&&live.isActive!==false?{...fallback,...live,name:{...fallback.name,...live.name}}:fallback;
+                if(live&&live.isActive===false)return null;
+                const label=departmentLabel(id,live?.name,language);
+                return (
+                  <li key={id} className="min-w-0">
+                    <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
+                      className="gb-category-tile group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center transition hover:-translate-y-0.5 hover:border-[#B89455] hover:shadow-[0_10px_24px_rgba(89,72,59,.10)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
+                      <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
+                        <img src={item.image} alt="" loading="lazy" decoding="async" width="300" height="300" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>
+                      </span>
+                      <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[11px] font-semibold text-[#59483B] sm:text-[13px]">{label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+
+        {isHome && (
+          <HomeBannerSlider language={language} categories={categories} slides={storefront.slides}
             onShopAll={handleScrollToCatalog}
-            onSelectDepartment={(id)=>{setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+            onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
         )}
 
-        {!selectedCategory && !searchTerm && (
-          <section className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 py-5 sm:px-6 lg:px-10" aria-label="Shop by category">
-            <div className="grid grid-cols-4 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-8 lg:gap-5">
-              {[
-                {id:'sacs',fr:'Sacs',ar:'حقائب',en:'Handbags',image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=700&q=85'},
-                {id:'chaussures',fr:'Chaussures',ar:'أحذية',en:'Shoes',image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=700&q=85'},
-                {id:'sandales',fr:'Sandales',ar:'صنادل',en:'Sandals',image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=700&q=85'},
-                {id:'echarpes',fr:'Écharpes',ar:'أوشحة',en:'Scarves',image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=700&q=85'},
-                {id:'accessoires-mode',fr:'Lunettes',ar:'نظارات',en:'Sunglasses',image:'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=700&q=85'},
-                {id:'accessoires-mode',fr:'Montres',ar:'ساعات',en:'Watches',image:'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=700&q=85'},
-                {id:'portefeuilles',fr:'Portefeuilles',ar:'محافظ',en:'Wallets',image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=700&q=85'},
-                {id:'accessoires-mode',fr:'Bijoux',ar:'مجوهرات',en:'Jewelry',image:'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=700&q=85'}
-              ].map((item,index)=>(
-                <button key={item.fr} type="button" onClick={()=>{setSelectedCategory(item.id);window.requestAnimationFrame(handleScrollToCatalog);}}
-                  className="gb-category-tile group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#eee9e2] bg-[#f6f5f3] text-center transition hover:-translate-y-1 hover:border-[#c89b57] hover:shadow-lg">
-                  <span className="aspect-[1.16] w-full overflow-hidden bg-[#f5f1e9]">
-                    <img src={item.image} alt={item[language]} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>
-                  </span>
-                  <span className="flex min-h-9 items-center justify-center px-1 py-2 text-[10px] font-semibold text-[#07182b] sm:text-xs">{item[language]}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {!selectedCategory && !searchTerm && activeProducts.some(p=>p.bestSeller) && (
+        {isHome && activeProducts.some(p=>p.bestSeller) && (
           <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="best-sellers-title">
             <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 id="best-sellers-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'الأكثر مبيعاً':language==='en'?'Best sellers':'Meilleures ventes'}</h2>
-              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'Tout afficher':language==='en'?'View all':'Tout afficher'}</button>
+              <h2 id="best-sellers-title" className="gb-fashion-section-title text-2xl text-[#59483B] sm:text-3xl">{language==='ar'?'الأكثر مبيعاً':language==='en'?'Best sellers':'Meilleures ventes'}</h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
               {activeProducts.filter(p=>p.bestSeller).slice(0,8).map(product=>(
-                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
+                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
               ))}
             </div>
           </section>
         )}
 
-        {!selectedCategory && !searchTerm && activeProducts.some(p=>p.newArrival) && (
+        {isHome && activeProducts.some(p=>p.newArrival) && (
           <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="new-arrivals-title">
             <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 id="new-arrivals-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'وصل حديثاً':language==='en'?'New arrivals':'Nouvelle arrivée'}</h2>
-              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
+              <h2 id="new-arrivals-title" className="gb-fashion-section-title text-2xl text-[#59483B] sm:text-3xl">{language==='ar'?'وصل حديثاً':language==='en'?'New arrivals':'Nouvelle arrivée'}</h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
               {activeProducts.filter(p=>p.newArrival).slice(0,8).map(product=>(
-                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
+                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
               ))}
             </div>
@@ -1028,21 +1047,21 @@ Merci de confirmer la disponibilité et la livraison.`;
         <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1440px] scroll-mt-32 px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
-                {selectedCategory ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
+              <h2 className="text-xl font-bold tracking-tight text-[#59483B] sm:text-2xl">
+                {showWishlist ? (language==='ar'?'المفضلة':language==='en'?'My wishlist':'Mes favoris') : selectedCategory ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
               </h2>
               <p className="mt-1 text-xs text-[#777]">{filteredProducts.length} {language==='ar'?'منتج':language==='en'?'products':'produits'}</p>
             </div>
-            {selectedCategory && <button type="button" onClick={()=>{setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#b66b24] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
+            {(selectedCategory||showWishlist) && <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
           </div>
           {filteredProducts.length===0 ? (
             <div className="border-y border-[#e8e5df] py-16 text-center text-sm text-[#777]">
-              {language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.'}
+              {showWishlist ? (language==='ar'?'لم تضف أي منتج إلى المفضلة بعد. اضغط على ♡ في بطاقة المنتج.':language==='en'?'Your wishlist is empty. Tap ♡ on a product to save it.':'Votre liste de favoris est vide. Touchez ♡ sur un produit pour l’enregistrer.') : (language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.')}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
               {filteredProducts.map(product=>(
-                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct}
+                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
               ))}
             </div>
@@ -1050,7 +1069,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         </main>
       </>)}
 
-      {!selectedCategory && !searchTerm && <TrustBadges language={language}/>}
+      {isHome && !infoPage && <TrustBadges language={language}/>}
+      {isHome && !infoPage && <FAQSection language={language}/>}
 
       {/* 6. Professional public storefront footer */}
       <StoreFooter
@@ -1059,6 +1079,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         onBrowse={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
         onTrack={() => setIsTrackingOpen(true)}
         onCart={() => setIsCartOpen(true)}
+        social={storefront.social}
         onLegal={(tab) => { setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'}); }}
       />
 
@@ -1182,7 +1203,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           onClick={() => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})}
           aria-label={language === 'ar' ? 'الرجوع لأعلى الصفحة' : language === 'en' ? 'Back to top' : 'Retour en haut'}
           title={language === 'ar' ? 'الرجوع للفوق' : language === 'en' ? 'Back to top' : 'Retour en haut'}
-          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#b9dbc7] bg-[#171717] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#292524] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#171717] sm:bottom-24 sm:end-7">
+          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#e8dfd1] bg-[#59483B] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#59483B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B] sm:bottom-24 sm:end-7">
           <ArrowUp size={21} strokeWidth={2.5}/>
         </button>
       )}

@@ -111,7 +111,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             <Flame size={14} className="text-rose-600 shrink-0" />
             <span>{language === 'ar' ? "تخفيضات كبرى" : language === 'en' ? "Unmissable Deal" : "Super Promo"}</span>
           </span>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#0b1528] tracking-tight">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#59483B] tracking-tight">
             {title}
           </h2>
           <p className="text-slate-500 text-xs sm:text-sm mt-2 max-w-2xl leading-relaxed">
@@ -170,12 +170,12 @@ Merci de confirmer la disponibilité et la livraison.`;
               <span>
                 {language === 'ar' ? "العرض صالح حتى نهاية المخزون!" : language === 'en' ? "Stock running low - limited offer!" : "Offre valable dans la limite des stocks!"}
               </span>
-              <span className="font-mono bg-slate-950 text-white px-2 py-0.5 rounded ml-1 text-[11px] font-bold">
+              <span className="font-mono bg-[#59483B] text-white px-2 py-0.5 rounded ml-1 text-[11px] font-bold">
                 {timeLeft.hours}:{timeLeft.minutes.toString().padStart(2, '0')}:{timeLeft.seconds.toString().padStart(2, '0')}
               </span>
             </div>
 
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-snug">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-[#59483B] tracking-tight leading-snug">
               {tentProduct.name[language] || tentProduct.name['fr']}
             </h2>
 
@@ -191,7 +191,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
             {/* Price section */}
             <div className="flex items-baseline gap-3 mb-5">
-              <span className="text-3xl font-black text-slate-900 tracking-tight">
+              <span className="text-3xl font-black text-[#59483B] tracking-tight">
                 400 <span className="text-lg font-bold">DH</span>
               </span>
               <span className="text-base text-slate-405 line-through">

@@ -191,7 +191,7 @@ export default function FreeDeliverySection({ language }: FreeDeliverySectionPro
                 {current.cities.map((city, idx) => (
                   <span 
                     key={idx} 
-                    className="text-[10px] font-bold bg-[#13223c] border border-blue-900/30 text-slate-200 py-1 px-2.5 rounded-lg hover:border-orange-500/30 transition-all cursor-default flex items-center gap-1 shrink-0"
+                    className="text-[10px] font-bold bg-[#59483B] border border-blue-900/30 text-slate-200 py-1 px-2.5 rounded-lg hover:border-orange-500/30 transition-all cursor-default flex items-center gap-1 shrink-0"
                   >
                     <MapPin size={10} className="text-orange-500" />
                     <span>{city}</span>

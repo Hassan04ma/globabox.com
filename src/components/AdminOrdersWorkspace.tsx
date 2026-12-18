@@ -48,18 +48,18 @@ export default function AdminOrdersWorkspace(p:Props){
  };
  return (
 <div dir={language==='ar'?'rtl':'ltr'} lang={language} className="space-y-5">
-  <header className="flex flex-col justify-between gap-4 rounded-[16px] border border-[#e0e8e5] bg-white p-5 shadow-[0_2px_10px_rgba(16,43,32,.025)] sm:flex-row sm:items-center sm:p-6">
+  <header className="flex flex-col justify-between gap-4 rounded-[16px] border border-[#e8dfd1] bg-white p-5 shadow-[0_2px_10px_rgba(16,43,32,.025)] sm:flex-row sm:items-center sm:p-6">
     <div>
-      <p className="text-[11px] font-extrabold uppercase tracking-[.13em] text-[#38866e]">GESTION DES VENTES</p>
-      <h3 className="mt-1 flex items-center gap-2 text-xl font-black text-[#193e38]"><ClipboardList size={22} className="text-[#104d43]"/>Toutes les commandes</h3>
+      <p className="text-[11px] font-extrabold uppercase tracking-[.13em] text-[#8f6f3c]">GESTION DES VENTES</p>
+      <h3 className="mt-1 flex items-center gap-2 text-xl font-black text-[#59483B]"><ClipboardList size={22} className="text-[#59483B]"/>Toutes les commandes</h3>
       <p className="mt-2 max-w-2xl text-xs leading-6 text-slate-500">Les commandes sont chargées depuis Cloudflare D1. Validez, préparez et marquez les livraisons manuellement.</p>
     </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" onClick={handleRefreshOrders} disabled={isRefreshing}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#104d43] px-4 text-xs font-bold text-white transition hover:bg-[#0a3d33] disabled:opacity-50">
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#59483B] px-4 text-xs font-bold text-white transition hover:bg-[#0a3d33] disabled:opacity-50">
         <RefreshCw size={16} className={isRefreshing?'animate-spin':''}/>{isRefreshing?'Actualisation…':'Actualiser'}
       </button>
-      <button type="button" onClick={exportOrdersToCSV} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#b8d6c1] bg-white px-4 text-xs font-bold text-[#104d43] hover:bg-[#eff7f1]">
+      <button type="button" onClick={exportOrdersToCSV} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#b8d6c1] bg-white px-4 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]">
         <ClipboardList size={16}/>Exporter CSV
       </button>
     </div>
@@ -75,21 +75,21 @@ export default function AdminOrdersWorkspace(p:Props){
       ['Expédiées',statShippedOrders,'shipped']
     ].map(([label,value,status])=>
       <button type="button" key={String(status)} onClick={()=>setOrderStatusFilter(String(status))}
-        className={'rounded-[14px] border px-4 py-4 text-start shadow-[0_2px_9px_rgba(15,43,31,.02)] transition '+(orderStatusFilter===status?'border-[#9ac7ad] bg-[#eaf5ef]':'border-[#e0e8e5] bg-white hover:border-[#c0d9c9]')}>
+        className={'rounded-[14px] border px-4 py-4 text-start shadow-[0_2px_9px_rgba(15,43,31,.02)] transition '+(orderStatusFilter===status?'border-[#9ac7ad] bg-[#F7F3ED]':'border-[#e8dfd1] bg-white hover:border-[#c0d9c9]')}>
         <span className="block text-[11px] font-bold text-slate-500">{label}</span>
-        <strong className="mt-1 block text-2xl font-black text-[#193e38]">{value}</strong>
+        <strong className="mt-1 block text-2xl font-black text-[#59483B]">{value}</strong>
       </button>
     )}
   </div>
-  <div className="grid gap-3 rounded-[14px] border border-[#e0e8e5] bg-white p-4 shadow-[0_2px_9px_rgba(15,43,31,.02)] md:grid-cols-3">
+  <div className="grid gap-3 rounded-[14px] border border-[#e8dfd1] bg-white p-4 shadow-[0_2px_9px_rgba(15,43,31,.02)] md:grid-cols-3">
     <label className="relative">
       <Search size={17} className="pointer-events-none absolute start-3 top-3.5 text-slate-400"/>
       <input type="search" value={orderQuery} onChange={e=>setOrderQuery(e.target.value)}
         placeholder="Référence, client ou téléphone…" aria-label="Rechercher une commande"
-        className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#fafcfa] ps-10 pe-3 text-sm text-[#193e38] outline-none focus:border-[#104d43]"/>
+        className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#F7F3ED] ps-10 pe-3 text-sm text-[#59483B] outline-none focus:border-[#59483B]"/>
     </label>
     <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} aria-label="Filtrer par statut"
-      className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#fafcfa] px-3 text-sm font-semibold text-[#193e38] outline-none focus:border-[#104d43]">
+      className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#F7F3ED] px-3 text-sm font-semibold text-[#59483B] outline-none focus:border-[#59483B]">
       <option value="all">Tous les statuts</option>
       <option value="pending">En attente / nouvel appel</option>
       <option value="no_answer">Client sans réponse</option>
@@ -103,20 +103,20 @@ export default function AdminOrdersWorkspace(p:Props){
       <option value="cancelled">Annulées</option>
     </select>
     <select value={orderCityFilter} onChange={e=>setOrderCityFilter(e.target.value)} aria-label="Filtrer par ville"
-      className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#fafcfa] px-3 text-sm text-[#193e38] outline-none focus:border-[#104d43]">
+      className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#F7F3ED] px-3 text-sm text-[#59483B] outline-none focus:border-[#59483B]">
       <option value="all">Toutes les villes</option>
       {MOROCCAN_CITIES.map(city=><option key={city} value={city}>{city}</option>)}
     </select>
   </div>
   <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-slate-600">
-    <span><strong className="text-[#193e38]">{filteredOrders.length}</strong> commande(s) affichée(s) sur {statTotalOrders}</span>
-    <span>Montant des commandes affichées : <strong className="text-[#104d43]">{filteredOrders.reduce((total,order)=>total+Number(order.total||0),0).toLocaleString('fr-MA')} DH</strong> <span className="text-slate-400">(non encaissé inclus)</span></span>
+    <span><strong className="text-[#59483B]">{filteredOrders.length}</strong> commande(s) affichée(s) sur {statTotalOrders}</span>
+    <span>Montant des commandes affichées : <strong className="text-[#59483B]">{filteredOrders.reduce((total,order)=>total+Number(order.total||0),0).toLocaleString('fr-MA')} DH</strong> <span className="text-slate-400">(non encaissé inclus)</span></span>
   </div>
   {selectedOrderIds.size > 0 && (
-    <div className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[#dce8df] bg-[#f3f8f4] px-4 py-3">
-      <span className="me-2 text-xs font-extrabold text-[#193e38]">{selectedOrderIds.size} sélectionnée(s)</span>
+    <div className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[#e8dfd1] bg-[#F7F3ED] px-4 py-3">
+      <span className="me-2 text-xs font-extrabold text-[#59483B]">{selectedOrderIds.size} sélectionnée(s)</span>
       <button type="button" onClick={handleBulkConfirmOrders}
-        className="min-h-10 rounded-xl bg-[#104d43] px-4 text-xs font-extrabold text-white hover:bg-[#0b3931]">
+        className="min-h-10 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white hover:bg-[#59483B]">
         Confirmer la sélection
       </button>
       <button type="button" onClick={clearOrderSelection}
@@ -126,7 +126,7 @@ export default function AdminOrdersWorkspace(p:Props){
     </div>
   )}
   {filteredOrders.length===0?(
-    <section className="gb-empty-orders flex flex-col items-center justify-center rounded-[16px] border border-[#e0e8e5] bg-white px-5 py-9 text-center shadow-[0_2px_8px_rgba(14,48,37,.02)]">
+    <section className="gb-empty-orders flex flex-col items-center justify-center rounded-[16px] border border-[#e8dfd1] bg-white px-5 py-9 text-center shadow-[0_2px_8px_rgba(14,48,37,.02)]">
       <span className="flex h-[60px] w-[60px] items-center justify-center rounded-[18px] bg-[#edf4f0] text-[#4b8b70]"><ClipboardList size={27}/></span>
       <h4 className="mt-4 text-[16px] font-extrabold text-[#213a36]">{statTotalOrders===0?'Aucune commande pour le moment':'Aucune commande ne correspond aux filtres'}</h4>
       <p className="mt-2 max-w-lg text-[12px] leading-6 text-[#718684]">
@@ -143,20 +143,20 @@ export default function AdminOrdersWorkspace(p:Props){
   ):(
     <div className="space-y-3">
       <div className="overflow-hidden rounded-[14px] border border-[#dfe8e4] bg-white shadow-[0_2px_9px_rgba(15,43,31,.025)]">
-        <div className="flex items-center gap-3 border-b border-slate-100 bg-[#f5f9f6] px-5 py-3">
+        <div className="flex items-center gap-3 border-b border-slate-100 bg-[#F7F3ED] px-5 py-3">
           <input
             type="checkbox"
             checked={filteredOrders.length > 0 && filteredOrders.every(o => selectedOrderIds.has(o.id))}
             ref={el => { if (el) el.indeterminate = filteredOrders.some(o => selectedOrderIds.has(o.id)) && !filteredOrders.every(o => selectedOrderIds.has(o.id)); }}
             onChange={toggleSelectAllVisibleOrders}
             aria-label="Sélectionner toutes les commandes visibles"
-            className="h-4 w-4 accent-[#104d43]"
+            className="h-4 w-4 accent-[#59483B]"
           />
-          <span className="text-xs font-extrabold text-[#527263]">Sélectionner toutes les commandes affichées</span>
+          <span className="text-xs font-extrabold text-[#59483B]">Sélectionner toutes les commandes affichées</span>
         </div>
-        <div className="divide-y divide-[#e8eee9]">
+        <div className="divide-y divide-[#e8dfd1]">
       {filteredOrders.map(order=>(
-        <article key={order.id} className={selectedOrderIds.has(order.id) ? 'gb-order-card overflow-hidden bg-[#f2f8f4]' : 'gb-order-card overflow-hidden bg-white'}>
+        <article key={order.id} className={selectedOrderIds.has(order.id) ? 'gb-order-card overflow-hidden bg-[#F7F3ED]' : 'gb-order-card overflow-hidden bg-white'}>
           <div className="flex flex-col gap-4 p-5 xl:flex-row xl:items-center xl:justify-between">
             <div className="flex min-w-0 flex-1 items-start gap-3">
               <input
@@ -164,20 +164,20 @@ export default function AdminOrdersWorkspace(p:Props){
                 checked={selectedOrderIds.has(order.id)}
                 onChange={() => toggleOrderSelection(order.id)}
                 aria-label={'Sélectionner la commande '+order.reference}
-                className="mt-3 h-4 w-4 shrink-0 accent-[#104d43]"
+                className="mt-3 h-4 w-4 shrink-0 accent-[#59483B]"
               />
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf6ef] text-[#104d43]"><Package size={20}/></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F7F3ED] text-[#59483B]"><Package size={20}/></span>
               <div className="min-w-0">
-                <p className="font-mono text-sm font-black text-[#193e38]">{order.reference}</p>
+                <p className="font-mono text-sm font-black text-[#59483B]">{order.reference}</p>
                 <p className="mt-1 text-xs font-semibold text-slate-600">{order.fullName||'Client'} · {order.city}</p>
                 <p className="mt-1 text-[11px] text-slate-500">{formatMoroccoDate(order.createdAt || order.date)} · {order.items.reduce((sum,item)=>sum+item.quantity,0)} article(s)</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-base font-black text-[#104d43]">{Number(order.total||0).toFixed(2)} DH</span>
+              <span className="text-base font-black text-[#59483B]">{Number(order.total||0).toFixed(2)} DH</span>
               <select value={order.status} onChange={e=>void handleUpdateOrderStatus(order.id,e.target.value as Order['status'])}
                 aria-label={'État commande '+order.reference}
-                className={'min-h-10 rounded-xl border px-3 text-xs font-extrabold outline-none '+(order.status==='delivered'?'border-[#b9e3c7] bg-[#eff9f2] text-[#16744a]':order.status==='cancelled'?'border-red-200 bg-red-50 text-red-700':'border-[#d7e4d9] bg-[#f6f9f7] text-[#193e38]')}>
+                className={'min-h-10 rounded-xl border px-3 text-xs font-extrabold outline-none '+(order.status==='delivered'?'border-[#b9e3c7] bg-[#eff9f2] text-[#16744a]':order.status==='cancelled'?'border-red-200 bg-red-50 text-red-700':'border-[#d7e4d9] bg-[#f6f9f7] text-[#59483B]')}>
                 <option value="pending">En attente / nouvel appel</option><option value="no_answer">Client sans réponse</option>
                 <option value="confirmed">Confirmée</option><option value="processing">En préparation</option>
                 <option value="picked_up">Colis récupéré</option><option value="shipped">Expédiée</option>
@@ -190,27 +190,27 @@ export default function AdminOrdersWorkspace(p:Props){
             </div>
           </div>
           <details className="group border-t border-slate-100">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-xs font-bold text-[#104d43] hover:bg-[#f7faf8] [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED] [&::-webkit-details-marker]:hidden">
               Afficher les détails et les informations de livraison
               <ChevronRight size={17} className="transition-transform group-open:rotate-90"/>
             </summary>
-            <div className="grid gap-5 border-t border-slate-100 bg-[#fcfdfc] px-5 py-5 text-sm md:grid-cols-3">
+            <div className="grid gap-5 border-t border-slate-100 bg-[#F7F3ED] px-5 py-5 text-sm md:grid-cols-3">
               <div>
                 <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">Client</h4>
-                <p className="font-semibold text-[#193e38]">{order.fullName}</p>
-                <a href={'tel:'+order.phoneNumber} dir="ltr" className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-[#104d43] hover:underline"><Phone size={16}/>{order.phoneNumber}</a>
+                <p className="font-semibold text-[#59483B]">{order.fullName}</p>
+                <a href={'tel:'+order.phoneNumber} dir="ltr" className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-[#59483B] hover:underline"><Phone size={16}/>{order.phoneNumber}</a>
               </div>
               <div>
                 <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">Livraison manuelle</h4>
-                <p className="flex items-start gap-2 text-xs leading-6 text-[#526b5e]"><MapPin size={16} className="mt-1 shrink-0 text-[#104d43]"/>{order.city}, {order.deliveryAddress}</p>
-                {order.notes&&<p className="mt-2 rounded-lg bg-[#edf6ef] p-3 text-xs leading-6 text-[#526b5e]">Notes : {order.notes}</p>}
+                <p className="flex items-start gap-2 text-xs leading-6 text-[#526b5e]"><MapPin size={16} className="mt-1 shrink-0 text-[#59483B]"/>{order.city}, {order.deliveryAddress}</p>
+                {order.notes&&<p className="mt-2 rounded-lg bg-[#F7F3ED] p-3 text-xs leading-6 text-[#526b5e]">Notes : {order.notes}</p>}
               </div>
               <div>
                 <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">Articles de la commande</h4>
-                <div className="space-y-2">{order.items.map((item,i)=><div key={item.productId+'-'+i} className="flex justify-between gap-2 border-b border-slate-100 pb-2 text-xs text-[#193e38]">
+                <div className="space-y-2">{order.items.map((item,i)=><div key={item.productId+'-'+i} className="flex justify-between gap-2 border-b border-slate-100 pb-2 text-xs text-[#59483B]">
                   <span className="min-w-0 flex-1">{item.productName} × {item.quantity}</span><span className="shrink-0 font-bold">{item.price} DH</span>
                 </div>)}</div>
-                <p className="mt-3 text-xs font-black text-[#104d43]">Total : {order.total} DH</p>
+                <p className="mt-3 text-xs font-black text-[#59483B]">Total : {order.total} DH</p>
               </div>
               <AdminShippingEditor order={order} onSaved={saved=>setOrders(current=>current.map(item=>item.id===saved.id?saved:item))}/>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 md:col-span-3">

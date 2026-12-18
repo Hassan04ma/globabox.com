@@ -197,8 +197,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         {/* Modal Header */}
         <div className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8 py-4 border-b border-slate-200 shrink-0 bg-white/95 backdrop-blur">
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#171717]" aria-hidden="true" />
-            <span className="text-xs uppercase font-extrabold tracking-widest text-[#0B1528] font-sans">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#59483B]" aria-hidden="true" />
+            <span className="text-xs uppercase font-extrabold tracking-widest text-[#59483B] font-sans">
               {t('brandName')} • {product.category.toUpperCase()}
             </span>
           </div>
@@ -210,7 +210,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           </button>
         </div>
 
-        {product.isDemo && <div className="mx-4 mt-3 rounded-xl border border-[#c5a77d] bg-[#f7f2e9] px-4 py-3 text-sm font-semibold text-[#6f5838] sm:mx-6 lg:mx-8">{language==='ar'?'هذا منتج تجريبي للمعاينة فقط. الثمن والمقاسات والتوفر افتراضية، والطلب معطل في نسخة التجربة.':language==='en'?'Preview sample only. Price, sizes and availability are illustrative; checkout is disabled in this preview.':'Produit de démonstration uniquement. Prix, tailles et disponibilité indicatifs ; commande désactivée sur cette prévisualisation.'}</div>}
+        {product.isDemo && <div className="mx-4 mt-3 rounded-xl border border-[#B89455] bg-[#f7f2e9] px-4 py-3 text-sm font-semibold text-[#6f5838] sm:mx-6 lg:mx-8">{language==='ar'?'هذا منتج تجريبي للمعاينة فقط. الثمن والمقاسات والتوفر افتراضية، والطلب معطل في نسخة التجربة.':language==='en'?'Preview sample only. Price, sizes and availability are illustrative; checkout is disabled in this preview.':'Produit de démonstration uniquement. Prix, tailles et disponibilité indicatifs ; commande désactivée sur cette prévisualisation.'}</div>}
         {/* Modal Body Container */}
         <div className="p-4 sm:p-6 lg:p-8 overflow-visible flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-6 lg:gap-10">
           
@@ -269,7 +269,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     onClick={() => setSelectedImage(img)}
                     className={`aspect-square rounded-xl overflow-hidden border-2 transition-all relative ${
                       selectedImage === img
-                        ? 'border-[#f97316] shadow-md ring-2 ring-[#f97316]/10'
+                        ? 'border-[#B89455] shadow-md ring-2 ring-[#B89455]/10'
                         : 'border-slate-200/80 hover:border-slate-350'
                     }`}
                   >
@@ -286,7 +286,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                       }}
                     />
                     {selectedImage === img && (
-                      <div className="absolute inset-0 bg-[#171717]/5 mix-blend-multiply" />
+                      <div className="absolute inset-0 bg-[#59483B]/5 mix-blend-multiply" />
                     )}
                   </button>
                 ))}
@@ -295,10 +295,10 @@ Merci de confirmer la disponibilité et la livraison.`;
 
             {/* Safety Badges & COD Info Block */}
             <div className="bg-[#f5f5f4] border border-[#e7e5e4] p-4 rounded-2xl flex items-start gap-3 mt-4">
-              <BadgeCheck className="w-5 h-5 text-[#f97316] shrink-0 mt-0.5" />
+              <BadgeCheck className="w-5 h-5 text-[#B89455] shrink-0 mt-0.5" />
               <div className="text-xs leading-relaxed text-slate-700">
-                <span className="font-black text-[#171717] uppercase tracking-wide block mb-0.5 flex items-center gap-1 select-none">
-                  <ShieldCheck size={14} className="text-[#171717] shrink-0" />
+                <span className="font-black text-[#59483B] uppercase tracking-wide block mb-0.5 flex items-center gap-1 select-none">
+                  <ShieldCheck size={14} className="text-[#59483B] shrink-0" />
                   <span>{getLocalText(localTxt.codBadgeByLang)}</span>
                 </span>
                 <span className="font-medium text-slate-650">
@@ -327,13 +327,13 @@ Merci de confirmer la disponibilité et la livraison.`;
                     <span>{t('stock_limited')}</span>
                   </span>
                 ) : (
-                  <span className="text-[10px] uppercase font-bold px-2 py-1 bg-orange-100 text-[#171717] border border-orange-200/80 rounded-lg font-sans flex items-center gap-1.5">
+                  <span className="text-[10px] uppercase font-bold px-2 py-1 bg-orange-100 text-[#59483B] border border-orange-200/80 rounded-lg font-sans flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0 inline-block"></span>
                     <span>{t('stock_in_stock')}</span>
                   </span>
                 )}
                 {product.bestSeller && (
-                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 bg-[#171717] text-white rounded-md font-sans flex items-center gap-1 shadow-sm">
+                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 bg-[#59483B] text-white rounded-md font-sans flex items-center gap-1 shadow-sm">
                     <Flame className="w-3 h-3 fill-amber-300 text-amber-300" />
                     <span>{t('filterBestSellers')}</span>
                   </span>
@@ -345,13 +345,13 @@ Merci de confirmer la disponibilité et la livraison.`;
                 <span className="rounded-full bg-slate-100 px-3 py-1">{product.category.replace(/[_-]+/g, ' ')}</span>
                 {product.subcategory && <span className="rounded-full bg-slate-100 px-3 py-1">{product.subcategory.replace(/[_-]+/g, ' ')}</span>}
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-black text-slate-900 tracking-tight leading-snug">
+              <h2 className="text-2xl sm:text-3xl lg:text-[2rem] font-black text-[#59483B] tracking-tight leading-snug">
                 {product.name[language] || product.name.fr}
               </h2>
               <button
                 type="button"
                 onClick={() => document.getElementById('product-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#f97316] hover:text-[#171717] underline underline-offset-2"
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#B89455] hover:text-[#59483B] underline underline-offset-2"
                 aria-label={language === 'ar' ? 'انتقل إلى تقييمات المنتج' : language === 'en' ? 'Jump to product reviews' : 'Aller aux avis clients'}
               >
                 <Star size={13} className="fill-current" />
@@ -360,7 +360,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
               {/* Pricing Section (Price + Old Price clearly visible) */}
               <div className="flex items-baseline gap-2.5 my-3 bg-slate-50/70 py-2.5 px-4 rounded-xl border border-slate-100 inline-flex">
-                <span className="text-2xl font-bold font-mono text-[#171717]">
+                <span className="text-2xl font-bold font-mono text-[#59483B]">
                   {product.price} {t('moroccoCurrency')}
                 </span>
                 {product.originalPrice && (
@@ -372,7 +372,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
               {/* Delivery and Cash on Delivery Badge */}
               <div className="bg-slate-50 border border-slate-200/60 rounded-2xl p-3.5 my-3 flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-[#f5f5f4] text-[#171717] shrink-0">
+                <div className="p-2 rounded-xl bg-[#f5f5f4] text-[#59483B] shrink-0">
                   <Truck className="w-4 h-4" />
                 </div>
                 <div className="space-y-0.5">
@@ -391,7 +391,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                   onClick={() => setActiveTab('info')}
                   className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer font-sans ${
                     activeTab === 'info'
-                      ? 'bg-[#f5f5f4] text-[#171717] ring-1 ring-[#171717]/10'
+                      ? 'bg-[#f5f5f4] text-[#59483B] ring-1 ring-[#59483B]/10'
                       : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                   }`}
                 >
@@ -401,7 +401,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                   onClick={() => setActiveTab('specs')}
                   className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer font-sans ${
                     activeTab === 'specs'
-                      ? 'bg-[#f5f5f4] text-[#171717] ring-1 ring-[#171717]/10'
+                      ? 'bg-[#f5f5f4] text-[#59483B] ring-1 ring-[#59483B]/10'
                       : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                   }`}
                 >
@@ -411,7 +411,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                   onClick={() => setActiveTab('guarantees')}
                   className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer font-sans ${
                     activeTab === 'guarantees'
-                      ? 'bg-[#f5f5f4] text-[#171717] ring-1 ring-[#171717]/10'
+                      ? 'bg-[#f5f5f4] text-[#59483B] ring-1 ring-[#59483B]/10'
                       : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                   }`}
                 >
@@ -443,23 +443,23 @@ Merci de confirmer la disponibilité et la livraison.`;
                 {activeTab === 'guarantees' && (
                   <div className="space-y-2.5 text-slate-700">
                     <p className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-[#f97316] shrink-0" />
+                      <ShieldCheck className="w-4 h-4 text-[#B89455] shrink-0" />
                       <span><strong>{t('trust_cod_title')}</strong> : {t('trust_cod_desc')}</span>
                     </p>
                     <p className="flex items-center gap-2">
-                      <Compass className="w-4 h-4 text-[#f97316] shrink-0" />
+                      <Compass className="w-4 h-4 text-[#B89455] shrink-0" />
                       <span><strong>{t('trust_morocco_delivery_title')}</strong> : {t('trust_morocco_delivery_desc')}</span>
                     </p>
                     <p className="flex items-center gap-2">
-                      <Truck className="w-4 h-4 text-[#f97316] shrink-0" />
+                      <Truck className="w-4 h-4 text-[#B89455] shrink-0" />
                       <span><strong>{t('trust_free_delivery_title')}</strong> : {t('trust_free_delivery_desc')}</span>
                     </p>
                     <p className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-[#f97316] shrink-0" />
+                      <MessageSquare className="w-4 h-4 text-[#B89455] shrink-0" />
                       <span><strong>{t('trust_whatsapp_title')}</strong> : {t('trust_whatsapp_desc')}</span>
                     </p>
                     <p className="flex items-center gap-2">
-                      <Star className="w-4 h-4 text-[#f97316] shrink-0" />
+                      <Star className="w-4 h-4 text-[#B89455] shrink-0" />
                       <span><strong>{t('trust_fast_support_title')}</strong> : {t('trust_fast_support_desc')}</span>
                     </p>
                   </div>
@@ -474,7 +474,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                 <div className="space-y-3 pb-2">
                   {product.colors && product.colors.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="text-xs font-extrabold text-[#0B1528] uppercase tracking-wider">
+                      <span className="text-xs font-extrabold text-[#59483B] uppercase tracking-wider">
                         {language === "ar" ? "اللون المتاح" : language === "en" ? "Available Color" : "Couleur disponible"} :
                       </span>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -486,7 +486,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                               onClick={() => setSelectedColor(color)}
                               className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                                 selectedColor === color
-                                  ? 'border-[#f97316] bg-[#f5f5f4] text-[#171717] ring-1 ring-[#f97316]/20'
+                                  ? 'border-[#B89455] bg-[#f5f5f4] text-[#59483B] ring-1 ring-[#B89455]/20'
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-350'
                               }`}
                             >
@@ -506,7 +506,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
                   {product.sizes && product.sizes.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="text-xs font-extrabold text-[#0B1528] uppercase tracking-wider">
+                      <span className="text-xs font-extrabold text-[#59483B] uppercase tracking-wider">
                         {language === "ar" ? "المقاس المتاح" : language === "en" ? "Available Size" : "Taille disponible"} :
                       </span>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -516,7 +516,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                             onClick={() => setSelectedSize(size)}
                             className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
                               selectedSize === size
-                                ? 'border-[#f97316] bg-[#f5f5f4] text-[#171717] ring-1 ring-[#f97316]/20'
+                                ? 'border-[#B89455] bg-[#f5f5f4] text-[#59483B] ring-1 ring-[#B89455]/20'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-slate-350'
                             }`}
                           >
@@ -531,7 +531,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
               {!isOutOfStock && (
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-xs font-extrabold text-[#0B1528] uppercase tracking-wider">{t('qtyLabel')} :</span>
+                  <span className="text-xs font-extrabold text-[#59483B] uppercase tracking-wider">{t('qtyLabel')} :</span>
                   <div className="flex items-center bg-slate-100 rounded-xl border border-slate-200 overflow-hidden shrink-0">
                     <button
                       onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -540,7 +540,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     >
                       <Minus size={13} strokeWidth={2.5} />
                     </button>
-                    <span className="px-5 text-sm font-black text-[#0B1528] font-mono select-none">{quantity}</span>
+                    <span className="px-5 text-sm font-black text-[#59483B] font-mono select-none">{quantity}</span>
                     <button
                       onClick={() => setQuantity(quantity + 1)}
                       className="px-3.5 py-2 hover:bg-slate-200 text-slate-800 font-bold focus:outline-none text-sm transition-colors cursor-pointer flex items-center justify-center select-none"
@@ -593,7 +593,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                         onInstantCheckout(product, quantity, selectedSize || undefined, selectedColor || undefined);
                         onClose();
                       }}
-                      className="w-full bg-[#171717] hover:bg-[#f97316] text-white font-extrabold text-xs py-4 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-[#171717]/10 hover:shadow-md"
+                      className="w-full bg-[#59483B] hover:bg-[#B89455] text-white font-extrabold text-xs py-4 px-4 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-[#59483B]/10 hover:shadow-md"
                     >
                       <ShoppingCart className="w-4 h-4 text-white shrink-0" />
                       <span>{t('btnOrderNow')} - {product.price * quantity} {t('moroccoCurrency')}</span>
@@ -602,7 +602,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     {/* 2. Direct order via WhatsApp */}
                     <button
                       onClick={handleWhatsAppDirectOrder}
-                      className="w-full bg-[#f97316] hover:bg-[#171717] text-white font-extrabold text-xs py-4 px-4 rounded-xl transition-all border border-orange-500/10 cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-orange-600/10 hover:shadow-md"
+                      className="w-full bg-[#8f6f3c] hover:bg-[#59483B] text-white font-extrabold text-xs py-4 px-4 rounded-xl transition-all border border-orange-500/10 cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-orange-600/10 hover:shadow-md"
                     >
                       <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
                       <span>{t('btnOrderWhatsApp')}</span>
@@ -629,27 +629,27 @@ Merci de confirmer la disponibilité et la livraison.`;
               {/* Trust badges footer inside modal */}
               <div className="grid grid-cols-2 gap-2 pt-4 mt-2 border-t border-slate-150 text-[10px] text-slate-655 font-bold font-sans">
                 <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#B89455] shrink-0" />
                   <span>{t('trust_cod_title')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <Compass className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                  <Compass className="w-3.5 h-3.5 text-[#B89455] shrink-0" />
                   <span>{t('trust_morocco_delivery_title')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <Truck className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                  <Truck className="w-3.5 h-3.5 text-[#B89455] shrink-0" />
                   <span>{t('trust_free_delivery_title')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <WhatsAppIcon className="w-3.5 h-3.5 text-[#f97316] shrink-0 fill-current" />
+                  <WhatsAppIcon className="w-3.5 h-3.5 text-[#B89455] shrink-0 fill-current" />
                   <span>{t('trust_whatsapp_title')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                  <Phone className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                  <Phone className="w-3.5 h-3.5 text-[#B89455] shrink-0" />
                   <span>{t('trust_fast_support_title')}</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                   <Star className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                   <Star className="w-3.5 h-3.5 text-[#B89455] shrink-0" />
                    <span>{t('trust_verified_products_title')}</span>
                 </div>
               </div>
@@ -675,20 +675,20 @@ Merci de confirmer la disponibilité et la livraison.`;
             <section className="w-full px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14" aria-label={language === 'ar' ? 'منتجات مشابهة' : language === 'en' ? 'You may also like' : 'Produits similaires'}>
               <div className="mb-5 flex items-end justify-between gap-3 border-t border-slate-200 pt-7">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#f97316]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
-                  <h3 className="mt-1 text-xl sm:text-2xl font-black text-slate-900">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#B89455]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
+                  <h3 className="mt-1 text-xl sm:text-2xl font-black text-[#59483B]">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
                 </div>
                 <span className="text-xs font-semibold text-slate-400">{candidates.length}</span>
               </div>
               <div className="no-scrollbar flex w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4 sm:gap-4">
                 {candidates.map(relatedProduct => (
-                  <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group w-[47%] min-w-[47%] snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white text-start transition hover:-translate-y-0.5 hover:border-[#f97316]/50 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f97316] sm:w-[31%] sm:min-w-[31%] lg:w-[16%] lg:min-w-[16%]">
+                  <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group w-[47%] min-w-[47%] snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white text-start transition hover:-translate-y-0.5 hover:border-[#B89455]/50 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455] sm:w-[31%] sm:min-w-[31%] lg:w-[16%] lg:min-w-[16%]">
                     <div className="aspect-square overflow-hidden bg-slate-100">
                       <ProductImage src={relatedProduct.image} fallbackSrc={relatedProduct.fallbackImage} alt={relatedProduct.name[language] || relatedProduct.name.fr} loading="lazy" language={language} className="h-full w-full object-contain bg-white transition duration-300 group-hover:scale-[1.03]" containerClassName="h-full w-full" />
                     </div>
                     <div className="p-2.5 sm:p-3">
                       <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-slate-800">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
-                      <p className="mt-2 text-sm font-black text-[#171717]">{relatedProduct.price} DH</p>
+                      <p className="mt-2 text-sm font-black text-[#59483B]">{relatedProduct.price} DH</p>
                     </div>
                   </button>
                 ))}
@@ -778,16 +778,16 @@ function ProductReviews({ productId, product, language }: { productId: string; p
             {language === 'ar' ? 'آراء العملاء' : language === 'en' ? 'Customer reviews' : 'Avis clients'}
           </p>
           <div className="mt-1 flex items-center gap-2">
-            <span className="text-lg font-black text-slate-900">{count ? avg.toFixed(1) : '—'}</span>
+            <span className="text-lg font-black text-[#59483B]">{count ? avg.toFixed(1) : '—'}</span>
             <div className="flex items-center gap-0.5" aria-label={count ? `Rating ${avg.toFixed(1)} out of 5` : (language === 'ar' ? 'لا توجد تقييمات بعد' : language === 'en' ? 'No reviews yet' : 'Aucun avis pour le moment')}>
               {[1,2,3,4,5].map(star => (
-                <Star key={star} size={14} className={star <= Math.round(avg) ? 'fill-[#f97316] text-[#f97316]' : 'text-slate-300'} />
+                <Star key={star} size={14} className={star <= Math.round(avg) ? 'fill-[#B89455] text-[#B89455]' : 'text-slate-300'} />
               ))}
             </div>
             <span className="text-[11px] font-semibold text-slate-500">({count})</span>
           </div>
         </div>
-        <button type="button" onClick={() => setShowForm(v => !v)} className="rounded-full bg-[#f5f5f4] px-3 py-1.5 text-[10px] font-bold text-[#171717] hover:bg-[#e8eee9]">
+        <button type="button" onClick={() => setShowForm(v => !v)} className="rounded-full bg-[#f5f5f4] px-3 py-1.5 text-[10px] font-bold text-[#59483B] hover:bg-[#e8dfd1]">
           {language === 'ar' ? 'قيّم المنتج' : language === 'en' ? 'Rate this product' : 'Évaluer le produit'}
         </button>
       </div>
@@ -804,15 +804,15 @@ function ProductReviews({ productId, product, language }: { productId: string; p
               ))}
             </div>
           </div>
-          <input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder={language === 'ar' ? 'الاسم (اختياري)' : language === 'en' ? 'Name (optional)' : 'Nom (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#f97316]/20" />
-          <textarea value={comment} onChange={e => setComment(e.target.value)} maxLength={1000} rows={3} placeholder={language === 'ar' ? 'اكتب رأيك في المنتوج...' : language === 'en' ? 'Write your review...' : 'Écrivez votre avis...'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#f97316]/20" />
+          <input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder={language === 'ar' ? 'الاسم (اختياري)' : language === 'en' ? 'Name (optional)' : 'Nom (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#B89455]/20" />
+          <textarea value={comment} onChange={e => setComment(e.target.value)} maxLength={1000} rows={3} placeholder={language === 'ar' ? 'اكتب رأيك في المنتوج...' : language === 'en' ? 'Write your review...' : 'Écrivez votre avis...'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#B89455]/20" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input value={orderReference} onChange={e => setOrderReference(e.target.value)} maxLength={50} placeholder={language === 'ar' ? 'مرجع الطلب للتأكيد (اختياري)' : language === 'en' ? 'Order reference for verification (optional)' : 'Référence de commande (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none" />
             <input value={phone} onChange={e => setPhone(e.target.value)} maxLength={20} inputMode="tel" placeholder={language === 'ar' ? 'الهاتف للتأكيد (اختياري)' : language === 'en' ? 'Phone for verification (optional)' : 'Téléphone pour vérification (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none" />
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] text-slate-500">{message}</span>
-            <button type="button" disabled={saving} onClick={submitReview} className="rounded-lg bg-[#171717] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
+            <button type="button" disabled={saving} onClick={submitReview} className="rounded-lg bg-[#59483B] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
               {saving ? (language === 'ar' ? 'جاري الإرسال...' : language === 'en' ? 'Sending...' : 'Envoi...') : (language === 'ar' ? 'إرسال التقييم' : language === 'en' ? 'Submit review' : 'Envoyer l’avis')}
             </button>
           </div>
@@ -825,7 +825,7 @@ function ProductReviews({ productId, product, language }: { productId: string; p
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-800">{review.name || (language === 'ar' ? 'زبون' : 'Customer')}</span>
-                {review.verified && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[9px] font-bold text-[#171717]">{language === 'ar' ? 'مشتري مؤكد' : language === 'en' ? 'Verified purchase' : 'Achat vérifié'}</span>}
+                {review.verified && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[9px] font-bold text-[#59483B]">{language === 'ar' ? 'مشتري مؤكد' : language === 'en' ? 'Verified purchase' : 'Achat vérifié'}</span>}
               </div>
               <div className="flex gap-0.5">
                 {[1,2,3,4,5].map(star => <Star key={star} size={12} className={star <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />)}

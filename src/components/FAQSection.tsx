@@ -40,18 +40,18 @@ export default function FAQSection({language}:{language:Language}) {
   const [open, setOpen]=useState<number|null>(0);
   const c=copy[language];
   return (
-    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#f6f8f6] px-4 py-14 sm:px-6">
+    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#F7F3ED] px-4 py-14 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <div className="mb-8 text-center">
-          <CircleHelp className="mx-auto mb-3 text-[#171717]" size={27}/>
-          <h2 className="text-2xl font-extrabold text-[#292524] sm:text-3xl">{c.title}</h2>
+          <CircleHelp className="mx-auto mb-3 text-[#59483B]" size={27}/>
+          <h2 className="text-2xl font-extrabold text-[#59483B] sm:text-3xl">{c.title}</h2>
           <p className="mt-2 text-sm text-slate-600">{c.subtitle}</p>
         </div>
         <div className="space-y-3">
           {c.questions.map((item,i)=><div key={i} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <button type="button" onClick={()=>setOpen(open===i?null:i)} aria-expanded={open===i}
-              className="flex w-full items-center justify-between gap-4 p-4 text-start text-sm font-bold text-slate-800 hover:text-[#171717]">
-              {item.q}<ChevronDown size={18} className={'shrink-0 transition-transform '+(open===i?'rotate-180 text-[#171717]':'text-slate-400')}/>
+              className="flex w-full items-center justify-between gap-4 p-4 text-start text-sm font-bold text-slate-800 hover:text-[#59483B]">
+              {item.q}<ChevronDown size={18} className={'shrink-0 transition-transform '+(open===i?'rotate-180 text-[#59483B]':'text-slate-400')}/>
             </button>
             {open===i&&<p className="border-t border-slate-100 px-4 py-4 text-sm leading-7 text-slate-600">{item.a}</p>}
           </div>)}

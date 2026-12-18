@@ -1,5 +1,6 @@
 import { PRODUCTS, CATEGORIES } from '../src/data';
 import { STORE_DEPARTMENTS } from '../src/storefrontDepartments';
+import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
 import { isAdmin, handleAdminAuth } from './auth';
 import { quoteOrder } from './orderQuote';
@@ -400,6 +401,30 @@ export default {
           checkoutVerified:false,
           note:'Remote D1 insert/read/delete check only. This is not an end-to-end customer checkout test.'
         },writeVerified && cleanupVerified ? 200 : 503);
+      }
+
+      // Storefront content (homepage slider + verified social links) managed from the admin.
+      // Stored as one JSON document in store_settings; defaults apply until the owner saves.
+      if ((path === '/api/storefront-settings' && method === 'GET') ||
+          (path === '/api/admin/storefront-settings' && (method === 'GET' || method === 'PUT'))) {
+        if (path.startsWith('/api/admin/') && !await auth(request,env))
+          return json({error:'Unauthorized'},401);
+        await env.DB.prepare('CREATE TABLE IF NOT EXISTS store_settings (key TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
+        if (method === 'GET') {
+          const found=await env.DB.prepare("SELECT data_json FROM store_settings WHERE key='storefront' LIMIT 1")
+            .first<{data_json:string}>();
+          let settings=DEFAULT_STOREFRONT_SETTINGS, stored=false;
+          if (found?.data_json) {
+            try { const parsed=validateStorefrontSettings(JSON.parse(found.data_json)); if(parsed){settings=parsed;stored=true;} }
+            catch { console.error('Invalid storefront settings data in D1'); }
+          }
+          return json({settings,stored});
+        }
+        const submitted=validateStorefrontSettings(await readBody(request));
+        if (!submitted) return json({error:'Données invalides : vérifiez les images (HTTPS), titres et liens des réseaux sociaux.'},400);
+        const saved=await env.DB.prepare("INSERT INTO store_settings (key,data_json) VALUES ('storefront',?) ON CONFLICT(key) DO UPDATE SET data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP")
+          .bind(JSON.stringify(submitted)).run();
+        return saved.success?json({success:true,settings:submitted}):json({error:'D1 did not confirm settings update'},503);
       }
 
       // Store tracking settings are public IDs (not passwords, tokens or webhooks).
