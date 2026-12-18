@@ -59,7 +59,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
       <div className="grid w-full max-w-none gap-10 px-5 pb-12 pt-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.2fr_1fr_1fr_1.15fr] lg:gap-8 lg:px-8">
         <section aria-label="GLOBABOX" className="max-w-sm">
           <div className="mb-4 flex items-center gap-3">
-            <img src="/brand/globabox-logo.svg" alt="GLOBABOX — Fashion, Accessories, More" className="h-auto w-[260px] max-w-full object-contain object-left" loading="lazy" />
+            <img src="/brand/globabox-logo-footer.svg" alt="GLOBABOX — Fashion, Accessories, More" className="h-auto w-[290px] max-w-full object-contain object-left" loading="lazy" />
           </div>
           <p className="text-sm font-bold text-[#536a80]">{c.tagline}</p>
           <p className="mt-3 text-[13px] leading-7 text-[#667482]">{c.intro}</p>
