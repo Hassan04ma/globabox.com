@@ -88,3 +88,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 body{background:#fffdfa;color:#191817;font-family:var(--font-sans)}
 ::selection{background:#e8dcc9;color:#191817}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#b69a70}
+
+
+/* Harmonize legacy utility accents with the new champagne brand palette. */
+[class*="text-[#b66b24]"],[class*="text-[#a65e20]"],[class*="text-orange-"]{color:#9d815a!important}
+[class*="bg-[#f1a64a]"],[class*="bg-orange-"]{background-color:#c5a77d!important}
+[class*="border-[#e9b979]"],[class*="border-orange-"]{border-color:#c5a77d!important}
+[class*="ring-[#d69a55]"]{--tw-ring-color:#c5a77d!important}
