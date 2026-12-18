@@ -372,6 +372,8 @@ export default function AdminPanel({
     readyToPublish: boolean;
     sourceUrl: string;
     supplier: string;
+    sizes: string[];
+    colors: string[];
   }>({
     id: '',
     nameFr: '',
@@ -398,7 +400,7 @@ export default function AdminPanel({
     featuresAr: [],
     featuresEn: [],
     tags: [],sku: '',barcode: '',seoTitle: '',seoDescription: '',
-    needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',
+    needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',sizes:[],colors:[],
   });
 
   // Persist before updating the visible order; never report an unsaved state as successful.
@@ -1051,7 +1053,7 @@ export default function AdminPanel({
       featuresAr: [],
       featuresEn: [],
       tags: [],sku:'',barcode:'',seoTitle:'',seoDescription:'',
-      needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',
+      needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',sizes:[],colors:[],
     });
     setIsAddingProduct(true);
   };
@@ -1091,6 +1093,7 @@ export default function AdminPanel({
       imageRightsConfirmed:prod.imageRightsConfirmed === true,
       readyToPublish:prod.readyToPublish === true,
       sourceUrl:prod.sourceUrl || '',supplier:prod.supplier || '',
+      sizes:prod.sizes || [],colors:prod.colors || [],
     });
     setIsAddingProduct(false);
   };
@@ -1151,6 +1154,8 @@ export default function AdminPanel({
       },
       category: productForm.category,
       subcategory: productForm.subcategory || undefined,
+      sizes:productForm.sizes || [],
+      colors:productForm.colors || [],
       tags:Array.from(new Set<string>(tagsInput.split(',').map((tag:string)=>tag.trim()).filter(Boolean))).slice(0,30),
       sku:productForm.sku.trim() || undefined,
       barcode:productForm.barcode.trim() || undefined,
