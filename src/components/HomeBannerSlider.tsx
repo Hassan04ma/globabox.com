@@ -27,11 +27,11 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
     const isActive=active===index;
     return <div key={item.id} role="group" aria-roledescription="slide" aria-label={(index+1)+' / '+total} aria-hidden={!isActive}
       className={'absolute inset-0 transition-opacity duration-700 '+(isActive?'opacity-100':'pointer-events-none opacity-0')}>
-     <img src={item.image} alt={item.alt} style={{objectPosition:item.position}} decoding="async"
+     <img src={item.image} alt={item.alt} style={{objectPosition:item.position,...(item.mirror?{scale:'-1 1'}:{})}} decoding="async"
       fetchPriority={index===0?'high':'auto'} loading={index===0?'eager':'lazy'}
       className={'gb-fashion-hero-image absolute inset-0 h-full w-full object-cover '+(isActive?'is-active':'')}/>
      {/* Copy always sits on the left, over the calm part of the photo, in every language. */}
-     <div className={'absolute inset-0 bg-gradient-to-r from-[#F7F3ED] '+(rtl?'via-[#F7F3ED]/92 to-[#F7F3ED]/10 sm:via-[#F7F3ED]/85 sm:to-[#F7F3ED]/0':'via-[#F7F3ED]/88 to-[#F7F3ED]/25 sm:via-[#F7F3ED]/70 sm:to-[#F7F3ED]/0')}/>
+     <div className={'gb-hero-veil absolute inset-0 '+(rtl?'is-rtl':'')}/>
      <div className={'gb-fashion-hero-copy absolute inset-y-0 left-0 flex max-w-[600px] flex-col justify-center px-6 sm:px-12 lg:px-20 '+(rtl?'w-[86%] sm:w-[42%]':'w-[86%] sm:w-[52%]')}>
       {item.eyebrow[language]&&<span className="mb-4 inline-flex items-center gap-3 text-[10px] font-semibold tracking-[.3em] text-[#9c7b43] sm:text-[12px]"><span className="h-px w-8 bg-[#B89455]"/>{item.eyebrow[language]}</span>}
       {index===0

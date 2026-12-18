@@ -11,7 +11,7 @@ import StoreSidebar from './components/StoreSidebar';
 import StoreInfoPage from './components/StoreInfoPage';
 import CookieConsent from './components/CookieConsent';
 import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategories';
-import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
+import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, CATEGORY_IMAGE_FOCUS, departmentImage, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings, type StorefrontSettings } from './storefrontSettings';
 import { useWishlist } from './utils/wishlist';
 
@@ -987,7 +987,9 @@ Merci de confirmer la disponibilité et la livraison.`;
               {HOME_CATEGORY_IDS.map(id=>{
                 const fallback=STORE_DEPARTMENTS.find(d=>d.id===id)!;
                 const live=categories.find(c=>c.id===id);
-                const item=live&&live.isActive!==false?{...fallback,...live,name:{...fallback.name,...live.name}}:fallback;
+                const merged=live&&live.isActive!==false?{...fallback,...live,name:{...fallback.name,...live.name}}:fallback;
+                const item={...merged,image:departmentImage(id,live?.image)};
+                const focus=CATEGORY_IMAGE_FOCUS[id];
                 if(live&&live.isActive===false)return null;
                 const label=departmentLabel(id,live?.name,language);
                 return (
@@ -995,7 +997,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
                       className="gb-category-tile group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center transition hover:-translate-y-0.5 hover:border-[#B89455] hover:shadow-[0_10px_24px_rgba(89,72,59,.10)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
                       <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
-                        <img src={item.image} alt="" loading="lazy" decoding="async" width="300" height="300" className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/>
+                        <img src={item.image} alt="" loading="lazy" decoding="async" width="300" height="300" style={focus?{objectPosition:focus.position,transform:focus.zoom?`scale(${focus.zoom})`:undefined}:undefined} className="h-full w-full object-cover transition duration-500 group-hover:brightness-105"/>
                       </span>
                       <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[11px] font-semibold text-[#59483B] sm:text-[13px]">{label}</span>
                     </button>
