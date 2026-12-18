@@ -14,9 +14,9 @@ export default function HomeBannerSlider({language,onShopAll,onSelectDepartment}
  return <section className="gb-fashion-hero mx-auto w-full max-w-[1600px] px-3 pt-4 sm:px-6 lg:px-10" aria-label="GLOBABOX campaign">
   <div className="relative min-h-[330px] overflow-hidden bg-[#dce2e7] sm:min-h-[430px] lg:min-h-[560px]">
    {slides.map((item,index)=><button key={item.id} type="button" onClick={()=>onSelectDepartment(item.id)} aria-hidden={active!==index} tabIndex={active===index?0:-1} className={'absolute inset-0 h-full w-full text-start transition-opacity duration-1000 '+(active===index?'opacity-100':'pointer-events-none opacity-0')}>
-    <img src={item.image} alt="" className="gb-fashion-hero-image absolute inset-0 h-full w-full object-cover object-center" loading={index===0?'eager':'lazy'}/>
+    <img src={item.image} alt="" className={"gb-fashion-hero-image absolute inset-0 h-full w-full object-cover object-center "+(active===index?"is-active":"")} loading={index===0?'eager':'lazy'}/>
     <span className="absolute inset-0 bg-gradient-to-r from-[#111d2b]/65 via-[#111d2b]/20 to-transparent"/>
-    <span className="absolute inset-y-0 start-0 flex max-w-[720px] flex-col justify-center px-6 text-white sm:px-12 lg:px-20">
+    <span className="gb-fashion-hero-copy absolute inset-y-0 start-0 flex max-w-[720px] flex-col justify-center px-6 text-white sm:px-12 lg:px-20">
      <span className="text-[9px] font-bold uppercase tracking-[.28em] text-white/80">GLOBABOX · THE STYLE EDIT</span>
      <span className="mt-5 font-[var(--font-display)] text-4xl font-medium leading-[1.06] tracking-[-.035em] sm:text-5xl lg:text-7xl">{item.name[language]||item.name.fr||title}</span>
      <span className="mt-5 max-w-md text-xs leading-6 text-white/90 sm:text-sm sm:leading-7">{subtitle}</span>
