@@ -141,3 +141,47 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (prefers-reduced-motion: reduce) {
   .gb-fashion-hero-image.is-active, .gb-fashion-hero-copy { animation: none !important; }
 }
+
+
+/* Approved GLOBABOX visual direction: deep midnight navy, champagne gold and warm ivory. */
+:root{
+ --gb-ink:#07182b;--gb-forest:#07182b;--gb-sage:#c89b57;--gb-sage-dark:#a87332;
+ --gb-sage-soft:#f7f2e9;--gb-canvas:#fff;--gb-line:#e8dfd1;--gb-accent:#c89b57;
+ --font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+ --font-display:"Playfair Display",Georgia,serif;
+}
+html{scroll-padding-top:180px}
+body{background:#fff;color:#07182b}
+::selection{background:#ead7b4;color:#07182b}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#c89b57}
+.gb-fashion-header{box-shadow:0 4px 22px rgba(7,24,43,.08);border-bottom:1px solid #e7dfd3}
+.gb-fashion-topline{background:#07182b;color:#fff}
+.gb-fashion-search{border-color:#d8d0c4;color:#07182b;background:#fff}
+.gb-fashion-search:focus-within{border-color:#c89b57;box-shadow:0 0 0 2px rgba(200,155,87,.12)}
+.gb-fashion-search input{color:#07182b}
+.gb-fashion-nav{border-color:#e8dfd1;background:#fff;color:#17283b}
+.gb-fashion-nav button:hover{color:#a87332}
+.gb-fashion-hero{padding-top:0}
+.gb-fashion-hero-frame{border-radius:0}
+.gb-fashion-hero-image.is-active{animation:gb-fashion-image-drift 8s ease-in-out both}
+.gb-fashion-hero-copy{animation:gb-fashion-copy-rise .65s cubic-bezier(.2,.7,.2,1) both}
+.gb-category-strip{background:#fff}
+.gb-category-tile img{display:block}
+.gb-trust-strip{border-color:#e8dfd1;background:#fbf8f2}
+#product-catalog h2,.gb-fashion-section-title{font-family:var(--font-display);font-weight:600;color:#07182b}
+#product-catalog .group{border-radius:10px;border-color:#eee7dc}
+#product-catalog .group:hover{border-color:#c89b57;box-shadow:0 12px 30px rgba(7,24,43,.09)}
+#product-catalog .group button[class*="bg-[#202020]"]{background:#07182b}
+#product-catalog .group button[class*="bg-[#202020]"]:hover{background:#bd8b42;color:#07182b}
+#product-catalog .group button[class*="text-[#292521]"]{color:#17283b}
+#product-catalog .group [class*="text-[#282522]"]{color:#07182b}
+#product-catalog .group [class*="bg-[#f6f5f2]"]{background:#f7f4ef}
+footer{border-color:#e7dfd3}
+@media(max-width:767px){
+ .gb-fashion-hero{padding-top:0}
+ .gb-fashion-nav{justify-content:flex-start}
+ #product-catalog{scroll-margin-top:196px}
+}
+@media(prefers-reduced-motion:reduce){
+ .gb-fashion-hero-image.is-active,.gb-fashion-hero-copy{animation:none!important}
+}
