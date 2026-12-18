@@ -95,3 +95,32 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 [class*="bg-[#f1a64a]"],[class*="bg-orange-"]{background-color:#c5a77d!important}
 [class*="border-[#e9b979]"],[class*="border-orange-"]{border-color:#c5a77d!important}
 [class*="ring-[#d69a55]"]{--tw-ring-color:#c5a77d!important}
+
+/* GLOBABOX — cool-toned Parisian boutique design system */
+:root{
+ --gb-ink:#17283b;--gb-forest:#17283b;--gb-sage:#71869a;--gb-sage-dark:#536a80;
+ --gb-sage-soft:#edf1f4;--gb-canvas:#fff;--gb-line:#e2e7ec;--gb-accent:#a9b8c6;
+ --font-sans:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+ --font-display:"Playfair Display",Georgia,serif;
+}
+html{scroll-padding-top:154px}
+body{background:#fff;color:#17283b;font-family:var(--font-sans)}
+::selection{background:#dce4eb;color:#17283b}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#7b91a6}
+.gb-fashion-header{box-shadow:0 5px 24px rgba(23,40,59,.045);border-bottom:1px solid #e3e8ed}
+.gb-fashion-topline{background:#17283b;color:#e8edf2}
+.gb-fashion-search{border-color:#d9e0e6;color:#667789}
+.gb-fashion-search:focus-within{border-color:#71869a}
+.gb-fashion-search input{color:#17283b}
+.gb-fashion-nav{border-color:#e6eaee;background:#fff;color:#536273}
+.gb-fashion-nav button{transition:color .2s}
+.gb-fashion-nav button:hover{color:#17283b}
+.gb-fashion-hero{padding-top:16px}
+#product-catalog{scroll-margin-top:160px}
+#product-catalog h2,.gb-fashion-section-title{font-family:var(--font-display);font-weight:500;letter-spacing:-.025em;color:#17283b}
+#product-catalog .group{border-radius:2px}
+#product-catalog .group:hover{border-color:#e1e6eb;box-shadow:0 14px 36px rgba(23,40,59,.08)}
+#product-catalog .group button[class*="bg-[#202020]"]{background:#17283b}
+#product-catalog .group button[class*="bg-[#202020]"]:hover{background:#536a80}
+@media(max-width:767px){.gb-fashion-hero{padding-top:10px}.gb-fashion-nav{justify-content:flex-start}#product-catalog{scroll-margin-top:170px}}
+@media(prefers-reduced-motion:reduce){.gb-fashion-hero *{transition:none!important}}
