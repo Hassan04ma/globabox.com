@@ -38,7 +38,6 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
      <input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#8a929b]"/>
      <Search size={18} className="shrink-0"/>
     </label>
-    <button type="button" onClick={()=>setLanguage(language==='fr'?'ar':language==='ar'?'en':'fr')} aria-label="Change language" className="hidden rounded-full border border-[#e9e1d4] px-3 py-2 text-[10px] font-bold text-[#17283b] hover:border-[#c89b57] md:block">{language.toUpperCase()}</button>
    </div>
    <div className="col-span-3 md:hidden">
     <label className="gb-fashion-search flex h-10 items-center gap-3 rounded-full border px-4">
