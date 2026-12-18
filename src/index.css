@@ -104,3 +104,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .animate-globabox-progress, .animate-globabox-enter, .gb-fashion-hero-image.is-active, .gb-fashion-hero-copy { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Hero veil: keeps the copy readable on the left while the photo stays vivid. */
+.gb-hero-veil{background:linear-gradient(90deg,#F7F3ED 0%,rgba(247,243,237,.94) 30%,rgba(247,243,237,.6) 62%,rgba(247,243,237,.15) 100%)}
+.gb-hero-veil.is-rtl{background:linear-gradient(270deg,#F7F3ED 0%,rgba(247,243,237,.94) 30%,rgba(247,243,237,.6) 62%,rgba(247,243,237,.15) 100%)}
+@media (min-width:640px){
+  .gb-hero-veil{background:linear-gradient(90deg,#F7F3ED 0%,rgba(247,243,237,.9) 20%,rgba(247,243,237,.55) 34%,rgba(247,243,237,0) 50%)}
+  .gb-hero-veil.is-rtl{background:linear-gradient(270deg,#F7F3ED 0%,rgba(247,243,237,.9) 20%,rgba(247,243,237,.55) 34%,rgba(247,243,237,0) 50%)}
+}

@@ -10,6 +10,8 @@ export interface HomeSlide {
   image: string;
   /** CSS object-position, e.g. "62% center". */
   position: string;
+  /** Show the photo mirrored horizontally (keeps the product away from the text). */
+  mirror?: boolean;
   alt: string;
   /** Department opened by the call-to-action. */
   department: string;
@@ -80,9 +82,10 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   },
   {
     id: 'parfums',
-    image: 'https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=2200&q=90',
-    position: 'center 52%',
-    alt: 'Flacon de parfum ambré dans la lumière',
+    image: pexels(34089130),
+    position: 'center 70%',
+    mirror: true,
+    alt: 'Flacon de parfum en verre dépoli sur fond caramel',
     department: 'parfums',
     eyebrow: L('PARFUMS', 'العطور', 'FRAGRANCES'),
     title: L('Une signature\nolfactive', 'توقيعك\nالعطري', 'Your scent\nsignature'),
@@ -152,7 +155,8 @@ export function validateStorefrontSettings(payload: unknown): StorefrontSettings
       alt: text(s.alt, 160) || title.fr.replace(/\n/g, ' '),
       eyebrow: localized(s.eyebrow, 60) || { fr: '', ar: '', en: '' },
       subtitle: localized(s.subtitle, 200) || { fr: '', ar: '', en: '' },
-      active: s.active !== false
+      active: s.active !== false,
+      ...(s.mirror === true ? { mirror: true } : {})
     });
   }
   const social: SocialLinks = {};
