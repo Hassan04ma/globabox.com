@@ -18,8 +18,8 @@ interface StoreFooterProps {
 
 const messages = {
   fr: {
-    tagline:'Le quotidien, en mieux.',
-    intro:'Une boutique en ligne marocaine pensée pour vos besoins de tous les jours, avec des achats simples et des informations claires.',
+    tagline:'Le style, dans chaque détail.',
+    intro:'Une sélection de sacs, chaussures et accessoires pour elle et lui, avec une expérience d’achat simple au Maroc.',
     policy:'Informations & politiques',about:'À propos de nous',shipping:'Livraison et frais',returns:'Retours & échanges',
     terms:'Conditions de vente',privacy:'Confidentialité',contactPolicy:'Informations de contact',
     shop:'Votre boutique',home:'Accueil',browse:'Tous les produits',track:'Suivre mon colis',cart:'Mon panier',faq:'Questions fréquentes',
@@ -28,8 +28,8 @@ const messages = {
     notice:'Paiement à la livraison · Frais indiqués avant validation',rights:'Tous droits réservés.'
   },
   ar: {
-    tagline:'كل يوم، اختيارات أفضل.',
-    intro:'جلوبابوكس متجر مغربي للتسوق عبر الإنترنت، بمنتجات متنوعة وخطوات شراء واضحة وسهلة.',
+    tagline:'الأناقة في كل تفصيل.',
+    intro:'جلوبابوكس وجهتك المغربية للحقائب والأحذية والإكسسوارات النسائية والرجالية.',
     policy:'السياسات والمعلومات',about:'من نحن',shipping:'سياسة التوصيل',returns:'الإرجاع والتبديل',
     terms:'شروط البيع',privacy:'سياسة الخصوصية',contactPolicy:'معلومات التواصل',
     shop:'التسوق والخدمات',home:'الرئيسية',browse:'جميع المنتجات',track:'تتبع الطرد',cart:'سلة التسوق',faq:'الأسئلة الشائعة',
@@ -38,8 +38,8 @@ const messages = {
     notice:'الدفع عند الاستلام · مصاريف التوصيل كتظهر قبل التأكيد',rights:'جميع الحقوق محفوظة.'
   },
   en: {
-    tagline:'Better choices, every day.',
-    intro:'A Moroccan online store for everyday shopping, with useful finds and a clear, simple ordering experience.',
+    tagline:'Style in every detail.',
+    intro:'A Moroccan fashion destination for bags, shoes and accessories for her and him.',
     policy:'Policies & information',about:'About us',shipping:'Delivery information',returns:'Returns & exchanges',
     terms:'Terms of sale',privacy:'Privacy policy',contactPolicy:'Contact information',
     shop:'Shop & services',home:'Home',browse:'All products',track:'Track my parcel',cart:'My cart',faq:'Frequently asked questions',
