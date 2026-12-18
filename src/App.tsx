@@ -1021,23 +1021,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           </section>
         )}
 
-        {!selectedCategory && !searchTerm && categories.length>4 && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="collections-title">
-            <h2 id="collections-title" className="mb-5 text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">
-              {language==='ar'?'مجموعات مختارة':language==='en'?'Everyday collections':'Collections de style quotidien'}
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-              {categories.slice(4,8).map(category=>(
-                <button key={category.id} type="button" onClick={()=>{setSelectedCategory(category.id);window.requestAnimationFrame(handleScrollToCatalog);}}
-                  className="group relative aspect-[1.25] overflow-hidden bg-[#f2f0ec] text-start">
-                  {category.image && <img src={category.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"/>}
-                  <span className="absolute inset-0 bg-black/25 transition group-hover:bg-black/40"/>
-                  <span className="absolute inset-x-0 bottom-0 p-3 text-sm font-semibold text-white sm:p-4">{category.name[language]||category.name.fr}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+
 
         <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1440px] scroll-mt-32 px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-end justify-between gap-3">
@@ -1063,31 +1047,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           )}
         </main>
 
-        {!selectedCategory && !searchTerm && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8" aria-labelledby="why-globabox-title">
-            <div className="mb-7 text-center">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-[.18em] text-[#b66b24]">GLOBABOX</p>
-              <h2 id="why-globabox-title" className="text-xl font-bold tracking-tight text-[#202020] sm:text-2xl">{language==='ar'?'تجربة تسوق أسهل وأكثر وضوحاً':language==='en'?'A simpler, clearer shopping experience':'Une expérience d’achat simple et claire'}</h2>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><Truck size={23}/></span>
-                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'التوصيل داخل المغرب':language==='en'?'Delivery across Morocco':'Livraison au Maroc'}</strong>
-                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'اطلب من أي مدينة مغربية، وسنوضح لك تفاصيل التوصيل عند تأكيد الطلب.':language==='en'?'Order from anywhere in Morocco; delivery details are clarified when your order is confirmed.':'Commandez depuis le Maroc ; les détails de livraison sont précisés lors de la confirmation.'}</p>
-              </div>
-              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><ShieldCheck size={23}/></span>
-                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'الدفع عند الاستلام':language==='en'?'Cash on delivery':'Paiement à la réception'}</strong>
-                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'أدِ ثمن مشترياتك عند وصول الطلب إليك.':language==='en'?'Pay for your purchase when your order is delivered.':'Réglez votre achat à la réception de votre commande.'}</p>
-              </div>
-              <div className="flex flex-col items-center rounded-2xl border border-[#eee5da] bg-[#fbf8f4] px-5 py-7 text-center">
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f5e5d2] text-[#a65e20]"><BadgeCheck size={23}/></span>
-                <strong className="mb-2 text-sm font-bold text-[#202020]">{language==='ar'?'تتبع واضح للطلب':language==='en'?'Clear order tracking':'Suivi clair de commande'}</strong>
-                <p className="max-w-xs text-xs leading-6 text-[#68635d]">{language==='ar'?'استعمل خدمة تتبع الطلب لمعرفة آخر تحديث متوفر حول طلبك.':language==='en'?'Use order tracking to check the latest available update on your purchase.':'Consultez le suivi pour connaître la dernière mise à jour disponible.'}</p>
-              </div>
-            </div>
-          </section>
-        )}
+}
       </>)}
 
       {/* 6. Professional public storefront footer */}
