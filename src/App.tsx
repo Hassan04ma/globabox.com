@@ -1046,8 +1046,6 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
           )}
         </main>
-
-}
       </>)}
 
       {/* 6. Professional public storefront footer */}
