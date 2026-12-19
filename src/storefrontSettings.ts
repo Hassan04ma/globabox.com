@@ -39,7 +39,7 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'collection',
     image: '/campaign/globabox-hero-v2.webp',
-    position: '68% center',
+    position: '100% center',
     alt: 'Couple élégant et sac à main en cuir noir',
     department: 'sacs',
     eyebrow: L('NOUVELLE COLLECTION', 'تشكيلة جديدة', 'NEW COLLECTION'),

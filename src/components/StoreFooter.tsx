@@ -67,7 +67,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
   ].filter(s=>!!s.href);
   return (
     <footer className="gb-store-footer mt-6 border-t border-[#e8dfd1] bg-[#F7F3ED] text-[#59483B]" dir={language==='ar'?'rtl':'ltr'}>
-      <div className="mx-auto grid w-full max-w-[1500px] gap-10 px-5 pb-12 pt-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.25fr_1fr_1fr_1.25fr] lg:gap-10 lg:px-10">
+      <div className="mx-auto grid w-full max-w-[1680px] gap-10 px-5 pb-12 pt-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.25fr_1fr_1fr_1.25fr] lg:gap-10 lg:px-10">
         <section aria-label="GLOBABOX" className="max-w-sm">
           <img src="/brand/globabox-logo-tagline.svg" alt="GLOBABOX — Fashion · Beauty · Accessories" width="320" height="76" className="h-auto w-[250px] max-w-full" loading="lazy" />
           <p className="mt-5 font-[var(--font-display)] text-lg text-[#59483B]">{c.tagline}</p>
@@ -134,7 +134,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
         </section>
       </div>
       <div className="border-t border-[#e8dfd1] bg-white">
-        <div className="mx-auto flex w-full max-w-[1500px] flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-[#7d6c5e] sm:flex-row sm:px-6 lg:px-10">
+        <div className="mx-auto flex w-full max-w-[1680px] flex-col items-center justify-between gap-2 px-5 py-5 text-center text-xs text-[#7d6c5e] sm:flex-row sm:px-6 lg:px-10">
           <p>© {new Date().getFullYear()} GLOBABOX. {c.rights}</p>
           <p className="flex items-center gap-2"><ShieldCheck size={14} className="text-[#B89455]"/>{c.notice}</p>
         </div>

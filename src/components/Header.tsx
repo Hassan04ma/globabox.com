@@ -56,20 +56,20 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
     <img src="/brand/globabox-logo.svg" alt="GLOBABOX" width="300" height="70" className="h-[38px] w-auto max-w-[46vw] object-contain sm:h-[52px] lg:h-[58px]"/>
    </a>
    <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-4">
-    <label className="gb-fashion-search hidden h-[44px] w-[min(24vw,340px)] items-center gap-2 overflow-hidden rounded-full border ps-4 md:flex">
+    <label className="gb-fashion-search hidden h-[44px] w-[min(26vw,380px)] items-center gap-2 overflow-hidden rounded-full border ps-4 lg:flex">
      <input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#9b8b7d]"/>
      <span className="flex h-full w-12 items-center justify-center bg-[#8f6f3c] text-white" aria-hidden="true"><Search size={18}/></span>
     </label>
     <button type="button" onClick={()=>setIsCartOpen(true)} aria-label={c.cart+' ('+count+')'} className="relative flex h-10 items-center gap-2 px-1 text-[#59483B] transition hover:text-[#8f6f3c]"><ShoppingCart size={25} strokeWidth={1.8} className="text-[#B89455]" aria-hidden="true"/><span className="hidden text-[12px] font-semibold lg:inline">{c.cart}</span><span className="absolute -top-0.5 start-5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#59483B] px-1 text-[9px] font-bold text-white">{count}</span></button>
    </div>
-   <div className="col-span-3 pb-3 md:hidden"><label className="gb-fashion-search flex h-10 items-center gap-3 overflow-hidden rounded-full border ps-4"><Search size={16} className="text-[#B89455]" aria-hidden="true"/><input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/></label></div>
+   <div className="col-span-3 pb-3 lg:hidden"><label className="gb-fashion-search flex h-10 items-center gap-3 overflow-hidden rounded-full border ps-4"><Search size={16} className="text-[#B89455]" aria-hidden="true"/><input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/></label></div>
   </div>
-  <nav aria-label={c.all} className="gb-fashion-nav no-scrollbar flex min-h-[52px] w-full items-center overflow-x-auto border-y px-3 py-1.5 text-[12px] font-semibold sm:px-6 lg:px-10 lg:text-[13px]">
+  <nav aria-label={c.all} className="gb-fashion-nav no-scrollbar flex min-h-[52px] w-full items-center overflow-x-auto border-y px-3 py-1.5 text-[12px] font-semibold sm:px-6 lg:px-10 xl:text-[13px] 2xl:text-[14px]">
    {/* w-max + mx-auto: centred when it fits, scrollable from the first item when it does not. */}
    <div className="mx-auto flex w-max items-center gap-1 sm:gap-2">
    <button type="button" onClick={all} className="flex shrink-0 items-center gap-2 rounded-full border border-[#e6dccd] bg-[#F7F3ED] px-4 py-2 text-[#59483B] transition hover:border-[#B89455]"><Menu size={16} aria-hidden="true"/><span>{c.all}</span></button>
-   <button type="button" onClick={all} aria-current={!selectedCategory?'page':undefined} className={'flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 transition '+(!selectedCategory?'border-[#B89455] text-[#59483B]':'border-transparent text-[#6f5f52] hover:text-[#8f6f3c]')}><Home size={15} aria-hidden="true"/>{c.home}</button>
-   {nav.map(({id,label})=><button key={id} type="button" onClick={()=>goCategory(id)} aria-current={selectedCategory===id?'page':undefined} className={'shrink-0 border-b-2 px-2.5 py-2.5 transition '+(selectedCategory===id?'border-[#B89455] text-[#59483B]':'border-transparent text-[#6f5f52] hover:text-[#8f6f3c]')}>{label}</button>)}
+   <button type="button" onClick={all} aria-current={!selectedCategory?'page':undefined} className={'flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2.5 transition xl:px-3 '+(!selectedCategory?'border-[#B89455] text-[#59483B]':'border-transparent text-[#6f5f52] hover:text-[#8f6f3c]')}><Home size={15} aria-hidden="true"/>{c.home}</button>
+   {nav.map(({id,label})=><button key={id} type="button" onClick={()=>goCategory(id)} aria-current={selectedCategory===id?'page':undefined} className={'shrink-0 border-b-2 px-2 py-2.5 transition xl:px-3 '+(selectedCategory===id?'border-[#B89455] text-[#59483B]':'border-transparent text-[#6f5f52] hover:text-[#8f6f3c]')}>{label}</button>)}
    </div>
   </nav>
  </header>;
