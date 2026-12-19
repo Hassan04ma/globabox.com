@@ -29,3 +29,11 @@ Ce catalogue contient **13 fiches sources** pour mise en place de la boutique mu
 7. Avant production, sauvegarder **globabox-db** et vérifier sa restauration, ainsi que la conservation de toutes les commandes existantes.
 
 > Aucune opération de production ni publication d'annonce n'est déclenchée par l'ajout de ces fichiers dans GitHub.
+
+## Lot mode — 18 brouillons (2 par catégorie)
+
+`catalog/globabox-18-mode-drafts.json` : 2 références réelles observées sur des boutiques marocaines (Jumia Maroc, Marjane Mall) le 2026-12-19 pour chaque catégorie de la vitrine : sacs, chaussures, sandales, foulards, lunettes, montres, portefeuilles, bijoux, parfums.
+
+- Import : **Admin → Produits → Outils du catalogue → Importer JSON**. Tout arrive en **brouillon caché** (`isActive:false`, `out_of_stock`). Un ID déjà présent est refusé (409), rien n'est écrasé.
+- Les prix sont des **prix publics observés**, pas des prix GLOBABOX : à remplacer par votre prix de vente.
+- Aucune photo n'est copiée depuis ces sites : ajoutez vos propres photos (6 par produit) avant publication.
