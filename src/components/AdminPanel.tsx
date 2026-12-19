@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { toSquareProductImage } from '../utils/squareImage';
 import * as XLSX from 'xlsx';
 import { Package, ClipboardList, Settings, Plus, Trash2, Edit2, CheckCircle2, RefreshCw, X, Search, ChevronRight, Ban, Truck, ShieldCheck, CornerDownRight, BarChart3, MapPin, Phone, ShoppingCart, BadgeCheck, Compass } from 'lucide-react';
 import { Product, Category, Order, Language } from '../types';
@@ -1007,9 +1008,11 @@ export default function AdminPanel({
     setMediaUploading(true);
     const urls:string[]=[];
     try{
-      for(const file of Array.from(files).slice(0,8)){
-        if(!['image/webp','image/jpeg','image/png'].includes(file.type)||file.size>750000)
-          throw new Error('Choisissez JPG, PNG ou WebP sous 750 Ko.');
+      for(const original of Array.from(files).slice(0,8)){
+        if(!['image/webp','image/jpeg','image/png'].includes(original.type)||original.size>20_000_000)
+          throw new Error('Choisissez une image JPG, PNG ou WebP (20 Mo max).');
+        // Every product photo is stored as a square 800×800 image.
+        const file=await toSquareProductImage(original);
         const response=await fetch('/api/admin/media',{method:'POST',credentials:'same-origin',
           headers:{'Content-Type':file.type},body:file});
         if(!response.ok)throw new Error('Upload refusé : HTTP '+response.status);
@@ -1019,7 +1022,7 @@ export default function AdminPanel({
       }
       setProductForm(current=>({...current,image:current.image||urls[0],
         additionalImages:[...current.additionalImages,...urls.slice(current.image?0:1)]}));
-      alert(urls.length+' photo(s) téléchargée(s) sur D1.');
+      alert(urls.length+' photo(s) téléchargée(s) au format 800×800.');
     }catch(err){alert(err instanceof Error?err.message:'Erreur téléchargement');}
     finally{setMediaUploading(false);}
   };

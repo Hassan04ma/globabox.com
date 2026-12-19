@@ -84,7 +84,7 @@ export default function AdminProductsWorkspace(p:Props){
           <section className="rounded-2xl border border-[#e8dfd1] bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div><h4 className="text-base font-black text-[#59483B]">Photos et galerie</h4>
-                <p className="mt-1 text-xs text-slate-500">JPG, PNG ou WebP · 750 Ko par image · 8 images par sélection.</p></div>
+                <p className="mt-1 text-xs text-slate-500">JPG, PNG ou WebP · recadrées automatiquement en 800×800 · 8 images par sélection. Vidéo : ajoutez un lien .mp4 dans la galerie.</p></div>
             </div>
             <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#bad7c5] bg-[#f6fbf7] p-4 text-center text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]">
               <Plus size={24}/>{mediaUploading?'Téléversement des images…':'Ajouter des images depuis votre ordinateur'}

@@ -31,12 +31,12 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
  const prev=()=>setActive(i=>(i+total-1)%total),next=()=>setActive(i=>(i+1)%total);
  const PrevIcon=rtl?ChevronRight:ChevronLeft, NextIcon=rtl?ChevronLeft:ChevronRight;
 
- const Copy=({item,index,isActive,overlay}:{item:HomeSlide;index:number;isActive:boolean;overlay?:boolean})=>{
+ const Copy=({item,index,isActive,overlay,compact}:{item:HomeSlide;index:number;isActive:boolean;overlay?:boolean;compact?:boolean})=>{
   const Heading=index===0?'h1':'h2';
   return <div className={'gb-fashion-hero-copy flex flex-col justify-center '+(overlay?'max-w-[620px]':'')}>
    {item.eyebrow[language]&&<span className="mb-3 inline-flex items-center gap-3 text-[10px] font-semibold tracking-[.3em] text-[#9c7b43] sm:mb-4 sm:text-[12px]"><span className="h-px w-8 bg-[#B89455]"/>{item.eyebrow[language]}</span>}
-   <Heading className="gb-hero-title whitespace-pre-line text-[34px] leading-[1.04] text-[#59483B] sm:text-[46px] lg:text-[58px] xl:text-[66px] 2xl:text-[78px]">{item.title[language]}</Heading>
-   {item.subtitle[language]&&<p className="mt-3 max-w-[420px] text-[13px] leading-6 text-[#6b5a4c] sm:mt-4 sm:text-[15px] sm:leading-7 2xl:text-[17px]">{item.subtitle[language]}</p>}
+   <Heading className={'gb-hero-title whitespace-pre-line leading-[1.04] text-[#59483B] '+(compact?'line-clamp-2 text-[30px] sm:text-[40px]':'text-[34px] sm:text-[46px] lg:text-[58px] xl:text-[66px] 2xl:text-[78px]')}>{item.title[language]}</Heading>
+   {item.subtitle[language]&&<p className={'mt-3 max-w-[420px] text-[13px] leading-6 text-[#6b5a4c] sm:mt-4 sm:text-[15px] sm:leading-7 2xl:text-[17px] '+(compact?'line-clamp-2':'')}>{item.subtitle[language]}</p>}
    <button type="button" tabIndex={isActive?0:-1} onClick={()=>onSelectDepartment(item.department)} className="mt-5 inline-flex min-h-11 w-fit items-center gap-3 rounded-full bg-[#59483B] px-6 text-[12px] font-semibold tracking-wide text-white shadow-sm transition hover:bg-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455] sm:mt-6">{cta}<ArrowRight size={16} className={rtl?'rotate-180':''} aria-hidden="true"/></button>
   </div>;
  };
@@ -59,12 +59,13 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
       className={'[grid-area:1/1] transition-opacity duration-700 '+(isActive?'z-[1] opacity-100':'pointer-events-none opacity-0')}>
 
      {/* Phones (and tablets for panoramic photos): photo on top, text below — nothing covers the product. */}
-     <div className={fit==='wide'?'lg:hidden':'md:hidden'}>
-      <div className={'relative w-full overflow-hidden bg-[#efe7dc] '+(fit==='wide'?'h-[210px] sm:h-[300px] md:h-[360px]':'h-[300px] sm:h-[380px]')}>
+     <div className={'flex h-full flex-col '+(fit==='wide'?'lg:hidden':'md:hidden')}>
+      {/* Same photo frame on every slide, so the slider never jumps or leaves a gap. */}
+      <div className="relative h-[clamp(260px,68vw,380px)] w-full shrink-0 overflow-hidden bg-[#efe7dc] md:h-[360px]">
        <img {...imgProps(item,index)} sizes="100vw" style={{objectPosition:fit==='contain'?'center':item.position,...mirror(item)}}
         className={'gb-fashion-hero-image absolute inset-0 h-full w-full object-cover '+(isActive?'is-active':'')}/>
       </div>
-      <div className="px-6 pb-14 pt-6 sm:px-10"><Copy item={item} index={index} isActive={isActive}/></div>
+      <div className="flex flex-1 items-center px-6 pb-10 pt-5 sm:px-10"><Copy item={item} index={index} isActive={isActive} compact/></div>
      </div>
 
      {fit==='wide'

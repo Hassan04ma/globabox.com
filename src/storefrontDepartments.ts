@@ -20,7 +20,7 @@ export const STORE_DEPARTMENTS: Category[] = [
   { id:'montres', name:{fr:'Montres',ar:'الساعات',en:'Watches'}, image:pex(16189380) },
   { id:'portefeuilles', name:{fr:'Portefeuilles',ar:'المحافظ',en:'Wallets'}, image:pex(23371092) },
   { id:'bijoux', name:{fr:'Bijoux',ar:'المجوهرات',en:'Jewelry'}, image:pex(29502931) },
-  { id:'parfums', name:{fr:'Parfums',ar:'العطور',en:'Fragrances'}, image:pex(34089130) },
+  { id:'parfums', name:{fr:'Parfums',ar:'العطور',en:'Fragrances'}, image:pex(11059440) },
   { id:'accessoires-mode', name:{fr:'Accessoires',ar:'الإكسسوارات',en:'Accessories'}, image:img('photo-1611652022419-a9419f74343d') }
 ];
 
@@ -28,7 +28,7 @@ export const STORE_DEPARTMENTS: Category[] = [
 export const CATEGORY_IMAGE_FOCUS: Record<string,{position:string;zoom?:number}> = {
   echarpes: { position: '78% 22%', zoom: 1.7 },
   montres: { position: '50% 60%', zoom: 1.45 },
-  parfums: { position: '8% 80%', zoom: 1.1 }
+  parfums: { position: '50% 72%', zoom: 1.15 }
 };
 
 /** Visual category navigation shown above the homepage hero, in this exact order. */
