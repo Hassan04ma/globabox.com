@@ -38,7 +38,7 @@ const pexels = (id: number, w = 2200) => `https://images.pexels.com/photos/${id}
 export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'collection',
-    image: '/campaign/globabox-hero-v2.webp',
+    image: '/campaign/globabox-hero-v3.webp',
     position: '100% center',
     alt: 'Couple élégant et sac à main en cuir noir',
     department: 'sacs',

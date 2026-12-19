@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import type { Language } from '../types';
 import { squareSrc } from '../utils/responsiveImage';
@@ -38,8 +39,8 @@ export default function Showcase3D({ language, items, onSelect }: { language: La
         <h2 className="gb-hero-title mt-3 text-[34px] text-[#59483B] sm:text-[44px]">{t.title}</h2>
         <p className="mt-1 text-[12px] text-[#8a7a6b]">{t.hint}</p>
       </div>
-      <div className="gb-showcase-stage relative mx-auto mt-4" style={{ height: Math.round(card * 1.5) }}>
-        <ul className="gb-showcase-ring" style={{ width: card, height: Math.round(card * 1.25) }}>
+      <div className="gb-showcase-stage relative mx-auto mt-6" style={{ height: Math.round(card * 1.25) + 70 }}>
+        <ul className="gb-showcase-ring" style={{ width: card, height: Math.round(card * 1.25), ['--gb-r' as string]: `${radius}px` } as React.CSSProperties}>
           {items.map((item, i) => (
             <li key={item.id} className="gb-showcase-card" style={{ transform: `rotateY(${i * step}deg) translateZ(${radius}px)`, width: card, height: Math.round(card * 1.25) }}>
               <button type="button" onClick={() => onSelect(item.id)} className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#efe8de] bg-white shadow-[0_18px_40px_rgba(89,72,59,.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
