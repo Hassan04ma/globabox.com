@@ -8,13 +8,15 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#F7F3ED" />
     <title>GLOBABOX — Mode & Accessoires au Maroc</title>
-    <meta name="description" content="Découvrez GLOBABOX, votre boutique mode premium au Maroc : sacs, chaussures, sandales, foulards, lunettes, montres, bijoux, parfums et accessoires pour femme et homme. Paiement à la livraison." />
+    <meta name="description" content="GLOBABOX, boutique mode premium à Agadir, livraison partout au Maroc : sacs, chaussures, sandales, foulards, lunettes, montres, bijoux, parfums et accessoires pour femme et homme. Paiement à la livraison." />
     <meta name="keywords" content="GLOBABOX, mode Maroc, sacs femme, sacs homme, chaussures, sandales, foulards, lunettes, montres, bijoux, parfums homme, parfums femme, accessoires mode, shopping Maroc" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="GLOBABOX" />
-    <meta name="geo.region" content="MA" />
-    <meta name="geo.placename" content="Morocco" />
-    <link rel="canonical" href="https://globabox.com" />
+    <meta name="geo.region" content="MA-09" />
+    <meta name="geo.placename" content="Agadir, Maroc" />
+    <link rel="canonical" href="https://globabox.com/" />
+    <link rel="alternate" hreflang="fr" href="https://globabox.com/" />
+    <link rel="alternate" hreflang="x-default" href="https://globabox.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="GLOBABOX — Mode & Accessoires" />
     <meta property="og:description" content="Sacs, chaussures, sandales et accessoires soigneusement sélectionnés pour femme et homme." />
@@ -26,21 +28,39 @@
     <meta name="twitter:description" content="La mode et les accessoires pour elle et lui. Livraison au Maroc, paiement à la réception." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://images.unsplash.com" />
-    <link rel="preconnect" href="https://images.pexels.com" />
-    <link rel="preconnect" href="https://videos.pexels.com" />
+        <link rel="preconnect" href="https://images.pexels.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet" />
     <link rel="preload" as="image" href="/campaign/globabox-hero-v3.webp" fetchpriority="high" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "OnlineStore",
-        "name": "GLOBABOX",
-        "url": "https://globabox.com",
-        "description": "Boutique marocaine de mode et accessoires pour femme et homme.",
-        "priceRange": "MAD",
-        "paymentAccepted": "Cash on delivery",
-        "address": { "@type": "PostalAddress", "addressCountry": "MA" }
+        "@graph": [
+          {
+            "@type": ["OnlineStore", "ClothingStore"],
+            "@id": "https://globabox.com/#store",
+            "name": "GLOBABOX",
+            "url": "https://globabox.com",
+            "logo": "https://globabox.com/brand/icon-512.png",
+            "image": "https://globabox.com/campaign/globabox-hero-v3.jpg",
+            "description": "Boutique de mode et accessoires à Agadir : sacs, chaussures, sandales, foulards, lunettes, montres, bijoux et parfums. Livraison partout au Maroc, paiement à la livraison.",
+            "telephone": "+212649264408",
+            "email": "globabox.contact@gmail.com",
+            "priceRange": "MAD",
+            "currenciesAccepted": "MAD",
+            "paymentAccepted": "Cash on delivery",
+            "address": { "@type": "PostalAddress", "addressLocality": "Agadir", "addressRegion": "Souss-Massa", "addressCountry": "MA" },
+            "areaServed": { "@type": "Country", "name": "Maroc" },
+            "hasMap": "https://www.google.com/maps/search/?api=1&query=Agadir%2C+Maroc"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://globabox.com/#website",
+            "url": "https://globabox.com",
+            "name": "GLOBABOX",
+            "inLanguage": ["fr", "ar", "en"],
+            "publisher": { "@id": "https://globabox.com/#store" }
+          }
+        ]
       }
     </script>
   </head>

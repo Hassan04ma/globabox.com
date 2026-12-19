@@ -5,7 +5,7 @@ import {
 import type { Language } from '../types';
 import { ORDER_SUPPORT_NUMBER, WHATSAPP_LINK } from '../data';
 import type { SocialLinks } from '../storefrontSettings';
-import { FacebookBrandIcon, GmailBrandIcon, GoogleMapsBrandIcon, InstagramBrandIcon, TikTokBrandIcon, WhatsAppBrandIcon, YouTubeBrandIcon } from './BrandIcons';
+import { FacebookBrandIcon, GmailBrandIcon, GoogleMapsBrandIcon, InstagramBrandIcon, TikTokBrandIcon, WhatsAppBrandIcon, YouTubeBrandIcon, SnapchatBrandIcon, PinterestBrandIcon } from './BrandIcons';
 import { CONTACT_EMAIL, CONTACT_EMAIL_LINK } from '../contactEmail';
 
 interface StoreFooterProps {
@@ -63,6 +63,8 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
     {key:'instagram',href:social.instagram,label:'Instagram',Icon:InstagramBrandIcon},
     {key:'facebook',href:social.facebook,label:'Facebook',Icon:FacebookBrandIcon},
     {key:'tiktok',href:social.tiktok,label:'TikTok',Icon:TikTokBrandIcon},
+    {key:'snapchat',href:social.snapchat,label:'Snapchat',Icon:SnapchatBrandIcon},
+    {key:'pinterest',href:social.pinterest,label:'Pinterest',Icon:PinterestBrandIcon},
     {key:'youtube',href:social.youtube,label:'YouTube',Icon:YouTubeBrandIcon}
   ].filter(s=>!!s.href);
   return (

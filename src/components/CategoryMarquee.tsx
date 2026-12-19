@@ -56,15 +56,17 @@ export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items:
         {loop.map((item, i) => {
           const clone = i >= items.length;
           return (
-            <li key={item.id + '-' + i} className="w-[118px] shrink-0 sm:w-[140px] lg:w-[160px] 2xl:w-[190px]" aria-hidden={clone || undefined}>
+            <li key={item.id + '-' + i} className="w-[132px] shrink-0 sm:w-[160px] lg:w-[190px] 2xl:w-[220px]" aria-hidden={clone || undefined}>
               <button type="button" tabIndex={clone ? -1 : 0} onClick={() => onSelect(item.id)}
-                className="gb-category-tile gb-tilt group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
-                <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
-                  <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="eager" decoding="async" width="300" height="300" draggable={false}
-                    style={item.position || item.zoom ? { objectPosition: item.position, transform: item.zoom ? `scale(${item.zoom})` : undefined } : undefined}
-                    className="h-full w-full object-cover transition duration-500 group-hover:brightness-105" />
+                className="gb-category-tile gb-tilt group relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#F7F3ED] text-center shadow-[0_6px_18px_rgba(89,72,59,.08)] ring-1 ring-[#efe8de] transition hover:ring-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
+                <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="eager" decoding="async" width="300" height="375" draggable={false}
+                  style={item.position || item.zoom ? { objectPosition: item.position, transform: item.zoom ? `scale(${item.zoom})` : undefined } : undefined}
+                  className="gb-cat-photo absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]" />
+                <span className="absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-[#3d3027]/75 via-[#3d3027]/25 to-transparent" aria-hidden="true" />
+                <span className="absolute inset-x-0 bottom-0 flex flex-col items-center pb-3 sm:pb-4">
+                  <span className="text-[13px] font-semibold tracking-wide text-white drop-shadow sm:text-[15px] 2xl:text-[17px]">{item.label}</span>
+                  <span className="mt-1 h-px w-6 bg-[#E6CF9F] transition-all duration-500 group-hover:w-12" aria-hidden="true" />
                 </span>
-                <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[12px] font-semibold text-[#59483B] sm:text-[13px] 2xl:min-h-12 2xl:text-[15px]">{item.label}</span>
               </button>
             </li>
           );

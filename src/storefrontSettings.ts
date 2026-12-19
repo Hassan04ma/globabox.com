@@ -12,6 +12,8 @@ export interface HomeSlide {
   position: string;
   /** Show the photo mirrored horizontally (keeps the product away from the text). */
   mirror?: boolean;
+  /** How the photo is framed. cover: fills its panel. contain: whole photo shown as a framed card. wide: panoramic banner (full width on large screens). */
+  fit?: 'cover' | 'contain' | 'wide';
   alt: string;
   /** Department opened by the call-to-action. */
   department: string;
@@ -21,7 +23,7 @@ export interface HomeSlide {
   active: boolean;
 }
 
-export type SocialNetwork = 'whatsapp' | 'facebook' | 'instagram' | 'tiktok' | 'youtube' | 'maps';
+export type SocialNetwork = 'whatsapp' | 'facebook' | 'instagram' | 'tiktok' | 'snapchat' | 'pinterest' | 'youtube' | 'maps';
 export type SocialLinks = Partial<Record<SocialNetwork, string>>;
 
 export interface StorefrontSettings {
@@ -40,6 +42,7 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
     id: 'collection',
     image: '/campaign/globabox-hero-v3.webp',
     position: '100% center',
+    fit: 'wide',
     alt: 'Couple élégant et sac à main en cuir noir',
     department: 'sacs',
     eyebrow: L('NOUVELLE COLLECTION', 'تشكيلة جديدة', 'NEW COLLECTION'),
@@ -50,7 +53,8 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'femme',
     image: pexels(14039947),
-    position: 'center 22%',
+    position: 'center 20%',
+    fit: 'cover',
     alt: 'Tailleur ivoire et sac en cuir beige',
     department: 'women',
     eyebrow: L('COLLECTION FEMME', 'تشكيلة النساء', "WOMEN'S COLLECTION"),
@@ -61,7 +65,8 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'bijoux',
     image: pexels(29502931),
-    position: 'center 45%',
+    position: 'center',
+    fit: 'contain',
     alt: 'Colliers et bague dorés',
     department: 'bijoux',
     eyebrow: L('BIJOUX', 'المجوهرات', 'JEWELRY'),
@@ -72,7 +77,8 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'lunettes',
     image: pexels(36312853),
-    position: 'center 42%',
+    position: 'center',
+    fit: 'contain',
     alt: 'Lunettes de soleil sur un tissu blanc baigné de lumière',
     department: 'lunettes',
     eyebrow: L('LUNETTES', 'النظارات', 'EYEWEAR'),
@@ -85,6 +91,7 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
     image: pexels(34089130),
     position: 'center 70%',
     mirror: true,
+    fit: 'cover',
     alt: 'Flacon de parfum en verre dépoli sur fond caramel',
     department: 'parfums',
     eyebrow: L('PARFUMS', 'العطور', 'FRAGRANCES'),
@@ -101,6 +108,8 @@ const SOCIAL_HOSTS: Record<SocialNetwork, RegExp> = {
   facebook: /^((www|m|web)\.)?(facebook\.com|fb\.com)$/,
   instagram: /^(www\.)?instagram\.com$/,
   tiktok: /^(www\.)?tiktok\.com$/,
+  snapchat: /^(www\.)?snapchat\.com$/,
+  pinterest: /^((www|[a-z]{2})\.)?pinterest\.[a-z.]+$|^pin\.it$/,
   youtube: /^((www|m)\.)?(youtube\.com|youtu\.be)$/,
   maps: /^((www|maps)\.)?(google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl)$/
 };
@@ -156,7 +165,8 @@ export function validateStorefrontSettings(payload: unknown): StorefrontSettings
       eyebrow: localized(s.eyebrow, 60) || { fr: '', ar: '', en: '' },
       subtitle: localized(s.subtitle, 200) || { fr: '', ar: '', en: '' },
       active: s.active !== false,
-      ...(s.mirror === true ? { mirror: true } : {})
+      ...(s.mirror === true ? { mirror: true } : {}),
+      ...(s.fit === 'contain' || s.fit === 'wide' || s.fit === 'cover' ? { fit: s.fit } : {})
     });
   }
   const social: SocialLinks = {};

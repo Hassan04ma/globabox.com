@@ -131,3 +131,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Auto-scrolling category strip: soft fade on both edges */
 .gb-marquee { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 3%, #000 97%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 3%, #000 97%, transparent 100%); scroll-behavior: auto; }
+
+/* One colour grade for every category photo, so photos from different shoots look like one collection */
+.gb-cat-photo { filter: saturate(.9) contrast(1.04) brightness(1.02) sepia(.06); }
+
+/* Soft entrance for homepage sections */
+.gb-reveal { opacity: 0; transform: translateY(28px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
+.gb-reveal.is-visible { opacity: 1; transform: none; }
+@media print { .gb-reveal { opacity: 1; transform: none; } }

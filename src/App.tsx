@@ -56,6 +56,7 @@ import FAQSection from './components/FAQSection';
 import CampaignFilm from './components/CampaignFilm';
 import Showcase3D from './components/Showcase3D';
 import CategoryMarquee from './components/CategoryMarquee';
+import StoreLocation from './components/StoreLocation';
 import { squareSrc, squareSrcSet } from './utils/responsiveImage';
 import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
 import FloatingPersuasionWidget from './components/FloatingPersuasionWidget';
@@ -953,6 +954,16 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   const totalCartItems = cart.reduce((acc, item) => acc + item.quantity, 0);
   const isHome = !selectedCategory && !searchTerm && !showWishlist;
+  // Sections marked .gb-reveal glide in softly the first time they enter the screen.
+  useEffect(()=>{
+    if(typeof IntersectionObserver==='undefined')return;
+    const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('is-visible');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px'});
+    const scan=()=>document.querySelectorAll('.gb-reveal:not(.is-visible)').forEach(el=>io.observe(el));
+    scan();
+    const mo=new MutationObserver(scan);
+    mo.observe(document.body,{childList:true,subtree:true});
+    return()=>{io.disconnect();mo.disconnect();};
+  },[]);
   useEffect(()=>{
     if(typeof window==='undefined'||!window.matchMedia?.('(hover: hover)').matches)return;
     const move=(e:PointerEvent)=>{
@@ -1092,6 +1103,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       {isHome && !infoPage && <CampaignFilm language={language} onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>}
       {isHome && !infoPage && <TrustBadges language={language}/>}
       {isHome && !infoPage && <FAQSection language={language}/>}
+      {isHome && !infoPage && <StoreLocation language={language} mapsLink={storefront.social.maps}/>}
 
       {/* 6. Professional public storefront footer */}
       <StoreFooter
