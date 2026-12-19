@@ -55,6 +55,7 @@ import CustomerReviews from './components/CustomerReviews';
 import FAQSection from './components/FAQSection';
 import CampaignFilm from './components/CampaignFilm';
 import Showcase3D from './components/Showcase3D';
+import CategoryMarquee from './components/CategoryMarquee';
 import { squareSrc, squareSrcSet } from './utils/responsiveImage';
 import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
 import FloatingPersuasionWidget from './components/FloatingPersuasionWidget';
@@ -1004,28 +1005,13 @@ Merci de confirmer la disponibilité et la livraison.`;
       ) : (<>
         {isHome && (
           <nav className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 pb-4 pt-5 sm:px-6 lg:px-10" aria-label={language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Acheter par catégorie'}>
-            <ul className="no-scrollbar grid auto-cols-[30%] grid-flow-col gap-3 overflow-x-auto sm:auto-cols-[18%] md:auto-cols-[15%] lg:grid-flow-row lg:grid-cols-9 lg:gap-4 lg:overflow-visible 2xl:gap-6">
-              {HOME_CATEGORY_IDS.map(id=>{
-                const fallback=STORE_DEPARTMENTS.find(d=>d.id===id)!;
+            <CategoryMarquee ariaLabel={language==='ar'?'الأقسام':language==='en'?'Categories':'Catégories'}
+              items={HOME_CATEGORY_IDS.filter(id=>categories.find(c=>c.id===id)?.isActive!==false).map(id=>{
                 const live=categories.find(c=>c.id===id);
-                const merged=live&&live.isActive!==false?{...fallback,...live,name:{...fallback.name,...live.name}}:fallback;
-                const item={...merged,image:departmentImage(id,live?.image)};
                 const focus=CATEGORY_IMAGE_FOCUS[id];
-                if(live&&live.isActive===false)return null;
-                const label=departmentLabel(id,live?.name,language);
-                return (
-                  <li key={id} className="min-w-0">
-                    <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
-                      className="gb-category-tile gb-tilt group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
-                      <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
-                        <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="lazy" decoding="async" width="300" height="300" style={focus?{objectPosition:focus.position,transform:focus.zoom?`scale(${focus.zoom})`:undefined}:undefined} className="h-full w-full object-cover transition duration-500 group-hover:brightness-105"/>
-                      </span>
-                      <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[11px] font-semibold text-[#59483B] sm:text-[13px] 2xl:min-h-12 2xl:text-[15px]">{label}</span>
-                    </button>
-                  </li>
-                );
+                return {id,label:departmentLabel(id,live?.name,language),image:departmentImage(id,live?.image),position:focus?.position,zoom:focus?.zoom};
               })}
-            </ul>
+              onSelect={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
           </nav>
         )}
 
