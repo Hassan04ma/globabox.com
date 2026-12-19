@@ -19,10 +19,8 @@ export default function CampaignFilm({ language, onSelectDepartment }: { languag
   const videoRef = useRef<HTMLVideoElement>(null);
   const [load, setLoad] = useState(false);
   const [playing, setPlaying] = useState(true);
-  const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
-    try { setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { /* ignore */ }
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') { setLoad(true); return; }
     const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { setLoad(true); io.disconnect(); } }, { rootMargin: '300px' });
@@ -30,7 +28,6 @@ export default function CampaignFilm({ language, onSelectDepartment }: { languag
     return () => io.disconnect();
   }, []);
 
-  useEffect(() => { if (reduced) setPlaying(false); }, [reduced]);
 
   const toggle = () => {
     const v = videoRef.current; if (!v) return;
@@ -41,7 +38,7 @@ export default function CampaignFilm({ language, onSelectDepartment }: { languag
     <section ref={sectionRef} className="gb-film relative mx-auto mt-10 w-full max-w-[1680px] overflow-hidden px-0 sm:px-6 lg:px-10" aria-label={t.title}>
       <div className="relative h-[380px] overflow-hidden bg-[#59483B] sm:h-[460px] sm:rounded-2xl lg:h-[540px]">
         <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" poster={FILM_POSTER}
-          src={load ? FILM_SRC : undefined} autoPlay={!reduced} muted loop playsInline preload="none" aria-hidden="true" />
+          src={load ? FILM_SRC : undefined} autoPlay muted loop playsInline preload="none" aria-hidden="true" />
         <div className={'absolute inset-0 ' + (rtl ? 'bg-gradient-to-l' : 'bg-gradient-to-r') + ' from-[#59483B]/85 via-[#59483B]/45 to-transparent'} />
         <div className={'absolute inset-y-0 flex max-w-[520px] flex-col justify-center px-6 sm:px-12 lg:px-20 ' + (rtl ? 'right-0 text-right' : 'left-0')}>
           <span className="mb-4 inline-flex items-center gap-3 text-[11px] font-semibold tracking-[.3em] text-[#E6CF9F]"><span className="h-px w-8 bg-[#B89455]" />{t.eyebrow}</span>
