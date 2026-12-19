@@ -60,7 +60,7 @@ export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items:
               <button type="button" tabIndex={clone ? -1 : 0} onClick={() => onSelect(item.id)}
                 className="gb-category-tile gb-tilt group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
                 <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
-                  <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="lazy" decoding="async" width="300" height="300" draggable={false}
+                  <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="eager" decoding="async" width="300" height="300" draggable={false}
                     style={item.position || item.zoom ? { objectPosition: item.position, transform: item.zoom ? `scale(${item.zoom})` : undefined } : undefined}
                     className="h-full w-full object-cover transition duration-500 group-hover:brightness-105" />
                 </span>
