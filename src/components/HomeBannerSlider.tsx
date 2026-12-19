@@ -13,7 +13,7 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
  const total=campaigns.length;
  useEffect(()=>{setActive(0);},[total]);
  useEffect(()=>{
-  if(total<2||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(total<2)return;
   const timer=window.setInterval(()=>setActive(index=>(index+1)%total),7000);
   return()=>window.clearInterval(timer);
  },[total]);

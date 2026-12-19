@@ -7,6 +7,9 @@ export interface MarqueeItem { id: string; label: string; image: string; positio
  * Category tiles that glide on their own, in a loop, on every screen size.
  * They stop while the visitor hovers, touches, drags or focuses them, and start again a moment later.
  */
+/** Four copies so the strip always overflows, even on very wide screens. */
+const COPIES = 4;
+
 export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items: MarqueeItem[]; onSelect: (id: string) => void; ariaLabel: string }) {
   const scroller = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
@@ -15,9 +18,6 @@ export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items:
   useEffect(() => {
     const el = scroller.current;
     if (!el || items.length === 0) return;
-    let reduced = false;
-    try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* ignore */ }
-    if (reduced) return;
     let raf = 0;
     let last = performance.now();
     let pos = el.scrollLeft;
@@ -25,13 +25,13 @@ export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items:
     const tick = (now: number) => {
       const dt = Math.min(now - last, 64) / 1000;
       last = now;
-      const half = el.scrollWidth / 2;
-      if (!paused.current && half > el.clientWidth) {
+      const set = el.scrollWidth / COPIES; // width of one full set of categories
+      if (!paused.current) {
         pos += speed * dt;
-        if (pos >= half) pos -= half;
+        if (pos >= set) pos -= set;
         el.scrollLeft = pos;
       } else {
-        pos = el.scrollLeft >= half ? el.scrollLeft - half : el.scrollLeft;
+        pos = el.scrollLeft >= set ? el.scrollLeft - set : el.scrollLeft;
       }
       raf = requestAnimationFrame(tick);
     };
@@ -43,7 +43,7 @@ export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items:
   const resumeSoon = (ms = 2500) => { window.clearTimeout(resumeTimer.current); resumeTimer.current = window.setTimeout(() => { paused.current = false; }, ms); };
   useEffect(() => () => window.clearTimeout(resumeTimer.current), []);
 
-  const loop = [...items, ...items];
+  const loop = Array.from({ length: COPIES }, () => items).flat();
   return (
     <div ref={scroller} dir="ltr" aria-label={ariaLabel} role="region"
       className="gb-marquee no-scrollbar overflow-x-auto"
@@ -56,7 +56,7 @@ export default function CategoryMarquee({ items, onSelect, ariaLabel }: { items:
         {loop.map((item, i) => {
           const clone = i >= items.length;
           return (
-            <li key={item.id + (clone ? '-b' : '')} className="w-[118px] shrink-0 sm:w-[140px] lg:w-[160px] 2xl:w-[190px]" aria-hidden={clone || undefined}>
+            <li key={item.id + '-' + i} className="w-[118px] shrink-0 sm:w-[140px] lg:w-[160px] 2xl:w-[190px]" aria-hidden={clone || undefined}>
               <button type="button" tabIndex={clone ? -1 : 0} onClick={() => onSelect(item.id)}
                 className="gb-category-tile gb-tilt group flex w-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white text-center hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">
                 <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">

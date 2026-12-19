@@ -125,7 +125,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .gb-tilt:hover { box-shadow: 0 18px 34px rgba(89,72,59,.16); }
 
 @media (prefers-reduced-motion: reduce) {
-  .gb-showcase-ring { animation: none; }
+  .gb-showcase-ring { animation-duration: 60s; }
   .gb-tilt { transform: none !important; }
 }
 
