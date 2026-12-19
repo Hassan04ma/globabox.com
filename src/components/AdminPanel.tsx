@@ -414,8 +414,7 @@ export default function AdminPanel({
         body: JSON.stringify({ status: newStatus })
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const updated = orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o);
-      setOrders(updated);
+      setOrders(current => current.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
 
     } catch (err) {
       console.error('[GLOBABOX] Order status could not be saved', err);
@@ -1319,7 +1318,7 @@ export default function AdminPanel({
 
   // Delete product
   const handleDeleteProduct = (productId: string) => {
-    if (window.confirm('Voulez-vous vraiment retirer ce produit du catalogue ?')) {
+    if (window.confirm('Supprimer définitivement ce produit ? Il disparaîtra de l’Admin et de la boutique.')) {
       fetch(`/api/products/${productId}`, {
         method: 'DELETE'
       })
@@ -1365,7 +1364,7 @@ export default function AdminPanel({
   const handleBulkDeleteProducts = async () => {
     const ids = Array.from(selectedProductIds);
     if (!ids.length) return;
-    if (!window.confirm(`Masquer ${ids.length} produit(s) sélectionné(s) de l’Admin ? Ils restent conservés dans D1 et ne seront plus affichés après actualisation.`)) return;
+    if (!window.confirm(`Supprimer définitivement ${ids.length} produit(s) ? Ils disparaîtront de l’Admin et de la boutique.`)) return;
 
     let deleted = 0, failed = 0;
     for (const id of ids) {
@@ -1381,7 +1380,7 @@ export default function AdminPanel({
     setAdminProducts(current => current.filter(p => !ids.includes(p.id)));
     setProducts(current => current.filter(p => !ids.includes(p.id)));
     setSelectedProductIds(new Set());
-    alert(`Masquage terminé : ${deleted} produit(s) retiré(s) de l’Admin, ${failed} échec(s).`);
+    alert(failed ? `${deleted} produit(s) supprimé(s), ${failed} échec(s). Actualisez puis réessayez.` : `${deleted} produit(s) supprimé(s).`);
   };
 
   const handleBulkPublishProducts = async () => {

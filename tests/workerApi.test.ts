@@ -52,9 +52,15 @@ const db = {
           if(i>=0)savedOrders[i]=JSON.parse(params[1] as string);
           return {success:true,meta:{changes:i>=0?1:0}};
         }
+        if (sql.startsWith('UPDATE products SET active=0,data_json=?')) {
+          const i=savedProducts.findIndex(p=>p.id===params[1]);
+          if(i>=0)savedProducts[i]=JSON.parse(params[0] as string);
+          return {success:true,meta:{changes:i>=0?1:0}};
+        }
         if (sql.startsWith('INSERT INTO products')) {
           const product=JSON.parse(params[8] as string);
-          savedProducts.push(product);
+          const i=savedProducts.findIndex(p=>p.id===product.id);
+          if(i>=0)savedProducts[i]=product; else savedProducts.push(product);
           return {success:true,meta:{changes:1}};
         }
         if (sql.startsWith('INSERT INTO orders')) {
@@ -322,4 +328,16 @@ const publicCatalog = await request('/api/products');
 const publicProducts = await publicCatalog.json() as any[];
 assert.equal(publicProducts.some(product=>product.id==='safe-demo-draft'),false,
   'Unpublished drafts never appear in the public catalogue');
+// Deleting a product must remove it from the Admin list for good (it used to come back as a draft).
+const removed = await worker.fetch(new Request('https://preview.example.test/api/products/safe-demo-draft',{method:'DELETE',headers:adminHeaders}),adminEnv);
+assert.equal(removed.status,200,'Admin can delete a product');
+const afterDelete = await (await worker.fetch(new Request('https://preview.example.test/api/admin/products',{headers:adminHeaders}),adminEnv)).json() as any[];
+assert.equal(afterDelete.some(product=>product.id==='safe-demo-draft'),false,'Deleted product no longer appears in the Admin catalogue');
+const revive = await worker.fetch(new Request('https://preview.example.test/api/products/safe-demo-draft',{
+  method:'PUT',headers:{...adminHeaders,'Content-Type':'application/json'},body:JSON.stringify({id:'safe-demo-draft',name:{fr:'Stale'},price:99})}),adminEnv);
+assert.equal(revive.status,404,'A stale Admin form cannot revive a deleted product');
+const recreate = await worker.fetch(new Request('https://preview.example.test/api/products',{
+  method:'POST',headers:{...adminHeaders,'Content-Type':'application/json'},body:JSON.stringify({id:'safe-demo-draft',name:{fr:'Recréé'},price:120,image:'https://example.test/x.jpg'})}),adminEnv);
+assert.equal(recreate.status,200,'The same product ID can be created again after deletion');
+console.log('Product deletion: removed from Admin, not revivable by a stale form, ID reusable');
 console.log('Worker API smoke tests passed: admin protection, draft visibility, public draft isolation, tampering, persisted checkout, free delivery and privacy-safe customer tracking');

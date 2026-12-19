@@ -181,7 +181,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
             <div className="pb-1.5 border-b border-slate-150 text-[11px] space-y-1">
               <span className="text-slate-500 block mb-1">{isRtl ? 'المنتجات :' : 'Produits :'}</span>
-              <div className="space-y-1 bg-white p-2.5 rounded-xl border border-slate-200/60 max-h-[110px] overflow-y-auto scrollbar-thin">
+              <div className="space-y-2 bg-white p-2.5 rounded-xl border border-slate-200/60 max-h-[230px] overflow-y-auto scrollbar-thin">
                 {items.map((item, idx) => {
                   const name = item.product.name[language] || item.product.name['fr'];
                   const details = [];
@@ -189,11 +189,13 @@ Merci de confirmer la disponibilité et la livraison.`;
                   if (item.selectedColor) details.push(item.selectedColor);
                   const detailStr = details.length > 0 ? ` (${details.join(', ')})` : '';
                   return (
-                    <div key={idx} className="flex justify-between font-semibold text-slate-800 text-[10.5px]">
-                      <span className="truncate max-w-[200px] sm:max-w-[280px]">
-                        • {name}{detailStr} <span className="text-slate-400 font-mono font-normal">x{item.quantity}</span>
+                    <div key={idx} className="flex items-center gap-3 font-semibold text-slate-800 text-[11px]">
+                      <img src={item.product.image} alt="" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-14 w-14 shrink-0 rounded-lg border border-[#efe8de] bg-[#F7F3ED] object-cover"/>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 leading-snug">{name}{detailStr}</span>
+                        <span className="text-slate-400 font-mono font-normal">x{item.quantity}</span>
                       </span>
-                      <span className="font-mono text-[10px] text-slate-500 shrink-0">{(item.product.price * item.quantity)} DH</span>
+                      <span className="font-mono text-[11px] text-[#59483B] shrink-0">{(item.product.price * item.quantity)} DH</span>
                     </div>
                   );
                 })}
@@ -262,6 +264,9 @@ Merci de confirmer la disponibilité et la livraison.`;
             <span>{isRtl ? 'تأكيد على الواتساب' : 'Confirmer sur WhatsApp'}</span>
           </button>
 
+          <p className="rounded-xl border border-[#e8dfd1] bg-[#F7F3ED] px-3 py-2.5 text-center text-[11px] leading-5 text-[#59483B]">
+            {isRtl ? 'طلبيتك محفوظة فهاد الجهاز: تقدر تلقاها وقتما بغيتي فـ «تتبع الطلبية».' : language === 'en' ? 'Your order is saved on this device: find it anytime under “Track your order”.' : 'Votre commande est enregistrée sur cet appareil : retrouvez-la à tout moment dans « Suivi de commande ».'}
+          </p>
           {/* Secondary Actions */}
           <div className="grid grid-cols-2 gap-2.5">
             <button

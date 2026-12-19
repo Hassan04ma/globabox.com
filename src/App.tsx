@@ -22,6 +22,7 @@ import OrderSuccessModal from './components/OrderSuccessModal';
 import DeliveryBanner from './components/DeliveryBanner';
 
 import WhatsAppIcon from './components/WhatsAppIcon';
+import { saveMyOrder } from './utils/myOrders';
 import StoreFooter from './components/StoreFooter';
 
 // Lazy loaded modal components for performance optimization
@@ -859,6 +860,25 @@ Merci de confirmer la disponibilité et la livraison.`;
 
     // The server confirmed persistence; now show success and store a local cache
     sessionStorage.setItem('globabox_last_success_order', JSON.stringify(confirmedSuccessData));
+    // Keep a copy on the customer's device so they can find and track it later ("Mes commandes").
+    saveMyOrder({
+      reference: confirmedOrder.reference,
+      date: confirmedOrder.createdAt || confirmedOrder.date || new Date().toISOString(),
+      phone: successData.form.phoneNumber || '',
+      total: Number(confirmedOrder.total) || 0,
+      shippingCost: Number(confirmedOrder.shippingCost) || 0,
+      items: (confirmedOrder.items || []).map((it: any, i: number) => {
+        const local = successData.items?.[i];
+        return {
+          name: it.productName || local?.product?.name?.fr || '',
+          image: it.image || local?.product?.image || '',
+          quantity: Number(it.quantity) || 1,
+          price: Number(it.price) || 0,
+          size: it.selectedSize || local?.selectedSize,
+          color: it.selectedColor || local?.selectedColor
+        };
+      })
+    });
     setOrderSuccessData(confirmedSuccessData);
     setIsSuccessModalOpen(true);
     setIsCartOpen(false);

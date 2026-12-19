@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, Clock3, Head
 import type { Language } from '../types';
 import { ORDER_SUPPORT_NUMBER, buildWhatsAppUrl } from '../data';
 import WhatsAppIcon from './WhatsAppIcon';
+import { listMyOrders, removeMyOrder, findMyOrder, type MyOrder } from '../utils/myOrders';
 
 interface Props {isOpen:boolean;onClose:()=>void;language:Language;}
 type Stage='pending'|'no_answer'|'confirmed'|'processing'|'picked_up'|'shipped'|'out_for_delivery'|'delivered'|'returned'|'cancelled';
@@ -68,21 +69,23 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
  const [result,setResult]=useState<TrackingResult|null>(null);
  const [error,setError]=useState('');
  const [loading,setLoading]=useState(false);
+ const [myOrders,setMyOrders]=useState<MyOrder[]>([]);
  const abort=useRef<AbortController|null>(null);
  const firstInput=useRef<HTMLInputElement|null>(null);
  const t=labels[language],rtl=language==='ar';
  useEffect(()=>{
   if(!isOpen){abort.current?.abort();setReference('');setPhone('');setResult(null);setError('');setLoading(false);return;}
+  setMyOrders(listMyOrders());
   firstInput.current?.focus();
   const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};
   document.addEventListener('keydown',esc);
   return()=>{document.removeEventListener('keydown',esc);abort.current?.abort();};
  },[isOpen,onClose]);
 
- const search=async(event:FormEvent)=>{
-  event.preventDefault();
+ const search=async(event:FormEvent)=>{event.preventDefault();await lookup(reference,phone);};
+ const lookup=async(refInput:string,phoneInput:string)=>{
   setResult(null);setError('');
-  const ref=reference.trim().toUpperCase(),number=phone.trim();
+  const ref=refInput.trim().toUpperCase(),number=phoneInput.trim();
   if(!/^GB-[A-Z0-9-]{6,36}$/.test(ref)||!validPhone(number)){setError(t.invalid);return;}
   abort.current?.abort();
   const controller=new AbortController();abort.current=controller;
@@ -104,6 +107,11 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
    : 'Bonjour, je souhaite des informations sur ma commande '+reference.trim().toUpperCase();
   window.open(buildWhatsAppUrl(msg),'_blank','noopener,noreferrer');
  };
+ const mine={fr:{title:'Mes commandes',hint:'Commandes passées depuis cet appareil.',track:'Suivre',remove:'Retirer de la liste',items:'Articles commandés',or:'Ou recherchez une autre commande'},
+  ar:{title:'الطلبيات ديالي',hint:'الطلبيات اللي درتي من هاد الجهاز.',track:'تتبع',remove:'حيد من اللائحة',items:'المنتجات المطلوبة',or:'ولا قلب على طلبية أخرى'},
+  en:{title:'My orders',hint:'Orders placed from this device.',track:'Track',remove:'Remove from list',items:'Ordered items',or:'Or look up another order'}}[language];
+ const fmtDate=(d:string)=>{try{return new Date(d).toLocaleDateString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-MA',{day:'numeric',month:'short',year:'numeric'});}catch{return '';}};
+ const local=result?findMyOrder(result.reference):undefined;
  if(!isOpen)return null;
  const stage=result?.status;
  const index=stage&&stage!=='cancelled'?stages.indexOf(stage):-1;
@@ -121,6 +129,22 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
       <button type="button" onClick={onClose} aria-label={rtl?'إغلاق':'Close'} className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:bg-[#f5f5f4]"><X size={19}/></button>
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
+      {!result&&myOrders.length>0&&<section className="mx-auto mb-7 max-w-lg" aria-label={mine.title}>
+        <h3 className="text-sm font-black text-[#59483B]">{mine.title}</h3>
+        <p className="mt-1 text-[11px] text-slate-500">{mine.hint}</p>
+        <ul className="mt-3 space-y-2.5">{myOrders.map(order=><li key={order.reference} className="flex items-center gap-3 rounded-2xl border border-[#e8dfd1] bg-white p-3 shadow-[0_2px_8px_rgba(89,72,59,.05)]">
+          <div className="flex shrink-0 -space-x-3 rtl:space-x-reverse">{order.items.slice(0,3).map((item,i)=><img key={i} src={item.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-12 w-12 rounded-xl border-2 border-white bg-[#F7F3ED] object-cover"/>)}</div>
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-xs font-black text-[#59483B]" dir="ltr">{order.reference}</p>
+            <p className="mt-0.5 truncate text-[11px] text-slate-500">{fmtDate(order.date)} · {order.items.reduce((n,i)=>n+i.quantity,0)} art. · {order.total} DH</p>
+          </div>
+          <button type="button" disabled={loading} onClick={()=>{setReference(order.reference);setPhone(order.phone);void lookup(order.reference,order.phone);}}
+            className="min-h-10 shrink-0 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white hover:bg-[#46382d] disabled:opacity-60">{mine.track}</button>
+          <button type="button" aria-label={mine.remove} title={mine.remove} onClick={()=>{removeMyOrder(order.reference);setMyOrders(listMyOrders());}}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:bg-slate-50 hover:text-slate-600"><X size={15}/></button>
+        </li>)}</ul>
+        <p className="mt-6 border-t border-slate-100 pt-5 text-center text-[11px] font-bold uppercase tracking-[.14em] text-[#B89455]">{mine.or}</p>
+      </section>}
       {!result ? <form onSubmit={search} className="mx-auto max-w-lg space-y-5">
         <div className="flex items-start gap-3 rounded-xl border border-[#d7e9df] bg-[#f4faf6] p-4 text-xs leading-6 text-[#315448]"><ShieldCheck size={20} className="mt-1 shrink-0 text-[#59483B]"/>{t.explain}</div>
         <div><label htmlFor="gb-track-ref" className="mb-2 block text-xs font-extrabold text-[#59483B]">{t.ref}</label>
@@ -165,6 +189,15 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
           <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.items}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.itemCount}</p></div>
           <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.total}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.total!==null?result.total.toFixed(2)+' DH':'—'}</p></div>
         </div>
+        {local&&local.items.length>0&&<div className="rounded-2xl border border-[#e8dfd1] bg-white p-4">
+          <p className="mb-3 text-xs font-extrabold text-[#59483B]">{mine.items}</p>
+          <ul className="space-y-3">{local.items.map((item,i)=><li key={i} className="flex items-center gap-3">
+            <img src={item.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-16 w-16 shrink-0 rounded-xl border border-[#efe8de] bg-[#F7F3ED] object-cover"/>
+            <div className="min-w-0 flex-1"><p className="line-clamp-2 text-xs font-bold leading-snug text-[#59483B]">{item.name}</p>
+              <p className="mt-1 text-[11px] text-slate-500">{[item.size,item.color].filter(Boolean).join(' · ')}{(item.size||item.color)?' · ':''}x{item.quantity}</p></div>
+            <span className="shrink-0 text-xs font-black text-[#59483B]">{item.price*item.quantity} DH</span>
+          </li>)}</ul>
+        </div>}
         {result.courierTrackingAvailable&&result.carrier&&result.trackingNumber&&
           <div className="rounded-xl border border-[#e8dfd1] bg-[#f2f9f4] p-4 text-sm text-[#59483B]">
             <p className="flex items-center gap-2 font-bold"><Truck size={18} className="text-[#59483B]"/>{language==='ar'?'معلومات شركة التوصيل':language==='en'?'Delivery details':'Informations de livraison'}</p>

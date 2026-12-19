@@ -1,4 +1,5 @@
-import { ClipboardList, Search, RefreshCw, Package, ChevronRight, Phone, MapPin, Trash2 } from 'lucide-react';
+import { ClipboardList, Search, RefreshCw, Package, ChevronRight, Phone, MapPin, Trash2, Check, PhoneOff, Truck, PackageCheck, X } from 'lucide-react';
+import WhatsAppIcon from './WhatsAppIcon';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Order } from '../types';
 import { MOROCCAN_CITIES } from '../data';
@@ -36,14 +37,45 @@ export default function AdminOrdersWorkspace(p:Props){
  formatMoroccoDate,setOrders}=p;
  const statTotalOrders=totalOrders, statNewOrders=pendingOrders, statProcessingOrders=processingOrders, statConfirmedOnly=confirmedOrders, statShippedOrders=shippedOrders;
  const launchStatus={databaseReady};
+ const customerWhatsApp = (phone:string) => {
+  const d=String(phone||'').replace(/[^0-9]/g,'');
+  const local=d.startsWith('00212')?d.slice(5):d.startsWith('212')?d.slice(3):d.startsWith('0')?d.slice(1):d;
+  return /^[5-7][0-9]{8}$/.test(local)?'212'+local:'';
+ };
+ const confirmationMessage = (order:Order) => {
+  const lines=order.items.map(item=>`• ${item.productName}${item.selectedSize?' ('+item.selectedSize+')':''}${item.selectedColor?' – '+item.selectedColor:''} × ${item.quantity}`).join('\n');
+  return `Bonjour ${order.fullName||''}, ici GLOBABOX 👋\n\nNous avons bien reçu votre commande ${order.reference} :\n${lines}\n\nTotal : ${Number(order.total||0).toLocaleString('fr-MA')} DH — paiement à la livraison.\nAdresse : ${order.city}, ${order.deliveryAddress}\n\nPouvez-vous nous confirmer la commande pour que nous lancions la livraison ? Merci !`;
+ };
+ const QUICK:[Order['status'],string,typeof Check,string,string][]=[
+  ['confirmed','Confirmer',Check,'border-[#b9dcc6] bg-[#eef8f1] text-[#16744a]','hover:border-[#b9dcc6] hover:bg-[#eef8f1] hover:text-[#16744a]'],
+  ['no_answer','Sans réponse',PhoneOff,'border-amber-200 bg-amber-50 text-amber-800','hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800'],
+  ['shipped','Expédiée',Truck,'border-[#d8cbb6] bg-[#F7F3ED] text-[#59483B]','hover:border-[#d8cbb6] hover:bg-[#F7F3ED] hover:text-[#59483B]'],
+  ['delivered','Livrée',PackageCheck,'border-[#b9dcc6] bg-[#eef8f1] text-[#16744a]','hover:border-[#b9dcc6] hover:bg-[#eef8f1] hover:text-[#16744a]'],
+  ['cancelled','Annuler',X,'border-rose-200 bg-rose-50 text-rose-700','hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700'],
+ ];
+ const deleteSelectedOrders = async () => {
+  const ids=Array.from(selectedOrderIds);
+  if(!ids.length || !window.confirm(`Supprimer ${ids.length} commande(s) de l’Admin ? Elles restent archivées dans la base pour l’historique.`)) return;
+  const done:string[]=[];
+  for(const id of ids){
+   try{ const r=await fetch('/api/orders/'+encodeURIComponent(id),{method:'DELETE',credentials:'same-origin'}); if(r.ok) done.push(id); }catch{/* counted below */}
+  }
+  setOrders(current=>current.filter(item=>!done.includes(item.id)));
+  clearOrderSelection();
+  if(done.length!==ids.length) alert(`${done.length} commande(s) supprimée(s), ${ids.length-done.length} échec(s). Actualisez puis réessayez.`);
+ };
+ const setSelectedStatus = async (status:Order['status']) => {
+  for(const id of Array.from(selectedOrderIds)) await handleUpdateOrderStatus(id,status);
+  clearOrderSelection();
+ };
  const hideOrderFromAdmin = async (order:Order) => {
-  if (!window.confirm("Masquer cette commande de la liste Admin ? Elle restera conservée dans D1 pour l’historique et les rapports.")) return;
+  if (!window.confirm("Supprimer la commande "+order.reference+" de l’Admin ? Elle reste archivée dans la base pour l’historique.")) return;
   try {
    const response=await fetch("/api/orders/"+encodeURIComponent(order.id),{method:"DELETE",credentials:"same-origin"});
    if(!response.ok) throw new Error("Archive failed");
    setOrders(current=>current.filter(item=>item.id!==order.id));
   } catch {
-   alert("La commande n’a pas pu être masquée. Actualisez puis réessayez.");
+   alert("La commande n’a pas pu être supprimée. Actualisez puis réessayez.");
   }
  };
  return (
@@ -119,6 +151,12 @@ export default function AdminOrdersWorkspace(p:Props){
         className="min-h-10 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white hover:bg-[#59483B]">
         Confirmer la sélection
       </button>
+      <button type="button" onClick={()=>void setSelectedStatus('shipped')}
+        className="min-h-10 rounded-xl border border-[#d8cbb6] bg-white px-4 text-xs font-extrabold text-[#59483B] hover:bg-[#efe7db]">Marquer expédiées</button>
+      <button type="button" onClick={()=>void setSelectedStatus('delivered')}
+        className="min-h-10 rounded-xl border border-[#b9dcc6] bg-white px-4 text-xs font-extrabold text-[#16744a] hover:bg-[#eef8f1]">Marquer livrées</button>
+      <button type="button" onClick={()=>void deleteSelectedOrders()}
+        className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-xs font-extrabold text-rose-700 hover:bg-rose-50"><Trash2 size={15}/>Supprimer la sélection</button>
       <button type="button" onClick={clearOrderSelection}
         className="min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-600 hover:bg-slate-50">
         Désélectionner
@@ -166,10 +204,15 @@ export default function AdminOrdersWorkspace(p:Props){
                 aria-label={'Sélectionner la commande '+order.reference}
                 className="mt-3 h-4 w-4 shrink-0 accent-[#59483B]"
               />
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F7F3ED] text-[#59483B]"><Package size={20}/></span>
+              <div className="flex shrink-0 -space-x-3 rtl:space-x-reverse">
+                {order.items.slice(0,3).map((item,i)=>item.image
+                  ?<img key={i} src={item.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-12 w-12 rounded-xl border-2 border-white bg-[#F7F3ED] object-cover shadow-sm"/>
+                  :<span key={i} className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-white bg-[#F7F3ED] text-[#59483B]"><Package size={20}/></span>)}
+                {order.items.length>3&&<span className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-white bg-[#59483B] text-xs font-black text-white">+{order.items.length-3}</span>}
+              </div>
               <div className="min-w-0">
                 <p className="font-mono text-sm font-black text-[#59483B]">{order.reference}</p>
-                <p className="mt-1 text-xs font-semibold text-slate-600">{order.fullName||'Client'} · {order.city}</p>
+                <p className="mt-1 text-xs font-semibold text-slate-600">{order.fullName||'Client'} · {order.city} · <a href={'tel:'+order.phoneNumber} dir="ltr" className="text-[#59483B] hover:underline">{order.phoneNumber}</a></p>
                 <p className="mt-1 text-[11px] text-slate-500">{formatMoroccoDate(order.createdAt || order.date)} · {order.items.reduce((sum,item)=>sum+item.quantity,0)} article(s)</p>
               </div>
             </div>
@@ -184,10 +227,23 @@ export default function AdminOrdersWorkspace(p:Props){
                 <option value="out_for_delivery">En cours de livraison</option><option value="delivered">Livrée</option>
                 <option value="returned">Retournée</option><option value="cancelled">Annulée</option>
               </select>
-              <button type="button" onClick={()=>void hideOrderFromAdmin(order)} aria-label={"Masquer la commande "+order.reference+" de l’Admin"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50">
-                <Trash2 size={16}/>Masquer
+              <button type="button" onClick={()=>void hideOrderFromAdmin(order)} aria-label={"Supprimer la commande "+order.reference} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                <Trash2 size={16}/>Supprimer
               </button>
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3">
+            {customerWhatsApp(order.phoneNumber)&&<a href={'https://wa.me/'+customerWhatsApp(order.phoneNumber)+'?text='+encodeURIComponent(confirmationMessage(order))} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#25D366] px-4 text-xs font-extrabold text-white shadow-sm hover:bg-[#1ebe5b]"><WhatsAppIcon className="h-4 w-4"/>WhatsApp</a>}
+            <a href={'tel:'+order.phoneNumber} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white shadow-sm hover:bg-[#46382d]"><Phone size={15}/>Appeler</a>
+            <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true"/>
+            {QUICK.map(([status,label,Icon,tone,hoverTone])=>{
+              const active=order.status===status;
+              return <button key={status} type="button" aria-pressed={active} disabled={active}
+                onClick={()=>{ if(status==='cancelled' && !window.confirm('Annuler la commande '+order.reference+' ?')) return; void handleUpdateOrderStatus(order.id,status); }}
+                className={'inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition '+(active?tone+' ring-2 ring-offset-1 ring-[#B89455] cursor-default':'border-slate-200 bg-white text-slate-600 '+hoverTone)}>
+                <Icon size={15}/>{label}</button>;
+            })}
           </div>
           <details className="group border-t border-slate-100">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED] [&::-webkit-details-marker]:hidden">
@@ -215,7 +271,7 @@ export default function AdminOrdersWorkspace(p:Props){
               <AdminShippingEditor order={order} onSaved={saved=>setOrders(current=>current.map(item=>item.id===saved.id?saved:item))}/>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 md:col-span-3">
                 <button type="button" onClick={()=>void handleCancelOrder(order.id)} disabled={order.status==='cancelled'} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-xs font-bold text-rose-700 hover:bg-rose-50"><Trash2 size={16}/>Annuler la commande</button>
-                <p className="self-center text-xs text-slate-500">Annuler = statut conservé. Masquer = retiré de la vue Admin uniquement, jamais supprimé de D1.</p>
+                <p className="self-center text-xs text-slate-500">Annuler = la commande reste visible avec le statut « Annulée ». Supprimer = retirée de l’Admin (archivée dans la base).</p>
               </div>
             </div>
           </details>

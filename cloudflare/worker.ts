@@ -113,7 +113,9 @@ async function importAuthorized(request: Request, env: Env): Promise<boolean> {
 }
 async function listProducts(db: D1Database, includeDrafts: boolean, allowDemoCatalog = false) {
   const rows = await db.prepare(includeDrafts ? 'SELECT data_json FROM products ORDER BY created_at DESC' : 'SELECT data_json FROM products WHERE active = 1 ORDER BY created_at DESC').all<{ data_json: string }>();
-  const databaseProducts = rows.results.map(x => JSON.parse(x.data_json));
+  // Products deleted from the Admin keep a tombstone row (history, order references)
+  // but never appear again, neither in the Admin nor in the storefront.
+  const databaseProducts = rows.results.map(x => JSON.parse(x.data_json)).filter(p => !p?.adminDeletedAt);
   // Never sell bundled sample products in production just because D1 has no
   // inventory yet. Opt-in remains available solely for isolated smoke tests.
   if (!allowDemoCatalog) return databaseProducts.filter(p => includeDrafts || publicProduct(p));
@@ -728,7 +730,7 @@ export default {
             .bind(id).first<{data_json:string}>();
           const oldProduct = stored ? JSON.parse(stored.data_json) : PRODUCTS.find(p => p.id === id);
           if (!oldProduct) return json({error:'Product not found'},404);
-          const hidden = {...oldProduct,id,isActive:false};
+          const hidden = {...oldProduct,id,isActive:false,adminDeletedAt:new Date().toISOString()};
           if (stored) {
             await env.DB.prepare('UPDATE products SET active=0,data_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
               .bind(JSON.stringify(hidden),id).run();
@@ -742,13 +744,15 @@ export default {
         const p = payload;
         if (!p || typeof p.name?.fr !== 'string' || !Number.isFinite(p.price) || p.price <= 0) return json({error:'Invalid product'},400);
         if (method === 'POST') {
-          const already = await env.DB.prepare('SELECT id FROM products WHERE id=?').bind(id).first();
-          if (already) return json({error:'Product ID already exists'},409);
+          const already = await env.DB.prepare('SELECT data_json FROM products WHERE id=?').bind(id).first<{data_json:string}>();
+          if (already && !JSON.parse(already.data_json)?.adminDeletedAt) return json({error:'Product ID already exists'},409);
         }
         // Preserve the stored visibility on edits, unless the caller explicitly supplies a boolean.
         const previous = method === 'PUT'
-          ? await env.DB.prepare('SELECT active FROM products WHERE id=?').bind(id).first<{active:number}>()
+          ? await env.DB.prepare('SELECT active,data_json FROM products WHERE id=?').bind(id).first<{active:number,data_json:string}>()
           : null;
+        // A deleted product cannot be revived by a stale Admin form.
+        if (previous && JSON.parse(previous.data_json)?.adminDeletedAt) return json({error:'Product not found'},404);
         // On updates, changing visibility requires an explicit opt-in, not merely
         // an isActive field in a stale product form. Prevent accidental publishing.
         // New products always enter Draft, even if a stale or forged admin form
@@ -768,7 +772,8 @@ export default {
             return json({error:'Publish blocked: verify stock, supplier, image rights and six distinct product photos.'},422);
           }
         }
-        const row = { ...p, id, isActive: active };
+        const { adminDeletedAt: _ignored, ...cleanPayload } = p;
+        const row = { ...cleanPayload, id, isActive: active };
         await env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
           .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,p.price,p.image || '',row.isActive ? 1 : 0,JSON.stringify(row)).run();
         return json({success:true,product:row});
