@@ -23,7 +23,7 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
  const prev=()=>setActive(i=>(i+total-1)%total),next=()=>setActive(i=>(i+1)%total);
  const PrevIcon=rtl?ChevronRight:ChevronLeft, NextIcon=rtl?ChevronLeft:ChevronRight;
  return <section className="gb-fashion-hero relative w-full overflow-hidden bg-[#F7F3ED]" aria-roledescription="carousel" aria-label="GLOBABOX" dir={rtl?'rtl':'ltr'}>
-  <div className="gb-fashion-hero-frame relative h-[400px] overflow-hidden sm:h-[460px] md:h-[500px] lg:h-[clamp(500px,36vw,720px)]">
+  <div className="gb-fashion-hero-frame relative h-[400px] overflow-hidden sm:h-[460px] md:h-[500px] lg:h-[clamp(480px,31vw,620px)]">
    {campaigns.map((item,index)=>{
     const isActive=active===index;
     return <div key={item.id} role="group" aria-roledescription="slide" aria-label={(index+1)+' / '+total} aria-hidden={!isActive}
