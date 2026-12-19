@@ -1004,7 +1004,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       ) : (<>
         {isHome && (
           <nav className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 pb-4 pt-5 sm:px-6 lg:px-10" aria-label={language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Acheter par catégorie'}>
-            <ul className="no-scrollbar grid auto-cols-[30%] grid-flow-col gap-3 overflow-x-auto sm:auto-cols-[19%] lg:grid-flow-row lg:grid-cols-9 lg:gap-4 lg:overflow-visible">
+            <ul className="no-scrollbar grid auto-cols-[30%] grid-flow-col gap-3 overflow-x-auto sm:auto-cols-[18%] md:auto-cols-[15%] lg:grid-flow-row lg:grid-cols-9 lg:gap-4 lg:overflow-visible 2xl:gap-6">
               {HOME_CATEGORY_IDS.map(id=>{
                 const fallback=STORE_DEPARTMENTS.find(d=>d.id===id)!;
                 const live=categories.find(c=>c.id===id);
@@ -1020,7 +1020,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                       <span className="aspect-square w-full overflow-hidden bg-[#F7F3ED]">
                         <img src={squareSrc(item.image)} srcSet={squareSrcSet(item.image)} alt="" loading="lazy" decoding="async" width="300" height="300" style={focus?{objectPosition:focus.position,transform:focus.zoom?`scale(${focus.zoom})`:undefined}:undefined} className="h-full w-full object-cover transition duration-500 group-hover:brightness-105"/>
                       </span>
-                      <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[11px] font-semibold text-[#59483B] sm:text-[13px]">{label}</span>
+                      <span className="flex min-h-10 items-center justify-center px-1 py-2 text-[11px] font-semibold text-[#59483B] sm:text-[13px] 2xl:min-h-12 2xl:text-[15px]">{label}</span>
                     </button>
                   </li>
                 );
@@ -1047,12 +1047,12 @@ Merci de confirmer la disponibilité et la livraison.`;
         )}
 
         {isHome && activeProducts.some(p=>p.bestSeller) && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="best-sellers-title">
+          <section className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 py-8 lg:py-12" aria-labelledby="best-sellers-title">
             <div className="mb-5 flex items-center justify-between gap-3">
               <h2 id="best-sellers-title" className="gb-fashion-section-title text-2xl text-[#59483B] sm:text-3xl">{language==='ar'?'الأكثر مبيعاً':language==='en'?'Best sellers':'Meilleures ventes'}</h2>
               <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {activeProducts.filter(p=>p.bestSeller).slice(0,8).map(product=>(
                 <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
@@ -1062,12 +1062,12 @@ Merci de confirmer la disponibilité et la livraison.`;
         )}
 
         {isHome && activeProducts.some(p=>p.newArrival) && (
-          <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8" aria-labelledby="new-arrivals-title">
+          <section className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 py-8 lg:py-12" aria-labelledby="new-arrivals-title">
             <div className="mb-5 flex items-center justify-between gap-3">
               <h2 id="new-arrivals-title" className="gb-fashion-section-title text-2xl text-[#59483B] sm:text-3xl">{language==='ar'?'وصل حديثاً':language==='en'?'New arrivals':'Nouvelle arrivée'}</h2>
               <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {activeProducts.filter(p=>p.newArrival).slice(0,8).map(product=>(
                 <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
@@ -1078,7 +1078,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
 
 
-        <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1440px] scroll-mt-32 px-4 py-10 sm:px-6 lg:px-8">
+        <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 scroll-mt-32 py-10 lg:py-14">
           <div className="mb-6 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold tracking-tight text-[#59483B] sm:text-2xl">
@@ -1093,7 +1093,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               {showWishlist ? (language==='ar'?'لم تضف أي منتج إلى المفضلة بعد. اضغط على ♡ في بطاقة المنتج.':language==='en'?'Your wishlist is empty. Tap ♡ on a product to save it.':'Votre liste de favoris est vide. Touchez ♡ sur un produit pour l’enregistrer.') : (language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.')}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {filteredProducts.map(product=>(
                 <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
                   onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>

@@ -23,7 +23,7 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
  const prev=()=>setActive(i=>(i+total-1)%total),next=()=>setActive(i=>(i+1)%total);
  const PrevIcon=rtl?ChevronRight:ChevronLeft, NextIcon=rtl?ChevronLeft:ChevronRight;
  return <section className="gb-fashion-hero relative w-full overflow-hidden bg-[#F7F3ED]" aria-roledescription="carousel" aria-label="GLOBABOX" dir={rtl?'rtl':'ltr'}>
-  <div className="gb-fashion-hero-frame relative h-[360px] overflow-hidden sm:h-[420px] lg:h-[460px]">
+  <div className="gb-fashion-hero-frame relative h-[400px] overflow-hidden sm:h-[460px] md:h-[500px] lg:h-[clamp(500px,36vw,720px)]">
    {campaigns.map((item,index)=>{
     const isActive=active===index;
     return <div key={item.id} role="group" aria-roledescription="slide" aria-label={(index+1)+' / '+total} aria-hidden={!isActive}
@@ -33,12 +33,12 @@ export default function HomeBannerSlider({language,slides,onSelectDepartment}:Pr
       className={'gb-fashion-hero-image absolute inset-0 h-full w-full object-cover '+(isActive?'is-active':'')}/>
      {/* Copy always sits on the left, over the calm part of the photo, in every language. */}
      <div className={'gb-hero-veil absolute inset-0 '+(rtl?'is-rtl':'')}/>
-     <div className={'gb-fashion-hero-copy absolute inset-y-0 left-0 flex max-w-[600px] flex-col justify-center px-6 sm:px-12 lg:px-20 '+(rtl?'w-[86%] sm:w-[42%]':'w-[86%] sm:w-[52%]')}>
+     <div className={'gb-fashion-hero-copy absolute inset-y-0 left-0 flex max-w-[600px] flex-col justify-center px-6 sm:px-12 lg:px-20 2xl:max-w-[760px] 2xl:px-28 '+(rtl?'w-[88%] md:w-[60%] lg:w-[42%]':'w-[88%] md:w-[60%] lg:w-[46%]')}>
       {item.eyebrow[language]&&<span className="mb-4 inline-flex items-center gap-3 text-[10px] font-semibold tracking-[.3em] text-[#9c7b43] sm:text-[12px]"><span className="h-px w-8 bg-[#B89455]"/>{item.eyebrow[language]}</span>}
       {index===0
-       ?<h1 className="gb-hero-title whitespace-pre-line text-[40px] leading-[1.02] text-[#59483B] sm:text-[56px] lg:text-[68px]">{item.title[language]}</h1>
-       :<h2 className="gb-hero-title whitespace-pre-line text-[40px] leading-[1.02] text-[#59483B] sm:text-[56px] lg:text-[68px]">{item.title[language]}</h2>}
-      {item.subtitle[language]&&<p className="mt-4 max-w-[380px] text-[13px] leading-6 text-[#6b5a4c] sm:text-[15px] sm:leading-7">{item.subtitle[language]}</p>}
+       ?<h1 className="gb-hero-title whitespace-pre-line text-[38px] leading-[1.02] text-[#59483B] sm:text-[52px] lg:text-[64px] xl:text-[72px] 2xl:text-[84px]">{item.title[language]}</h1>
+       :<h2 className="gb-hero-title whitespace-pre-line text-[38px] leading-[1.02] text-[#59483B] sm:text-[52px] lg:text-[64px] xl:text-[72px] 2xl:text-[84px]">{item.title[language]}</h2>}
+      {item.subtitle[language]&&<p className="mt-4 max-w-[380px] text-[13px] leading-6 text-[#6b5a4c] sm:text-[15px] sm:leading-7 2xl:max-w-[460px] 2xl:text-[17px]">{item.subtitle[language]}</p>}
       <button type="button" tabIndex={isActive?0:-1} onClick={()=>onSelectDepartment(item.department)} className="mt-6 inline-flex min-h-11 w-fit items-center gap-3 rounded-full bg-[#59483B] px-6 text-[12px] font-semibold tracking-wide text-white shadow-sm transition hover:bg-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]">{cta}<ArrowRight size={16} className={rtl?'rotate-180':''} aria-hidden="true"/></button>
      </div>
     </div>;

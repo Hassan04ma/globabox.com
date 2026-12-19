@@ -40,11 +40,11 @@ export default function FAQSection({language}:{language:Language}) {
   const [open, setOpen]=useState<number|null>(0);
   const c=copy[language];
   return (
-    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#F7F3ED] px-4 py-14 sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8 text-center">
-          <CircleHelp className="mx-auto mb-3 text-[#59483B]" size={27}/>
-          <h2 className="text-2xl font-extrabold text-[#59483B] sm:text-3xl">{c.title}</h2>
+    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#F7F3ED] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
+      <div className="mx-auto max-w-3xl lg:grid lg:max-w-[1680px] lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-start lg:gap-16 xl:gap-24">
+        <div className="mb-8 text-center lg:sticky lg:top-48 lg:mb-0 lg:text-start">
+          <CircleHelp className="mx-auto mb-3 text-[#59483B] lg:mx-0" size={27}/>
+          <h2 className="text-2xl font-extrabold text-[#59483B] sm:text-3xl lg:text-4xl">{c.title}</h2>
           <p className="mt-2 text-sm text-slate-600">{c.subtitle}</p>
         </div>
         <div className="space-y-3">

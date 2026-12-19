@@ -19,7 +19,7 @@ export default function Showcase3D({ language, items, onSelect }: { language: La
   useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
-      const c = w < 640 ? 118 : w < 1024 ? 160 : 200;
+      const c = w < 640 ? 118 : w < 1024 ? 160 : w < 1536 ? 200 : 240;
       setCard(c);
       setRadius(Math.round((c + 22) / (2 * Math.tan(Math.PI / Math.max(items.length, 3)))));
     };
