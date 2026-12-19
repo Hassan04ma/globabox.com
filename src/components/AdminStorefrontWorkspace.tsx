@@ -6,11 +6,11 @@ import { STORE_DEPARTMENTS } from '../storefrontDepartments';
 type Status = 'idle' | 'loading' | 'saving' | 'saved' | 'error';
 const LANGS = ['fr', 'ar', 'en'] as const;
 const NETWORK_LABEL: Record<SocialNetwork, string> = {
-  whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', maps: 'Google Maps'
+  whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', maps: 'Google Maps'
 };
 const NETWORK_HINT: Record<SocialNetwork, string> = {
   whatsapp: 'https://wa.me/212…', facebook: 'https://www.facebook.com/…', instagram: 'https://www.instagram.com/…',
-  tiktok: 'https://www.tiktok.com/@…', youtube: 'https://www.youtube.com/@…', maps: 'https://maps.app.goo.gl/…'
+  tiktok: 'https://www.tiktok.com/@…', snapchat: 'https://www.snapchat.com/add/…', pinterest: 'https://www.pinterest.com/…', youtube: 'https://www.youtube.com/@…', maps: 'https://maps.app.goo.gl/…'
 };
 
 const blankSlide = (n: number): HomeSlide => ({

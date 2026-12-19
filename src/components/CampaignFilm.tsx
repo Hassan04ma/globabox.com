@@ -35,7 +35,7 @@ export default function CampaignFilm({ language, onSelectDepartment }: { languag
   };
 
   return (
-    <section ref={sectionRef} className="gb-film relative mx-auto mt-10 w-full max-w-[1680px] overflow-hidden px-0 sm:px-6 lg:px-10" aria-label={t.title}>
+    <section ref={sectionRef} className="gb-film gb-reveal relative mx-auto mt-10 w-full max-w-[1680px] overflow-hidden px-0 sm:px-6 lg:px-10" aria-label={t.title}>
       <div className="relative h-[380px] overflow-hidden bg-[#59483B] sm:h-[460px] sm:rounded-2xl lg:h-[540px]">
         <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" poster={FILM_POSTER}
           src={load ? FILM_SRC : undefined} autoPlay muted loop playsInline preload="none" aria-hidden="true" />

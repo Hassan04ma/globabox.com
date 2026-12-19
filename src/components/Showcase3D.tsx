@@ -33,7 +33,7 @@ export default function Showcase3D({ language, items, onSelect }: { language: La
   const step = 360 / items.length;
 
   return (
-    <section className="gb-showcase mx-auto mt-12 w-full max-w-[1680px] overflow-hidden px-3 sm:px-6 lg:px-10" aria-label={t.title}>
+    <section className="gb-showcase gb-reveal mx-auto mt-12 w-full max-w-[1680px] overflow-hidden px-3 sm:px-6 lg:px-10" aria-label={t.title}>
       <div className="text-center">
         <span className="inline-flex items-center gap-3 text-[11px] font-semibold tracking-[.3em] text-[#9c7b43]"><span className="h-px w-8 bg-[#B89455]" />{t.eyebrow}<span className="h-px w-8 bg-[#B89455]" /></span>
         <h2 className="gb-hero-title mt-3 text-[34px] text-[#59483B] sm:text-[44px]">{t.title}</h2>

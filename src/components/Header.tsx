@@ -2,7 +2,7 @@ import { Search, ShoppingCart, Truck, Menu, ShieldCheck, Home, UserRound, Heart,
 import type { Language, CartItem, Category } from '../types';
 import type { SocialLinks } from '../storefrontSettings';
 import { WHATSAPP_LINK } from '../data';
-import { FacebookBrandIcon, InstagramBrandIcon, TikTokBrandIcon, WhatsAppBrandIcon, YouTubeBrandIcon } from './BrandIcons';
+import { FacebookBrandIcon, InstagramBrandIcon, TikTokBrandIcon, WhatsAppBrandIcon, YouTubeBrandIcon, SnapchatBrandIcon, PinterestBrandIcon } from './BrandIcons';
 
 interface HeaderProps {
  language:Language; setLanguage:(lang:Language)=>void; searchTerm:string; onSearchChange:(term:string)=>void;
@@ -27,7 +27,9 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
   {key:'instagram',href:social.instagram,label:'Instagram',Icon:InstagramBrandIcon},
   {key:'facebook',href:social.facebook,label:'Facebook',Icon:FacebookBrandIcon},
   {key:'tiktok',href:social.tiktok,label:'TikTok',Icon:TikTokBrandIcon},
-  {key:'youtube',href:social.youtube,label:'YouTube',Icon:YouTubeBrandIcon}
+  {key:'snapchat',href:social.snapchat,label:'Snapchat',Icon:SnapchatBrandIcon},
+    {key:'pinterest',href:social.pinterest,label:'Pinterest',Icon:PinterestBrandIcon},
+    {key:'youtube',href:social.youtube,label:'YouTube',Icon:YouTubeBrandIcon}
  ].filter(s=>!!s.href);
  return <header className="gb-fashion-header sticky top-0 z-50 bg-white" dir={rtl?'rtl':'ltr'}>
   <div className="gb-fashion-topline flex min-h-[38px] items-center justify-between gap-3 px-3 text-[11px] font-medium sm:px-6 sm:text-xs lg:px-10">
