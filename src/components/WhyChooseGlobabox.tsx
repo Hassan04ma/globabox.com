@@ -14,7 +14,7 @@ import {
   ThumbsUp
 } from 'lucide-react';
 import { Language } from '../types';
-import { WA_LINK } from '../data';
+import { ORDER_SUPPORT_NUMBER, WA_LINK } from '../data';
 
 interface WhyChooseGlobaboxProps {
   language: Language;
@@ -341,7 +341,7 @@ export default function WhyChooseGlobabox({ language }: WhyChooseGlobaboxProps) 
                     <span>{isRtl ? "📱 ابدأ محادثة مباشرة مع مستشارك الآن" : "📱 Contacter un conseiller sur WhatsApp"}</span>
                   </a>
                   <a
-                    href="tel:0649264408"
+                    href={`tel:${ORDER_SUPPORT_NUMBER}`}
                     className="border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs px-5 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-all"
                   >
                     <PhoneCall className="w-4 h-4 text-slate-600" />

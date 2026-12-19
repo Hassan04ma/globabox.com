@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, Clock3, Headphones, MapPin, Package, PackageCheck, PhoneCall, Search, ShieldCheck, Truck, X, XCircle } from 'lucide-react';
 import type { Language } from '../types';
-import { ORDER_SUPPORT_NUMBER, WHATSAPP_NUMBER } from '../data';
+import { ORDER_SUPPORT_NUMBER, buildWhatsAppUrl } from '../data';
 import WhatsAppIcon from './WhatsAppIcon';
 
 interface Props {isOpen:boolean;onClose:()=>void;language:Language;}
@@ -102,7 +102,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
   const msg=language==='ar'
    ? 'سلام، بغيت نستفسر على الطلبية ديالي '+reference.trim().toUpperCase()
    : 'Bonjour, je souhaite des informations sur ma commande '+reference.trim().toUpperCase();
-  window.open('https://wa.me/'+WHATSAPP_NUMBER+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
+  window.open(buildWhatsAppUrl(msg),'_blank','noopener,noreferrer');
  };
  if(!isOpen)return null;
  const stage=result?.status;

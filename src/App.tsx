@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { MessageSquare, Phone, ArrowUp, ShoppingBag, ShieldCheck, Check, ShoppingCart, Home, LayoutGrid, MapPin, Truck, RefreshCw, HelpCircle, FileText, Lock, Star, Flame, Compass, BadgeCheck } from 'lucide-react';
 import { Language, CartItem, CheckoutForm, Order, Product } from './types';
-import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHATSAPP_NUMBER, WHATSAPP_LINK } from './data';
+import { CATEGORIES, WHATSAPP_LINK, buildWhatsAppUrl } from './data';
 import { TRANSLATIONS } from './translations';
 
 // Subcomponents
@@ -747,8 +747,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
     // WhatsApp button is a lead, not a confirmed order.
     // Do not manufacture customer records or save private details to localStorage.
-    const encodedMessage = encodeURIComponent(whatsappMessage);
-    window.open(`https://api.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${encodedMessage}`, '_blank', 'noopener,noreferrer');
+    window.open(buildWhatsAppUrl(whatsappMessage), '_blank', 'noopener,noreferrer');
   };
 
   const handleOrderSuccess = async (successData: any) => {

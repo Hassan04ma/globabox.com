@@ -4,7 +4,7 @@ import { Product, Language } from '../types';
 import { TRANSLATIONS } from '../translations';
 import { getProductSocialProof } from '../utils/socialProof';
 import { triggerWhatsAppClick } from '../utils/analytics';
-import { WHATSAPP_NUMBER } from '../data';
+import { buildWhatsAppUrl } from '../data';
 import ProductImage from './ProductImage';
 import WhatsAppIcon from './WhatsAppIcon';
 
@@ -155,7 +155,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         source: 'product_detail_whatsapp'
       });
     } else {
-      const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(messageText)}`;
+      const url = buildWhatsAppUrl(messageText);
       window.open(url, '_blank', 'noreferrer');
     }
   };

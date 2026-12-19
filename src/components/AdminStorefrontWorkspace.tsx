@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Images, Plus, RefreshCw, Save, Share2, Trash2 } from 'lucide-react';
 import { DEFAULT_STOREFRONT_SETTINGS, SOCIAL_NETWORKS, safeSocialUrl, validateStorefrontSettings, type HomeSlide, type SocialNetwork, type StorefrontSettings } from '../storefrontSettings';
 import { STORE_DEPARTMENTS } from '../storefrontDepartments';
+import { WHATSAPP_BUSINESS_DISPLAY, WHATSAPP_BUSINESS_LINK } from '../contactConfig';
 
 type Status = 'idle' | 'loading' | 'saving' | 'saved' | 'error';
 const LANGS = ['fr', 'ar', 'en'] as const;
@@ -9,7 +10,7 @@ const NETWORK_LABEL: Record<SocialNetwork, string> = {
   whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', youtube: 'YouTube', maps: 'Google Maps'
 };
 const NETWORK_HINT: Record<SocialNetwork, string> = {
-  whatsapp: 'https://wa.me/212…', facebook: 'https://www.facebook.com/…', instagram: 'https://www.instagram.com/…',
+  whatsapp: WHATSAPP_BUSINESS_LINK, facebook: 'https://www.facebook.com/…', instagram: 'https://www.instagram.com/…',
   tiktok: 'https://www.tiktok.com/@…', snapchat: 'https://www.snapchat.com/add/…', pinterest: 'https://www.pinterest.com/…', youtube: 'https://www.youtube.com/@…', maps: 'https://maps.app.goo.gl/…'
 };
 
@@ -53,7 +54,8 @@ export default function AdminStorefrontWorkspace({ language }: { language: 'ar' 
   useEffect(() => { void load(); }, []);
 
   const save = async () => {
-    const validated = validateStorefrontSettings(form);
+    // WhatsApp Business is fixed by contactConfig; never persist another WhatsApp number.
+    const validated = validateStorefrontSettings({ ...form, social: { ...form.social, whatsapp: WHATSAPP_BUSINESS_LINK } });
     if (!validated) { setError('Vérifiez chaque diapositive (image HTTPS ou /campaign/…, titre FR obligatoire, identifiant unique) et les liens sociaux (domaine officiel, HTTPS).'); setStatus('error'); return; }
     setStatus('saving'); setError('');
     try {
@@ -138,6 +140,13 @@ export default function AdminStorefrontWorkspace({ language }: { language: 'ar' 
         <p className="mt-1 text-sm text-[#7d6c5e]">{t.socialHint}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {SOCIAL_NETWORKS.map(network => {
+            if (network === 'whatsapp') return (
+              <label key={network}>
+                <span className={label}>{NETWORK_LABEL[network]} Business</span>
+                <input className={field + ' bg-slate-50 text-slate-500'} dir="ltr" type="url" value={WHATSAPP_BUSINESS_LINK} readOnly aria-readonly="true" />
+                <span className="mt-1 block text-xs text-[#7d6c5e]">{ar ? `الرقم الرسمي لواتساب: ${WHATSAPP_BUSINESS_DISPLAY} (منفصل عن رقم المكالمات)` : language === 'en' ? `Official WhatsApp number: ${WHATSAPP_BUSINESS_DISPLAY} (separate from the call line)` : `Numéro WhatsApp officiel : ${WHATSAPP_BUSINESS_DISPLAY} (distinct du numéro d’appel)`}</span>
+              </label>
+            );
             const value = form.social[network] || '';
             const invalid = !!value && !safeSocialUrl(network, value);
             return (

@@ -2,7 +2,7 @@ import { CheckCircle, X, ShieldAlert, MessageSquare, Compass, Info, ShoppingBag 
 import { CartItem, Language, CheckoutForm } from '../types';
 import { TRANSLATIONS } from '../translations';
 import { triggerWhatsAppClick } from '../utils/analytics';
-import { WHATSAPP_NUMBER, DISPLAY_PHONE } from '../data';
+import { buildWhatsAppUrl } from '../data';
 
 interface OrderSuccessModalProps {
   isOpen: boolean;
@@ -113,8 +113,7 @@ Paiement à la livraison
 
 Merci de confirmer la disponibilité et la livraison.`;
 
-    const encodedText = encodeURIComponent(messageText);
-    const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedText}`;
+    const waUrl = buildWhatsAppUrl(messageText);
     triggerWhatsAppClick(`Order Success Modal Confirm - Ref: ${reference}`);
     window.open(waUrl, '_blank', 'noreferrer');
   };

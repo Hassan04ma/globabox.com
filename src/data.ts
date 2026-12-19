@@ -1,3 +1,4 @@
+import { CALL_PHONE_DISPLAY, WHATSAPP_BUSINESS_NUMBER, WHATSAPP_BUSINESS_LINK } from './contactConfig';
 export interface Product {
   id: string;
   name: {
@@ -969,12 +970,16 @@ export const PRODUCTS: Product[] = [
   {"id": "preview-lattafa-kingdom-men-100ml", "name": {"fr": "Lattafa Kingdom Men – Eau de parfum homme 100 ml", "ar": "لطافة كينغدوم – ماء عطر رجالي 100 مل", "en": "Lattafa Kingdom Men – Men's eau de parfum 100 ml"}, "price": 399, "description": {"fr": "Eau de parfum pour homme de la maison Lattafa, flacon 100 ml. Authenticité, lot et date de fabrication à vérifier auprès du fournisseur avant toute vente. Photo d'illustration — aperçu uniquement.", "ar": "ماء عطر رجالي من دار لطافة، 100 مل. الأصالة ورقم الدفعة وتاريخ الصنع يتأكدو مع المورد قبل البيع. صورة توضيحية — للمعاينة فقط.", "en": "Men's eau de parfum by Lattafa, 100 ml bottle. Authenticity, batch and production date to be verified with the supplier. Illustrative photo — preview only."}, "features": {"fr": ["Eau de parfum", "100 ml", "Homme"], "ar": ["ماء عطر", "100 مل", "رجالي"], "en": ["Eau de parfum", "100 ml", "Men"]}, "category": "parfums", "subcategory": "parfums-homme", "tags": ["preview", "parfums"], "image": "https://images.pexels.com/photos/33711974/pexels-photo-33711974.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/9202849/pexels-photo-9202849.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true}
 ];
 
-export const DISPLAY_PHONE = "0649264408";
-export const WHATSAPP_NUMBER = "212649264408";
-export const WHATSAPP_LINK = "https://wa.me/212649264408";
+// Contact channels live in ./contactConfig — the call line and WhatsApp Business are separate settings.
+export { buildWhatsAppUrl, WHATSAPP_BUSINESS_DISPLAY } from './contactConfig';
 
-export const ORDER_SUPPORT_NUMBER = DISPLAY_PHONE;
-export const WA_LINK = WHATSAPP_LINK;
+/** Phone number for calls (tel:) — NOT used for WhatsApp. */
+export const DISPLAY_PHONE = CALL_PHONE_DISPLAY;
+export const ORDER_SUPPORT_NUMBER = CALL_PHONE_DISPLAY;
+/** WhatsApp Business only — NOT used for calls. */
+export const WHATSAPP_NUMBER = WHATSAPP_BUSINESS_NUMBER;
+export const WHATSAPP_LINK = WHATSAPP_BUSINESS_LINK;
+export const WA_LINK = WHATSAPP_BUSINESS_LINK;
 
 export const MOROCCAN_CITIES = [
   "Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir", "Meknès", "Oujda", 

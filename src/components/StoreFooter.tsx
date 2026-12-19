@@ -59,7 +59,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
   const cardClass='group flex min-h-[58px] items-center gap-3 rounded-xl border border-[#e8dfd1] bg-white px-4 py-2.5 text-[#59483B] transition hover:border-[#B89455] hover:shadow-[0_6px_18px_rgba(89,72,59,.08)]';
   const openFAQ=()=>{const el=document.getElementById('faq-section');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});return;}onHome();window.setTimeout(()=>document.getElementById('faq-section')?.scrollIntoView({behavior:'smooth',block:'start'}),350);};
   const socials=[
-    {key:'whatsapp',href:social.whatsapp||WHATSAPP_LINK,label:'WhatsApp',Icon:WhatsAppBrandIcon},
+    {key:'whatsapp',href:WHATSAPP_LINK,label:'WhatsApp',Icon:WhatsAppBrandIcon},
     {key:'instagram',href:social.instagram,label:'Instagram',Icon:InstagramBrandIcon},
     {key:'facebook',href:social.facebook,label:'Facebook',Icon:FacebookBrandIcon},
     {key:'tiktok',href:social.tiktok,label:'TikTok',Icon:TikTokBrandIcon},

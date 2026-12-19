@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Eye, MessageSquare, Check, Flame, Clock, Truck, ShieldCheck } from 'lucide-react';
 import { Product, Language } from '../types';
-import { WHATSAPP_NUMBER } from '../data';
+import { buildWhatsAppUrl } from '../data';
 
 interface PromoCampSectionProps {
   language: Language;
@@ -94,8 +94,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         source: 'promo_camping'
       });
     } else {
-      const encoded = encodeURIComponent(whatsappMessage);
-      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encoded}`, '_blank', 'noreferrer');
+      window.open(buildWhatsAppUrl(whatsappMessage), '_blank', 'noreferrer');
     }
   };
 

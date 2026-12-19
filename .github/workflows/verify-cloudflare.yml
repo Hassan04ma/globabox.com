@@ -13,6 +13,7 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run lint
+      - run: npx tsx tests/contactConfig.test.ts
       - run: npx tsx tests/orderQuote.test.ts
       - run: npx tsx tests/workerApi.test.ts
       - run: npm run build:cloudflare

@@ -82,7 +82,7 @@ export const TRANSLATIONS: TranslationDict = {
     en: "WhatsApp Support"
   },
   customerSupportDesc: {
-    fr: "Une équipe dédiée disponible 7j/7 pour répondre à vos questions au 0649264408.",
+    fr: "Une équipe dédiée disponible 7j/7 pour répondre à vos questions sur WhatsApp au 0714170976.",
     ar: "فريق مخصص ومتعاون متاح طيلة أيام الأسبوع للإجابة على استفساراتكم.",
     en: "Dedicated support team available 7 days a week for any inquiries."
   },

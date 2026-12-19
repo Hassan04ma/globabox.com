@@ -23,7 +23,7 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
  const nav=[{id:'women',label:c.women},{id:'men',label:c.men},{id:'sacs',label:c.bags},{id:'chaussures',label:c.shoes},{id:'sandales',label:c.sandals},{id:'echarpes',label:c.scarves},{id:'lunettes',label:c.glasses},{id:'montres',label:c.watches},{id:'bijoux',label:c.jewelry},{id:'parfums',label:c.perfumes}];
  // Only verified links are displayed: WhatsApp is the store's official number; other networks appear once the owner saves them in the admin.
  const socials=[
-  {key:'whatsapp',href:social.whatsapp||WHATSAPP_LINK,label:'WhatsApp',Icon:WhatsAppBrandIcon},
+  {key:'whatsapp',href:WHATSAPP_LINK,label:'WhatsApp',Icon:WhatsAppBrandIcon},
   {key:'instagram',href:social.instagram,label:'Instagram',Icon:InstagramBrandIcon},
   {key:'facebook',href:social.facebook,label:'Facebook',Icon:FacebookBrandIcon},
   {key:'tiktok',href:social.tiktok,label:'TikTok',Icon:TikTokBrandIcon},

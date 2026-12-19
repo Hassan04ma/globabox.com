@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Flame, X, CheckCircle } from 'lucide-react';
 import { Language } from '../types';
 import { TRANSLATIONS } from '../translations';
-import { WHATSAPP_NUMBER } from '../data';
+import { buildWhatsAppUrl } from '../data';
 
 interface ExitIntentModalProps {
   language: Language;
@@ -129,7 +129,7 @@ export default function ExitIntentModal({ language, onExploreOffers, onWhatsAppO
         source: 'exit_intent'
       });
     } else {
-      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noreferrer");
+      window.open(buildWhatsAppUrl(text), "_blank", "noreferrer");
     }
   };
 
