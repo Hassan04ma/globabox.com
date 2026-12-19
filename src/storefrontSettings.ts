@@ -53,7 +53,7 @@ export const DEFAULT_HOME_SLIDES: HomeSlide[] = [
   {
     id: 'femme',
     image: pexels(14039947),
-    position: 'center 20%',
+    position: 'center top',
     fit: 'cover',
     alt: 'Tailleur ivoire et sac en cuir beige',
     department: 'women',
