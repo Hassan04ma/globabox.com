@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, Minus, RotateCcw, Send, ShoppingBag, Eye, Zap, ChevronDown, Mic, MicOff, Square, Volume2, VolumeX, AudioLines, Check, ArrowRight } from 'lucide-react';
+import { X, Minus, RotateCcw, Send, ShoppingBag, Eye, Zap, ChevronDown, Mic, Square, Volume2, Check, ArrowRight, Phone } from 'lucide-react';
 import type { CartItem, Language, Product } from '../types';
 import { buildWhatsAppUrl } from '../contactConfig';
 import WhatsAppIcon from './WhatsAppIcon';
 import GlobaCharacter, { prefersLiteCharacter, type GlobaState } from './globa/GlobaCharacter';
 import { useGlobaVoice, type VoiceLang } from './globa/useGlobaVoice';
+import { useVoiceRecorder, type Clip } from './globa/useVoiceRecorder';
+import { useLiveCall, type CallReply } from './globa/useLiveCall';
+import GlobaCall, { type CallLang } from './globa/GlobaCall';
+import { RecorderBar, RetryButton, VoicePlayer } from './globa/VoicePieces';
+import { VOICE_UI } from './globa/voiceCopy';
+import { SttError, canRecord, transcribe, type SttLang } from './globa/audio';
 
 /* ------------------------------------------------------------------ types */
 
@@ -32,8 +38,11 @@ interface Msg {
   id: string; role: 'user' | 'assistant'; text: string; time: number;
   products?: AssistantProduct[]; shown?: number; mode?: 'ai' | 'catalog' | 'store' | 'error' | 'welcome';
   quick?: string[]; handoff?: boolean; dir?: 'rtl' | 'ltr'; lang?: string;
-  actions?: Action[]; actionStatus?: ActionStatus; via?: 'voice' | 'text';
+  actions?: Action[]; actionStatus?: ActionStatus; via?: 'voice' | 'text' | 'call';
+  /** Voice message: the clip itself stays in memory only (never sent to storage). */
+  audio?: { url?: string; duration: number; bars: number[]; status: 'transcribing' | 'done' | 'error'; error?: string };
 }
+type SendOpts = { via?: 'voice' | 'text' | 'call'; speak?: boolean; userId?: string };
 interface Props {
   language: Language;
   products: Product[];
@@ -136,7 +145,12 @@ const UI = {
 
 const STORAGE_KEY = 'globa_ai_session_v2';
 const BUBBLE_KEY = 'globa_ai_welcome_seen';
-const MIC_KEY = 'globa_mic_notice_ok';
+const MIC_KEY = 'globa_mic_notice_v2';
+const CALL_GREETING: Record<Language, string> = {
+  fr: 'Bonjour, c’est GLOBA. Je vous écoute, dites-moi ce que vous cherchez.',
+  ar: 'السلام، أنا GLOBA. كنسمعك، قول ليا شنو كتقلب عليه.',
+  en: 'Hi, this is GLOBA. I’m listening — tell me what you’re looking for.',
+};
 const NAV_TARGETS: NavTarget[] = ['home', 'cart', 'checkout', 'tracking', 'returns', 'category', 'catalog', 'new', 'product'];
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const isArabicText = (t: string) => /[\u0600-\u06FF]/.test(t);
@@ -298,11 +312,19 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const isRtl = language === 'ar';
   const isMobile = useIsMobile();
   const [lite] = useState(prefersLiteCharacter);
+  const vt = VOICE_UI[language];
   const voice = useGlobaVoice();
+  const recorder = useVoiceRecorder();
   const [open, setOpen] = useState(false);
-  const [voiceMode, setVoiceMode] = useState(false);
   const [voiceLang, setVoiceLang] = useState<VoiceLang>(() => voiceLangFor(undefined, language));
-  const [micNotice, setMicNotice] = useState(false);
+  const [micNotice, setMicNotice] = useState<null | 'record' | 'call'>(null);
+  const [sttOk, setSttOk] = useState(true);
+  const [callOpen, setCallOpen] = useState(false);
+  const [callCompact, setCallCompact] = useState(false);
+  // Whisper's automatic detection can mistake Darija for another language: Arabic UI → Arabic hint by default.
+  const [callLang, setCallLang] = useState<CallLang>(() => (language === 'ar' ? 'ar' : 'auto'));
+  const [callError, setCallError] = useState('');
+  const clips = useRef(new Map<string, Clip>());
   const [messages, setMessages] = useState<Msg[]>([]);
   const [state, setState] = useState<ChatState>({ productIds: [] });
   const [input, setInput] = useState('');
@@ -310,16 +332,21 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const [status, setStatus] = useState<'checking' | 'ai' | 'catalog' | 'offline'>('checking');
   const [bubble, setBubble] = useState(false);
   const [flash, setFlash] = useState<GlobaState | null>(null);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [viewportH, setViewportH] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const pendingMicRef = useRef(false);
-  const sendRef = useRef<(text: string, via?: 'voice' | 'text') => void>(() => {});
+  const loadingRef = useRef(false);
+  const messagesRef = useRef<Msg[]>([]);
+  const stateRef = useRef<ChatState>({ productIds: [] });
+  const sendRef = useRef<(text: string, opts?: SendOpts) => Promise<CallReply | null>>(async () => null);
+  const callLangRef = useRef<CallLang>('auto'); callLangRef.current = callLang;
 
+  messagesRef.current = messages; stateRef.current = state;
   const pulse = useCallback((s: GlobaState, ms = 2600) => { setFlash(s); window.setTimeout(() => setFlash(f => (f === s ? null : f)), ms); }, []);
-  const charState: GlobaState = voice.listening ? 'listening' : loading ? 'thinking' : voice.speaking ? 'speaking' : flash || 'idle';
+  const charState: GlobaState = recorder.state === 'recording' ? 'listening' : loading ? 'thinking' : voice.speaking ? 'speaking' : flash || 'idle';
 
   // Restore the session conversation (sessionStorage: cleared when the tab closes).
   useEffect(() => {
@@ -329,7 +356,9 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
     } catch { /* ignore corrupted session */ }
   }, []);
   useEffect(() => {
-    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ messages: messages.slice(-40), state })); } catch { /* quota */ }
+    // Voice clips are never persisted: only the transcript text is kept for the session.
+    const plain = messages.slice(-40).map(m => (m.audio ? { ...m, audio: undefined } : m));
+    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ messages: plain, state })); } catch { /* quota */ }
   }, [messages, state]);
 
   // Welcome: wave + small bubble once per visit (never repeated in the same session, never audio).
@@ -346,7 +375,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const refreshStatus = useCallback(() => {
     fetch('/api/assistant/status', { headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
-      .then((d: { ai?: boolean }) => setStatus(d.ai ? 'ai' : 'catalog'))
+      .then((d: { ai?: boolean; stt?: boolean }) => { setStatus(d.ai ? 'ai' : 'catalog'); setSttOk(d.stt !== false); })
       .catch(() => setStatus('offline'));
   }, []);
 
@@ -365,14 +394,16 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
     refreshStatus();
     setMessages(prev => prev.length ? prev : [welcome()]);
   };
-  const closePanel = useCallback(() => { voice.stopListening(); setOpen(false); window.setTimeout(() => launcherRef.current?.focus(), 0); }, [voice]);
+  const dropClips = useCallback(() => { clips.current.forEach(c => URL.revokeObjectURL(c.url)); clips.current.clear(); }, []);
+  useEffect(() => dropClips, [dropClips]);
+  const closePanel = useCallback(() => { recorder.cancel(); setMicNotice(null); setOpen(false); window.setTimeout(() => launcherRef.current?.focus(), 0); }, [recorder]);
   const newConversation = () => {
-    abortRef.current?.abort(); abortRef.current = null; voice.stopSpeaking();
+    abortRef.current?.abort(); abortRef.current = null; voice.stopSpeaking(); recorder.cancel(); dropClips();
     setLoading(false); setState({ productIds: [] }); setMessages([welcome()]); setInput('');
     inputRef.current?.focus();
   };
 
-  useEffect(() => { if (open && !voiceMode) window.setTimeout(() => inputRef.current?.focus(), 50); }, [open, voiceMode]);
+  useEffect(() => { if (open && !isMobile) window.setTimeout(() => inputRef.current?.focus(), 50); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closePanel(); };
@@ -397,11 +428,14 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
     return () => { document.body.style.overflow = prev; };
   }, [open]);
   // Stop talking when the panel closes or the page hides it (cart drawer, admin…).
-  useEffect(() => { if (!open || hidden) voice.stopSpeaking(); }, [open, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if ((!open || hidden) && !callOpen) voice.stopSpeaking(); }, [open, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Never keep the microphone when the assistant is hidden behind the cart / checkout.
+  useEffect(() => { if (hidden) recorder.cancel(); }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------------- actions ---------------- */
 
   const runNav = useCallback((a: NavAction) => {
+    if (callActiveRef.current) setCallCompact(true); // let the customer see the page GLOBA opened
     if (a.target === 'product') {
       const p = products.find(x => x.id === a.productId);
       if (p) onOpenProduct(p);
@@ -428,12 +462,18 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
 
   /* ---------------- sending ---------------- */
 
-  const send = async (raw: string, via: 'voice' | 'text' = 'text') => {
+  /** Sends a message; returns GLOBA's reply (for the live call) or null. */
+  const send = async (raw: string, opts: SendOpts = {}): Promise<CallReply | null> => {
+    const via = opts.via || 'text';
+    const speakReply = opts.speak ?? via === 'voice';
     const text = raw.trim().slice(0, 500);
-    if (!text || loading) return;
-    voice.stopSpeaking();
-    const userMsg: Msg = { id: uid(), role: 'user', text, time: Date.now(), dir: isArabicText(text) ? 'rtl' : 'ltr', via };
-    const lastPending = [...messages].reverse().find(m => m.role === 'assistant' && m.actionStatus === 'pending');
+    if (!text) return null;
+    if (loadingRef.current) abortRef.current?.abort();
+    if (via !== 'call') voice.stopSpeaking();
+    const userMsg: Msg = { id: opts.userId || uid(), role: 'user', text, time: Date.now(), dir: isArabicText(text) ? 'rtl' : 'ltr', via };
+    const addUser = (prev: Msg[]) => opts.userId ? prev.map(m => m.id === opts.userId ? { ...m, text, dir: userMsg.dir } : m) : [...prev, userMsg];
+    const current = messagesRef.current;
+    const lastPending = [...current].reverse().find(m => m.role === 'assistant' && m.actionStatus === 'pending');
 
     // A spoken or typed "yes" / "no" answers a pending cart confirmation (explicit customer consent).
     if (lastPending?.actions) {
@@ -442,31 +482,30 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
       const matchAny = (list: readonly string[]) => list.some(w => n === norm(w) || n.startsWith(norm(w) + ' '));
       const isYes = matchAny(t.yes), isNo = matchAny(t.no);
       if (a && (isYes || isNo)) {
-        setMessages(prev => [...prev.map(m => ({ ...m, quick: undefined })), userMsg]);
+        setMessages(prev => addUser(prev.map(m => ({ ...m, quick: undefined }))));
         setInput('');
-        if (isNo) { setActionStatus(lastPending.id, 'cancelled'); return; }
+        if (isNo) { setActionStatus(lastPending.id, 'cancelled'); return { text: t.cancelled, lang: language }; }
         const needsChoice = a.type === 'cart_add' && ((a.product.colors?.length || 0) > 1 || (a.product.sizes?.length || 0) > 1);
         if (needsChoice) {
           const reply: Msg = { id: uid(), role: 'assistant', time: Date.now(), mode: 'store', dir: isRtl ? 'rtl' : 'ltr',
             text: (a.product.sizes?.length || 0) > 1 ? t.chooseSize : t.chooseColor };
           setMessages(prev => [...prev, reply]);
-          if (via === 'voice') voice.speak(reply.text, voiceLang);
-          return;
+          if (speakReply) voice.speak(reply.text, voiceLang);
+          return { text: reply.text, lang: language };
         }
         execCartAction(lastPending, a, {
           quantity: a.quantity,
           size: a.type === 'cart_add' ? a.product.sizes?.[0] : undefined,
           color: a.type === 'cart_add' ? a.product.colors?.[0] : undefined,
         });
-        return;
+        return { text: t.done, lang: language };
       }
     }
 
-    const history = messages.filter(m => m.mode !== 'welcome' && m.mode !== 'error').slice(-8).map(m => ({ role: m.role, text: m.text }));
-    setMessages(prev => [...prev.map(m => ({ ...m, quick: undefined, actionStatus: m.actionStatus === 'pending' ? 'cancelled' as const : m.actionStatus })), userMsg]);
+    const history = current.filter(m => m.mode !== 'welcome' && m.mode !== 'error' && m.text && m.id !== opts.userId).slice(-8).map(m => ({ role: m.role, text: m.text }));
+    setMessages(prev => addUser(prev.map(m => ({ ...m, quick: undefined, actionStatus: m.actionStatus === 'pending' ? 'cancelled' as const : m.actionStatus }))));
     setInput('');
-    setLoading(true);
-    abortRef.current?.abort();
+    setLoading(true); loadingRef.current = true;
     const ctrl = new AbortController(); abortRef.current = ctrl;
     const timeout = window.setTimeout(() => ctrl.abort(), 30000);
     try {
@@ -474,7 +513,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
         method: 'POST', signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          message: text, uiLanguage: language, history, state,
+          message: text, uiLanguage: language, history, state: stateRef.current,
           context: {
             productId: selectedProduct?.id,
             cart: cart.map(i => ({ productId: i.product.id, quantity: i.quantity, price: i.product.price, selectedSize: i.selectedSize, selectedColor: i.selectedColor })),
@@ -501,38 +540,106 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
       if ((reply.products?.length || 0) > 0) pulse('recommending');
       // Navigation commands (never cart changes) run immediately through the allowlisted handlers.
       for (const a of allowed) if (a.type === 'navigate' && a.auto) runNav(a);
-      if (via === 'voice' || voiceMode) voice.speak(reply.text, voiceLangFor(data.language, language));
+      if (speakReply) voice.speak(reply.text, voiceLangFor(data.language, language));
+      return { text: reply.text, lang: data.language };
     } catch (err) {
-      if ((err as Error)?.name === 'AbortError' && abortRef.current !== ctrl) return;
+      if ((err as Error)?.name === 'AbortError' && abortRef.current !== ctrl) return null;
       setStatus(prev => prev === 'checking' ? 'offline' : prev);
       pulse('error', 2400);
       setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), text: t.error, mode: 'error', handoff: true, quick: [text] }]);
+      return null;
     } finally {
       window.clearTimeout(timeout);
-      if (abortRef.current === ctrl) setLoading(false);
+      if (abortRef.current === ctrl) { setLoading(false); loadingRef.current = false; }
     }
   };
   sendRef.current = send;
 
-  /* ---------------- voice ---------------- */
+  /* ---------------- microphone consent ---------------- */
 
-  const beginListening = () => voice.listen(voiceLang, text => sendRef.current(text, 'voice'));
-  const startListening = () => {
-    if (!voice.canListen) { setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), text: t.micUnsupported, mode: 'store' }]); return; }
-    let ok = false; try { ok = localStorage.getItem(MIC_KEY) === '1'; } catch { /* */ }
-    if (!ok) { setMicNotice(true); pendingMicRef.current = true; return; }
-    beginListening();
+  const micConsented = () => { try { return localStorage.getItem(MIC_KEY) === '1'; } catch { return false; } };
+  const withMic = (what: 'record' | 'call', go: () => void) => { if (micConsented()) go(); else setMicNotice(what); };
+
+  /* ---------------- voice messages (WhatsApp style) ---------------- */
+
+  const sttLangFor = (l: CallLang): SttLang => (l === 'auto' ? undefined : l);
+  const patchMsg = (id: string, patch: Partial<Msg> | ((m: Msg) => Partial<Msg>)) =>
+    setMessages(prev => prev.map(m => m.id === id ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m));
+
+  const startRecording = () => {
+    recorder.clearError();
+    if (!canRecord()) { setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), text: vt.err.unsupported, mode: 'store' }]); return; }
+    voice.stopSpeaking();
+    void recorder.start();
   };
+
+  const transcribeAndSend = async (id: string) => {
+    const clip = clips.current.get(id); if (!clip) return;
+    patchMsg(id, m => ({ audio: m.audio && { ...m.audio, status: 'transcribing', error: undefined } }));
+    try {
+      const { text } = await transcribe(clip.blob, sttLangFor(callLangRef.current));
+      if (!text) { patchMsg(id, m => ({ audio: m.audio && { ...m.audio, status: 'error', error: vt.stt.empty } })); return; }
+      patchMsg(id, m => ({ audio: m.audio && { ...m.audio, status: 'done' } }));
+      await sendRef.current(text, { via: 'voice', speak: true, userId: id });
+    } catch (e) {
+      const code = e instanceof SttError ? e.code : 'failed';
+      patchMsg(id, m => ({ audio: m.audio && { ...m.audio, status: 'error', error: vt.stt[code] } }));
+      if (code === 'quota' || code === 'unavailable') setSttOk(false);
+    }
+  };
+
+  const sendRecording = async () => {
+    // Sending while still recording = stop + send in one tap (like WhatsApp).
+    const c = recorder.state === 'recording' ? await recorder.stop().then(stopped => { recorder.take(); return stopped; }) : recorder.take();
+    if (!c) return;
+    const id = uid();
+    clips.current.set(id, c);
+    setMessages(prev => [...prev.map(m => ({ ...m, quick: undefined })),
+      { id, role: 'user', text: '', time: Date.now(), via: 'voice', audio: { url: c.url, duration: c.duration, bars: c.bars, status: 'transcribing' } }]);
+    void transcribeAndSend(id);
+  };
+
+  useEffect(() => {
+    if (!recorder.error) return;
+    setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), mode: 'store', text: vt.err[recorder.error!] || vt.err.unknown }]);
+    recorder.clearError();
+  }, [recorder.error]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------------- live voice call ---------------- */
+
+  const call = useLiveCall({
+    serverStt: sttOk,
+    sttLang: () => sttLangFor(callLangRef.current),
+    browserLang: () => callLangRef.current === 'ar' ? 'ar-MA' : callLangRef.current === 'en' ? 'en-US' : callLangRef.current === 'fr' ? 'fr-FR' : voiceLangFor(undefined, language),
+    ask: text => sendRef.current(text, { via: 'call', speak: false }),
+    speak: (text, lang) => voice.speakAsync(text, voiceLangFor(lang, language), { force: true }),
+    stopSpeaking: voice.stopSpeaking,
+    unlockSpeech: voice.unlock,
+    greeting: () => { const l: Language = callLangRef.current === 'auto' ? language : callLangRef.current; return { text: CALL_GREETING[l], lang: l }; },
+  });
+  const callActiveRef = useRef(false); callActiveRef.current = call.active;
+
+  const startCall = () => {
+    recorder.cancel(); voice.stopSpeaking();
+    setCallError(''); setCallCompact(false); setCallOpen(true);
+    void call.start();
+  };
+  useEffect(() => {
+    if (call.phase === 'ended') {
+      setCallOpen(false); setCallCompact(false);
+      if (call.error) setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), mode: 'store', text: vt.err[call.error!] || vt.err.unknown }]);
+      call.reset();
+    }
+  }, [call.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (call.error && call.error !== 'no-engine') setCallError(vt.err[call.error] || ''); }, [call.error, vt]);
+  // A microphone error during a call ends it (the mic is already released).
+  useEffect(() => { if (call.error && call.active) call.end(); }, [call.error]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const acceptMic = () => {
     try { localStorage.setItem(MIC_KEY, '1'); } catch { /* */ }
-    setMicNotice(false);
-    if (pendingMicRef.current) { pendingMicRef.current = false; beginListening(); }
+    const what = micNotice; setMicNotice(null);
+    if (what === 'record') startRecording(); else if (what === 'call') startCall();
   };
-  const micToggle = () => (voice.listening ? voice.stopListening() : startListening());
-  useEffect(() => {
-    if (voice.error === 'denied') setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), text: t.micDenied, mode: 'store' }]);
-    if (voice.error === 'no-speech') setMessages(prev => [...prev, { id: uid(), role: 'assistant', time: Date.now(), text: t.noSpeech, mode: 'store' }]);
-  }, [voice.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------------- cards ---------------- */
 
@@ -551,11 +658,15 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const statusDot = status === 'ai' ? 'bg-[#6f8f62]' : status === 'catalog' ? 'bg-[#B89455]' : status === 'offline' ? 'bg-[#a0522d]' : 'bg-[#cbbba6]';
   const fmtTime = (ms: number) => { try { return new Intl.DateTimeFormat(t.time, { hour: '2-digit', minute: '2-digit' }).format(ms); } catch { return ''; } };
   const lastAssistant = [...messages].reverse().find(m => m.role === 'assistant');
-  const voiceCaption = voice.listening ? (voice.interim || t.stListening) : loading ? t.stThinking : voice.speaking ? t.stSpeaking : t.stIdle;
   const launcherChar = isMobile ? 78 : 104;
   const launcherDisc = isMobile ? 62 : 82;
 
-  if (hidden) return null;
+  const callOverlay = callOpen ? (
+    <GlobaCall call={call} t={vt} rtl={isRtl} lite={lite} wordTick={voice.wordTick} compact={callCompact || !!hidden} onCompact={setCallCompact}
+      lang={callLang} onLang={setCallLang} errorText={callError} />
+  ) : null;
+  // Behind the cart / checkout / tracking only an ongoing call stays visible (as a compact bar).
+  if (hidden) return callOverlay;
 
   const iconBtn = 'flex h-9 w-9 items-center justify-center rounded-full text-[#59483B] hover:bg-[#F7F3ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]';
 
@@ -607,43 +718,15 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
                 <span className="truncate">{t.subtitle}</span>
               </p>
             </div>
-            <button type="button" onClick={() => setVoiceMode(v => !v)} aria-pressed={voiceMode} aria-label={voiceMode ? t.textMode : t.voiceMode} title={voiceMode ? t.textMode : t.voiceMode}
-              className={`${iconBtn} ${voiceMode ? 'bg-[#F7F3ED] text-[#8F6F3C]' : ''}`}><AudioLines size={18} aria-hidden="true" /></button>
+            <button type="button" onClick={() => withMic('call', startCall)} disabled={call.active} aria-label={vt.call} title={vt.call}
+              className={`${iconBtn} text-[#8F6F3C] disabled:opacity-40`}><Phone size={17} aria-hidden="true" /></button>
             <button type="button" onClick={newConversation} aria-label={t.newChat} title={t.newChat} className={iconBtn}><RotateCcw size={17} aria-hidden="true" /></button>
             <button type="button" onClick={closePanel} aria-label={t.minimize} title={t.minimize} className={`${iconBtn} hidden sm:flex`}><Minus size={18} aria-hidden="true" /></button>
             <button type="button" onClick={closePanel} aria-label={t.minimize} title={t.minimize} className={`${iconBtn} sm:hidden`}><ChevronDown size={20} aria-hidden="true" /></button>
             <button type="button" onClick={() => { dismissBubble(); closePanel(); }} aria-label={t.close} title={t.close} className={iconBtn}><X size={18} aria-hidden="true" /></button>
           </header>
 
-          {/* Voice conversation stage */}
-          {voiceMode && (
-            <div className="flex items-center gap-3 border-b border-[#eee5d8] bg-gradient-to-b from-white to-[#f7f1e8] px-4 py-3">
-              <GlobaCharacter size={isMobile ? 130 : 156} state={charState} wordTick={voice.wordTick} lite={lite} label={t.character} />
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-3 min-h-[2.6em] text-[13px] font-medium leading-snug text-[#59483B]" aria-live="polite" dir="auto">{voiceCaption}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={micToggle} aria-pressed={voice.listening} aria-label={voice.listening ? t.micStop : t.mic} title={voice.listening ? t.micStop : t.mic}
-                    className={`flex h-12 w-12 items-center justify-center rounded-full text-white shadow-[0_6px_18px_rgba(143,111,60,.35)] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F6F3C] ${voice.listening ? 'bg-[#a0522d]' : 'bg-[#8F6F3C] hover:bg-[#7c5f33]'}`}>
-                    {voice.listening ? <MicOff size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
-                  </button>
-                  {voice.speaking && (
-                    <button type="button" onClick={voice.stopSpeaking} aria-label={t.stopSpeak} title={t.stopSpeak} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e3d4bc] bg-white text-[#59483B] hover:border-[#B89455]"><Square size={15} aria-hidden="true" /></button>
-                  )}
-                  {voice.canSpeak && (
-                    <button type="button" onClick={() => voice.setMuted(!voice.muted)} aria-pressed={voice.muted} aria-label={voice.muted ? t.unmute : t.mute} title={voice.muted ? t.unmute : t.mute}
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e3d4bc] bg-white text-[#59483B] hover:border-[#B89455]">{voice.muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}</button>
-                  )}
-                </div>
-                <div className="mt-2 flex gap-1.5" role="group" aria-label="Langue · اللغة · Language">
-                  {([['ar-MA', 'الدارجة'], ['fr-FR', 'FR'], ['en-US', 'EN']] as const).map(([code, label]) => (
-                    <button key={code} type="button" aria-pressed={voiceLang === code} onClick={() => setVoiceLang(code)} className={chipCls(voiceLang === code)}>{label}</button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {selectedProduct && !voiceMode && (
+          {selectedProduct && (
             <div className="flex items-center gap-2 border-b border-[#eee5d8] bg-[#F7F3ED] px-4 py-2 text-[11.5px] text-[#59483B]">
               <span className="font-semibold text-[#8F6F3C]">{t.viewing} :</span>
               <span className="truncate">{selectedProduct.name[language] || selectedProduct.name.fr}</span>
@@ -652,12 +735,12 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
 
           {/* Microphone notice (once, before the browser's own permission prompt) */}
           {micNotice && (
-            <div className="border-b border-[#eee5d8] bg-white px-4 py-3" role="alertdialog" aria-label={t.micTitle}>
-              <p className="text-[13px] font-semibold text-[#59483B]">{t.micTitle}</p>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-[#7d6c5e]">{t.micText}</p>
+            <div className="border-b border-[#eee5d8] bg-white px-4 py-3" role="alertdialog" aria-label={vt.micTitle}>
+              <p className="text-[13px] font-semibold text-[#59483B]">{vt.micTitle}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[#7d6c5e]">{vt.micText}</p>
               <div className="mt-2 flex gap-2">
-                <button type="button" onClick={acceptMic} className="flex min-h-9 items-center gap-1.5 rounded-full bg-[#59483B] px-4 text-[12px] font-semibold text-white hover:bg-[#4a3c31]"><Mic size={14} aria-hidden="true" />{t.micAllow}</button>
-                <button type="button" onClick={() => { setMicNotice(false); pendingMicRef.current = false; }} className="min-h-9 rounded-full border border-[#e8dfd1] px-4 text-[12px] font-semibold text-[#59483B]">{t.cancel}</button>
+                <button type="button" onClick={acceptMic} className="flex min-h-9 items-center gap-1.5 rounded-full bg-[#59483B] px-4 text-[12px] font-semibold text-white hover:bg-[#4a3c31]"><Mic size={14} aria-hidden="true" />{vt.micAllow}</button>
+                <button type="button" onClick={() => setMicNotice(null)} className="min-h-9 rounded-full border border-[#e8dfd1] px-4 text-[12px] font-semibold text-[#59483B]">{vt.cancel}</button>
               </div>
             </div>
           )}
@@ -672,10 +755,26 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
                     className={`globa-fade whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === 'user'
                       ? 'rounded-ee-md bg-[#59483B] text-white'
                       : 'rounded-es-md border border-[#eee5d8] bg-white text-[#4a3c31] shadow-[0_1px_4px_rgba(89,72,59,.05)]'}`}>
-                    {m.via === 'voice' && <Mic size={11} className="me-1 inline-block opacity-70" aria-hidden="true" />}
-                    {m.text}
+                    {m.audio ? (
+                      <span className="block">
+                        <VoicePlayer url={m.audio.url} duration={m.audio.duration} bars={m.audio.bars} light t={vt} />
+                        {m.audio.status === 'transcribing' && <span className="mt-1 block text-[11.5px] italic text-white/75" role="status">{vt.transcribing}</span>}
+                        {m.text && <span dir="auto" className="mt-1.5 block border-t border-white/15 pt-1.5 text-[13px] text-white/95">{m.text}</span>}
+                      </span>
+                    ) : (
+                      <>
+                        {(m.via === 'voice' || m.via === 'call') && <Mic size={11} className="me-1 inline-block opacity-70" aria-hidden="true" />}
+                        {m.text}
+                      </>
+                    )}
                   </div>
                 </div>
+                {m.audio?.status === 'error' && (
+                  <div className="mt-1 flex max-w-[94%] flex-col items-end text-end">
+                    <p role="alert" className="text-[11.5px] font-medium text-[#a0522d]">{m.audio.error}</p>
+                    {clips.current.has(m.id) && <RetryButton onClick={() => void transcribeAndSend(m.id)} label={vt.retry} />}
+                  </div>
+                )}
                 {m.mode === 'catalog' && <p className="ms-9 mt-1 max-w-[85%] text-[10.5px] text-[#8a7a6c]">{t.catalogBadge}</p>}
                 {m.role === 'assistant' && (
                   <div className="w-full ps-9">
@@ -718,8 +817,11 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
                 <div className={`mt-1 flex items-center gap-2 px-1 ${m.role === 'assistant' ? 'ps-9' : ''}`}>
                   <time className="text-[10px] text-[#a3968a]" dateTime={new Date(m.time).toISOString()}>{fmtTime(m.time)}</time>
                   {m.role === 'assistant' && voice.canSpeak && m.text && (
-                    <button type="button" onClick={() => voice.speak(m.text, voiceLangFor(m.lang, language), { force: true })} title={t.listen}
-                      className="inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-medium text-[#8F6F3C] hover:bg-[#F7F3ED]"><Volume2 size={12} aria-hidden="true" />{t.listen}</button>
+                    voice.speaking && speakingId === m.id
+                      ? <button type="button" onClick={() => { voice.stopSpeaking(); setSpeakingId(null); }} title={t.stopSpeak}
+                          className="inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-medium text-[#8F6F3C] hover:bg-[#F7F3ED]"><Square size={10} fill="currentColor" aria-hidden="true" />{t.stopSpeak}</button>
+                      : <button type="button" onClick={() => { setSpeakingId(m.id); voice.speak(m.text, voiceLangFor(m.lang, language), { force: true }); }} title={t.listen}
+                          className="inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-medium text-[#8F6F3C] hover:bg-[#F7F3ED]"><Volume2 size={12} aria-hidden="true" />{t.listen}</button>
                   )}
                 </div>
               </div>
@@ -740,7 +842,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
           {!loading && lastAssistant?.quick && lastAssistant.quick.length > 0 && (
             <div className="flex gap-2 overflow-x-auto px-3.5 pb-2 [scrollbar-width:none]">
               {lastAssistant.quick.map(q => (
-                <button key={q} type="button" onClick={() => send(q)} dir="auto"
+                <button key={q} type="button" onClick={() => void send(q)} dir="auto"
                   className="shrink-0 rounded-full border border-[#e3d4bc] bg-white px-3 py-1.5 text-[12px] font-medium text-[#59483B] hover:border-[#B89455] hover:bg-[#F7F3ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
                   {q}
                 </button>
@@ -748,24 +850,32 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
             </div>
           )}
 
-          {/* Composer */}
-          <form onSubmit={e => { e.preventDefault(); send(input); }} className="border-t border-[#eee5d8] bg-white px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
+          {/* Composer: text, or a WhatsApp-style voice message */}
+          <form onSubmit={e => { e.preventDefault(); void send(input); }} className="border-t border-[#eee5d8] bg-white px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">
+            {recorder.state === 'recording' || recorder.state === 'preview' || recorder.state === 'starting' ? (
+              <RecorderBar state={recorder.state} elapsed={recorder.elapsed} live={recorder.live} clip={recorder.clip} maxSeconds={recorder.maxSeconds} t={vt}
+                onStop={() => void recorder.stop()} onCancel={recorder.cancel} onSend={() => void sendRecording()} />
+            ) : (
             <div className="flex items-end gap-2">
               <label htmlFor="globa-input" className="sr-only">{t.placeholder}</label>
-              <textarea id="globa-input" ref={inputRef} value={voice.listening ? voice.interim : input} rows={1} maxLength={500} dir="auto" readOnly={voice.listening}
+              <textarea id="globa-input" ref={inputRef} value={input} rows={1} maxLength={500} dir="auto"
                 onChange={e => setInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}
-                placeholder={voice.listening ? t.stListening : t.placeholder}
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(input); } }}
+                placeholder={t.placeholder}
                 className="max-h-28 min-h-[44px] min-w-0 flex-1 resize-none rounded-2xl border border-[#e8dfd1] bg-[#FBF8F3] px-3.5 py-2.5 text-[16px] leading-snug text-[#4a3c31] placeholder:text-[#a3968a] focus:border-[#B89455] focus:outline-none focus:ring-2 focus:ring-[#B89455]/25 sm:text-[14px]" />
-              <button type="button" onClick={micToggle} aria-pressed={voice.listening} aria-label={voice.listening ? t.micStop : t.mic} title={voice.listening ? t.micStop : t.mic}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F6F3C] ${voice.listening ? 'border-[#a0522d] bg-[#a0522d] text-white motion-safe:animate-pulse' : 'border-[#e3d4bc] bg-white text-[#8F6F3C] hover:border-[#B89455]'}`}>
-                {voice.listening ? <MicOff size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
-              </button>
-              <button type="submit" disabled={!input.trim() || loading} aria-label={t.send}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#59483B] text-white transition hover:bg-[#4a3c31] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
-                <Send size={17} className={isRtl ? '-scale-x-100' : ''} aria-hidden="true" />
-              </button>
+              {input.trim() ? (
+                <button type="submit" aria-label={t.send}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#59483B] text-white transition hover:bg-[#4a3c31] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
+                  <Send size={17} className={isRtl ? '-scale-x-100' : ''} aria-hidden="true" />
+                </button>
+              ) : (
+                <button type="button" onClick={() => withMic('record', startRecording)} aria-label={vt.record} title={vt.record}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#8F6F3C] text-white shadow-[0_4px_12px_rgba(143,111,60,.3)] transition hover:bg-[#7c5f33] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8F6F3C]">
+                  <Mic size={18} aria-hidden="true" />
+                </button>
+              )}
             </div>
+            )}
             <div className="mt-1.5 flex justify-center">
               <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#7d6c5e] hover:text-[#1d7a46]">
                 <WhatsAppIcon className="h-3.5 w-3.5" />{t.whatsapp}
@@ -774,6 +884,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
           </form>
         </section>
       )}
+      {callOverlay}
     </div>
   );
 }

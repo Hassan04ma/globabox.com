@@ -14,6 +14,9 @@
 | `ASSISTANT_AI_DAILY_LIMIT` | `120` | Nombre max d'appels IA par jour UTC (compteur D1 `assistant_usage`). Calibré pour rester dans l'allocation gratuite quotidienne de Workers AI. `0` = IA coupée. |
 | `ASSISTANT_AI_ENABLED` | (activé) | `false` pour forcer le mode catalogue. |
 | `ASSISTANT_AI_MODEL` | llama-4-scout | Autre modèle `@cf/...` si besoin. |
+| `ASSISTANT_STT_DAILY_LIMIT` | `100` | Transcriptions vocales max par jour UTC (compteur D1 `assistant_usage`, clé `stt:<date>`). `0` = transcription serveur coupée (repli sur le navigateur). |
+| `ASSISTANT_STT_ENABLED` | (activé) | `false` pour couper la transcription serveur. |
+| `ASSISTANT_STT_MODEL` | whisper-large-v3-turbo | Modèle Workers AI de transcription. |
 
 Changer de fournisseur (ex. Gemini via un secret serveur) = ajouter une classe `AiProvider` dans `cloudflare/assistant/provider.ts` ; aucune clé n'est exposée au navigateur.
 
@@ -33,11 +36,25 @@ Changer de fournisseur (ex. Gemini via un secret serveur) = ajouter une classe `
 - Version statique automatique : « réduire les animations », économiseur de données, appareils ≤ 2 cœurs ou ≤ 2 Go de mémoire.
 
 ## Voix
-- APIs vocales intégrées au navigateur (gratuites, aucun service payant) : reconnaissance vocale (Chrome, Edge, Safari) et synthèse vocale (`src/components/globa/useGlobaVoice.ts`).
-- Le micro ne démarre qu'après un clic, avec un avis la première fois ; l'audio est traité par le fournisseur du navigateur, GLOBABOX ne l'enregistre pas. Aucun son automatique à l'arrivée.
-- Voix féminine choisie parmi celles de l'appareil, en priorité `ar-MA` (ex. « Mouna » sur Edge). La Darija dépend des voix disponibles : sans voix marocaine, une voix arabe standard est utilisée.
-- Interruption (le micro coupe la voix), bouton stop, sourdine mémorisée, transcription écrite de chaque réponse, bouton « Écouter » par message.
-- Option future si besoin : reconnaissance via Workers AI (Whisper) pour Firefox — non activée.
+### Messages vocaux (style WhatsApp)
+- Bouton micro du champ de saisie (visible quand le champ est vide) → enregistrement réel `MediaRecorder` (Opus/WebM sur Chrome/Edge/Android, AAC/MP4 sur Safari/iPhone), onde animée, durée, maximum 45 s.
+- Actions : arrêter (aperçu avec lecture), supprimer, envoyer (aussi directement pendant l'enregistrement).
+- Le message apparaît avec son lecteur ; la transcription s'affiche dessous, puis GLOBA répond par écrit et à voix haute. En cas d'échec : message clair + bouton « Réessayer » (le clip reste en mémoire).
+- Fichiers : `useVoiceRecorder.ts`, `VoicePieces.tsx`.
+
+### Appel vocal en direct (style ChatGPT)
+- Bouton téléphone dans l'en-tête → écran plein écran avec GLOBA animée, statut en temps réel (écoute, vous entends, transcription, réflexion, parle), sous-titres, choix de langue (Auto / Darija / FR / EN).
+- Mains libres : détection de la parole et du silence (~0,95 s) sur le niveau réel du micro, transcription, réponse, synthèse vocale, puis réécoute automatique.
+- Interruption : toucher GLOBA ou « Interrompre » partout ; interruption à la voix sur ordinateur (seuil adaptatif au-dessus de l'écho de la voix de GLOBA). Désactivée sur mobile pour éviter que GLOBA se coupe elle-même via le haut-parleur.
+- Anti-écho : GLOBA n'enregistre jamais pendant qu'elle parle (semi-duplex), annulation d'écho du navigateur, 0,3 s de garde après sa voix.
+- Commandes : micro (coupe réellement le micro), haut-parleur (réponses écrites seulement), raccrocher, réduire (barre compacte ; automatique quand GLOBA ouvre une page).
+- Fichiers : `useLiveCall.ts`, `GlobaCall.tsx`.
+
+### Reconnaissance et synthèse
+- Transcription principale : `POST /api/assistant/transcribe` → Workers AI `@cf/openai/whisper-large-v3-turbo` (≈ 0,0005 $/minute d'audio, ≈ 47 neurons/min). Audio traité en mémoire uniquement, jamais stocké ; filtre des « hallucinations » Whisper sur le silence ; plafond quotidien ; 10 requêtes/min/IP.
+- Repli automatique dans l'appel : reconnaissance du navigateur (`SpeechRecognition`) si la transcription serveur est indisponible ou au plafond, et inversement.
+- Synthèse : `speechSynthesis` du navigateur (gratuit), voix féminine, `ar-MA` en priorité. Workers AI n'a pas de voix arabe/darija (MeloTTS déprécié, Aura-2 anglais/espagnol seulement) ; aucun service TTS payant n'est activé. Sans voix arabe sur l'appareil, GLOBA répond par écrit et le signale.
+- Confidentialité : avis avant la première utilisation du micro ; micro libéré à l'arrêt, à la suppression, en sourdine, au raccrochage, à la fermeture, quand la page est masquée ; aucun son automatique à l'arrivée sur le site.
 
 ## Navigation et actions
 - Le serveur renvoie des actions sur liste blanche : `navigate` (accueil, catégorie, catalogue filtré par prix, nouveautés, article, panier, finalisation, suivi, page retours) et `cart_add` / `cart_update` / `cart_remove`.

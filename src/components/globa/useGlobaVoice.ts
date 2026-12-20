@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * Voice for GLOBA using the browser's built-in Web Speech APIs (no paid service):
- * - speech-to-text: SpeechRecognition (Chrome/Edge/Safari; the browser vendor processes the audio);
- * - text-to-speech: speechSynthesis with the best available female voice for the language.
- * The microphone only starts after an explicit tap; nothing is recorded or stored by GLOBABOX.
+ * GLOBA's spoken voice: the browser's built-in speechSynthesis (free, on-device or vendor voices),
+ * with the best available female voice for the language. Workers AI has no Arabic/Darija
+ * text-to-speech model, so no paid TTS service is used.
+ * Speech-to-text lives in useLiveCall / useVoiceRecorder (server Whisper + browser fallback).
  */
 
 export type VoiceLang = 'ar-MA' | 'fr-FR' | 'en-US';
 
-type SR = {
+export type SR = {
   lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
   start(): void; stop(): void; abort(): void;
   onresult: ((e: any) => void) | null; onerror: ((e: any) => void) | null; onend: (() => void) | null; onstart: (() => void) | null;
 };
 
-const getRecognition = (): (new () => SR) | null => {
+export const getRecognition = (): (new () => SR) | null => {
   if (typeof window === 'undefined') return null;
   const w = window as any;
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
@@ -63,19 +63,17 @@ function chunks(text: string): string[] {
   return out;
 }
 
+export type SpeakResult = 'done' | 'interrupted' | 'unavailable';
+
 export function useGlobaVoice() {
-  const Recognition = getRecognition();
-  const canListen = !!Recognition;
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-  const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [interim, setInterim] = useState('');
   const [wordTick, setWordTick] = useState(0);
-  const [error, setError] = useState<'denied' | 'no-speech' | 'network' | 'unsupported' | null>(null);
   const [muted, setMutedState] = useState<boolean>(() => { try { return localStorage.getItem('globa_voice_muted') === '1'; } catch { return false; } });
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const recRef = useRef<SR | null>(null);
   const speakId = useRef(0);
+  const pending = useRef<((r: SpeakResult) => void) | null>(null);
+  const watchdog = useRef<number | null>(null);
 
   useEffect(() => {
     if (!canSpeak) return;
@@ -84,13 +82,18 @@ export function useGlobaVoice() {
     window.speechSynthesis.addEventListener?.('voiceschanged', load);
     return () => { window.speechSynthesis.removeEventListener?.('voiceschanged', load); window.speechSynthesis.cancel(); };
   }, [canSpeak]);
-  useEffect(() => () => { try { recRef.current?.abort(); } catch { /* */ } }, []);
+
+  const settle = useCallback((r: SpeakResult) => {
+    if (watchdog.current) { window.clearTimeout(watchdog.current); watchdog.current = null; }
+    const p = pending.current; pending.current = null; p?.(r);
+  }, []);
 
   const stopSpeaking = useCallback(() => {
     speakId.current += 1;
     if (canSpeak) window.speechSynthesis.cancel();
     setSpeaking(false);
-  }, [canSpeak]);
+    settle('interrupted');
+  }, [canSpeak, settle]);
 
   const setMuted = useCallback((m: boolean) => {
     setMutedState(m);
@@ -98,58 +101,49 @@ export function useGlobaVoice() {
     if (m) stopSpeaking();
   }, [stopSpeaking]);
 
-  const speak = useCallback((text: string, lang: VoiceLang, opts: { force?: boolean } = {}) => {
-    if (!canSpeak || (muted && !opts.force)) return false;
+  /** Safari/iOS only allow speech after a tap: call this synchronously in the tap handler. */
+  const unlock = useCallback(() => {
+    if (!canSpeak) return;
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch { /* */ }
+  }, [canSpeak]);
+
+  const allVoices = useCallback(() => (voices.length ? voices : (canSpeak ? window.speechSynthesis.getVoices() : [])), [voices, canSpeak]);
+  const hasVoiceFor = useCallback((lang: VoiceLang) => !!pickVoice(allVoices(), lang), [allVoices]);
+
+  /** Speaks and resolves when finished ('done'), stopped ('interrupted') or impossible ('unavailable'). */
+  const speakAsync = useCallback((text: string, lang: VoiceLang, opts: { force?: boolean } = {}): Promise<SpeakResult> => {
+    if (!canSpeak || (muted && !opts.force)) return Promise.resolve('unavailable');
     const clean = speakableText(text);
-    if (!clean) return false;
+    if (!clean) return Promise.resolve('unavailable');
+    const voice = pickVoice(allVoices(), lang);
+    // Without an Arabic voice the browser would read Arabic letters with a French/English voice: skip instead.
+    if (!voice && lang === 'ar-MA') return Promise.resolve('unavailable');
     window.speechSynthesis.cancel();
+    settle('interrupted');
     const id = ++speakId.current;
-    const voice = pickVoice(voices.length ? voices : window.speechSynthesis.getVoices(), lang);
     const parts = chunks(clean);
-    parts.forEach((part, i) => {
-      const u = new SpeechSynthesisUtterance(part);
-      u.lang = voice?.lang || lang; if (voice) u.voice = voice;
-      u.rate = lang === 'ar-MA' ? 0.95 : 1; u.pitch = 1.05;
-      u.onstart = () => { if (id === speakId.current) setSpeaking(true); };
-      u.onboundary = () => { if (id === speakId.current) setWordTick(t => t + 1); };
-      const done = () => { if (id === speakId.current && i === parts.length - 1) setSpeaking(false); };
-      u.onend = done; u.onerror = done;
-      window.speechSynthesis.speak(u);
+    return new Promise<SpeakResult>(resolve => {
+      pending.current = resolve;
+      // Some browsers never fire `end`: resolve after a generous estimate of the speaking time.
+      watchdog.current = window.setTimeout(() => { if (id === speakId.current) { setSpeaking(false); settle('done'); } }, 4000 + clean.length * 95);
+      parts.forEach((part, i) => {
+        const u = new SpeechSynthesisUtterance(part);
+        u.lang = voice?.lang || lang; if (voice) u.voice = voice;
+        u.rate = lang === 'ar-MA' ? 0.95 : 1; u.pitch = 1.05;
+        u.onstart = () => { if (id === speakId.current) setSpeaking(true); };
+        u.onboundary = () => { if (id === speakId.current) setWordTick(t => t + 1); };
+        const done = (ev?: Event) => {
+          if (id !== speakId.current) return;
+          const failed = (ev as SpeechSynthesisErrorEvent | undefined)?.type === 'error' && !['interrupted', 'canceled'].includes((ev as SpeechSynthesisErrorEvent).error);
+          if (i === parts.length - 1 || failed) { setSpeaking(false); settle(failed && i === 0 ? 'unavailable' : 'done'); }
+        };
+        u.onend = done; u.onerror = done;
+        window.speechSynthesis.speak(u);
+      });
     });
-    return true;
-  }, [canSpeak, muted, voices]);
+  }, [canSpeak, muted, allVoices, settle]);
 
-  /** Starts listening once; resolves the final transcript through onFinal. Explicit user gesture only. */
-  const listen = useCallback((lang: VoiceLang, onFinal: (text: string) => void) => {
-    if (!Recognition) { setError('unsupported'); return; }
-    stopSpeaking(); // voice interruption: the customer takes the floor
-    try { recRef.current?.abort(); } catch { /* */ }
-    const rec = new Recognition();
-    rec.lang = lang; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    let finalText = '';
-    rec.onstart = () => { setListening(true); setError(null); setInterim(''); };
-    rec.onresult = (e: any) => {
-      let partial = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) finalText += r[0].transcript; else partial += r[0].transcript;
-      }
-      setInterim((finalText + ' ' + partial).trim());
-    };
-    rec.onerror = (e: any) => {
-      const code = e?.error;
-      setError(code === 'not-allowed' || code === 'service-not-allowed' ? 'denied' : code === 'no-speech' ? 'no-speech' : code === 'network' ? 'network' : null);
-    };
-    rec.onend = () => {
-      setListening(false); setInterim('');
-      const t = finalText.trim();
-      if (t) onFinal(t);
-    };
-    recRef.current = rec;
-    try { rec.start(); } catch { setListening(false); }
-  }, [Recognition, stopSpeaking]);
+  const speak = useCallback((text: string, lang: VoiceLang, opts: { force?: boolean } = {}) => { void speakAsync(text, lang, opts); }, [speakAsync]);
 
-  const stopListening = useCallback(() => { try { recRef.current?.stop(); } catch { /* */ } }, []);
-
-  return { canListen, canSpeak, listening, speaking, interim, wordTick, error, muted, setMuted, speak, stopSpeaking, listen, stopListening, voices };
+  return { canSpeak, speaking, wordTick, muted, setMuted, speak, speakAsync, stopSpeaking, unlock, hasVoiceFor, voices };
 }

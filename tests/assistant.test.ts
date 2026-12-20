@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { detectLanguage, normalize } from '../cloudflare/assistant/text';
 import { parseMessage } from '../cloudflare/assistant/intent';
 import { handleAssistant, parseAssistantRequest, type AssistantDeps } from '../cloudflare/assistant/handler';
+import { cleanTranscript } from '../cloudflare/assistant/stt';
 import { parseAiReply, AiProviderError, type AiProvider, type ChatMessage } from '../cloudflare/assistant/provider';
 import worker from '../cloudflare/worker';
 
@@ -247,9 +248,33 @@ assert.equal(parseMessage('avec quoi porter ce sac ?').topic, 'outfit');
   assert.equal(data.mode, 'catalog'); assert.equal(data.language, 'darija_latin');
   assert.deepEqual(data.products.map((p: any) => p.id).sort(), ['sac-bandouliere-noir', 'sac-mini-noir']);
   const status: any = await (await worker.fetch(new Request('https://x.test/api/assistant/status'), env)).json();
-  assert.deepEqual(status, { ai: false, mode: 'catalog', provider: null });
+  assert.deepEqual(status, { ai: false, mode: 'catalog', provider: null, stt: false });
   const limited = await worker.fetch(new Request('https://x.test/api/assistant', { method: 'POST', body: '{"message":"hi"}' }),
     { ...env, CHECKOUT_RATE_LIMITER: { limit: async () => ({ success: false }) } });
   assert.equal(limited.status, 429);
+
+  // ---- Speech-to-text route ----
+  assert.equal(cleanTranscript('Thank you.'), '');
+  assert.equal(cleanTranscript('ترجمة نانسي قنقر'), '');
+  assert.equal(cleanTranscript('Sous-titres réalisés par la communauté d\'Amara.org'), '');
+  assert.equal(cleanTranscript('بغيت بغيت بغيت بغيت بغيت بغيت'), '');
+  assert.equal(cleanTranscript(' بغيت شي ساك كحل '), 'بغيت شي ساك كحل');
+  const audio = new Uint8Array(4000).fill(7);
+  const noAi = await worker.fetch(new Request('https://x.test/api/assistant/transcribe', { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: audio }), env);
+  assert.equal(noAi.status, 503);
+  const sttCounter = { n: 0 };
+  const quotaDb: any = { prepare(sql: string) { return { bind() { return this; },
+    async run() { if (sql.startsWith('INSERT INTO assistant_usage (day, ai_calls) VALUES (?, 1)')) { sttCounter.n++; return { meta: { changes: sttCounter.n <= 2 ? 1 : 0 } }; } return { success: true, meta: { changes: 0 } }; },
+    async first() { return { ai_calls: sttCounter.n }; }, async all() { return { results: [] }; } }; } };
+  const seen: any[] = [];
+  const sttEnv: any = { ...env, DB: quotaDb, ASSISTANT_STT_DAILY_LIMIT: '2', AI: { async run(model: string, input: any) { seen.push({ model, input }); return { text: ' Bghit chi sac  ', transcription_info: { language: 'ar', duration: 2.4, duration_after_vad: 1.9 } }; } } };
+  const post = (body: Uint8Array, type = 'audio/webm;codecs=opus', q = '?lang=ar') => worker.fetch(new Request('https://x.test/api/assistant/transcribe' + q, { method: 'POST', headers: { 'content-type': type }, body }), sttEnv);
+  const ok1: any = await (await post(audio)).json();
+  assert.deepEqual(ok1, { text: 'Bghit chi sac', empty: false, language: 'ar', duration: 2.4 });
+  assert.equal(seen[0].model, '@cf/openai/whisper-large-v3-turbo'); assert.equal(seen[0].input.language, 'ar'); assert.equal(typeof seen[0].input.audio, 'string');
+  assert.equal((await post(audio, 'text/plain')).status, 415);
+  assert.equal((await post(new Uint8Array(1_600_000))).status, 413);
+  await post(audio, 'audio/mp4', '?lang=xx'); assert.equal(seen[1].input.language, undefined, 'unknown language hints are dropped');
+  assert.equal((await post(audio)).status, 429, 'daily STT cap enforced');
   console.log('assistant tests passed');
 })().catch(err => { console.error(err); process.exit(1); });
