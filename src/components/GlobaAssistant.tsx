@@ -321,7 +321,8 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const [sttOk, setSttOk] = useState(true);
   const [callOpen, setCallOpen] = useState(false);
   const [callCompact, setCallCompact] = useState(false);
-  const [callLang, setCallLang] = useState<CallLang>('auto');
+  // Whisper's automatic detection can mistake Darija for another language: Arabic UI → Arabic hint by default.
+  const [callLang, setCallLang] = useState<CallLang>(() => (language === 'ar' ? 'ar' : 'auto'));
   const [callError, setCallError] = useState('');
   const clips = useRef(new Map<string, Clip>());
   const [messages, setMessages] = useState<Msg[]>([]);
