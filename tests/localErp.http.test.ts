@@ -122,4 +122,68 @@ const track = async (reference: string, phone: string) => ((await (await f('/api
   console.log('phase 2 shipping: ok');
 }
 
+// ================= PHASE 3: COD & finances =================
+{
+  assert.equal((await TRK.get('/api/admin/finance/summary')).status, 403, 'tracking agent has no finance access');
+  assert.equal((await CONF.get('/api/admin/cod/outstanding')).status, 403);
+  assert.equal((await ACC.send('/api/admin/expenses', 'POST', { date: '2026-01-01', category: 'bribes', amount: 5 })).status, 400, 'unknown category');
+  assert.equal((await ACC.send('/api/admin/expenses', 'POST', { date: '2026-01-01', category: 'other', amount: -5 })).status, 400, 'negative amount');
+  assert.equal((await TRK.send('/api/admin/expenses', 'POST', { date: '2026-01-01', category: 'other', amount: 5 })).status, 403);
+  const day = new Date().toISOString().slice(0, 10);
+  const addExp = async (b: any) => { const r = await ACC.send('/api/admin/expenses', 'POST', { date: day, ...b }); assert.equal(r.status, 201, await r.clone().text()); return ((await r.json()) as any).expense; };
+  await addExp({ category: 'advertising', channel: 'facebook', amount: 100, description: 'Campagne sabots' });
+  const pack = await addExp({ category: 'packaging', amount: 20, description: '=HYPERLINK("http://evil")' });
+  await addExp({ category: 'stock_purchase', amount: 500, description: 'Achat 5 sacs' });
+
+  // Cost snapshot: changing the purchase price after confirmation does not rewrite past profit
+  assert.equal((await O.send('/api/products/erp-bag', 'PUT', { ...product('erp-bag', 300, 200), isActive: true })).status, 200);
+  let sum: any = await ACC.json('/api/admin/finance/summary');
+  assert.equal(sum.revenue.delivered, 335, 'one delivered order: 300 + 35 delivery');
+  assert.equal(sum.costs.goods, 120, 'unit cost snapshotted at confirmation (120, not the new 200)');
+  assert.equal(sum.costs.itemsWithoutCost, 0);
+  assert.equal(sum.costs.deliveryEstimated, 33.35, 'estimate = carrier fee 30 + 1% COD commission');
+  assert.equal(sum.costs.deliveryActual, 0);
+  assert.equal(sum.profit.gross, 181.65);
+  assert.equal(sum.costs.operatingExpenses, 120, 'ads + packaging; stock purchase excluded from profit');
+  assert.equal(sum.costs.stockPurchases, 500);
+  assert.equal(sum.profit.net, 61.65);
+  assert.equal(sum.advertising.roas, 3.35); assert.equal(sum.advertising.byChannel.facebook, 100);
+  assert.equal(sum.cod.outstanding, 335); assert.equal(sum.cod.outstandingParcels, 1);
+  assert.ok(sum.topProducts.some((p: any) => p.id === 'erp-bag' && p.quantity === 1));
+  assert.ok(!JSON.stringify(sum).includes('0655555555'), 'no customer phone numbers in finance summary');
+
+  // COD statement import: preview only, nothing written
+  const csvText = 'N° suivi;Montant encaissé;Frais\nOZ123456;330,00;33\nNOPE999;10;0\n';
+  let pv: any = await (await ACC.send('/api/admin/cod/import', 'POST', { carrierId: 'ozon-express', csv: csvText })).json();
+  assert.equal(pv.preview, true); assert.equal(pv.totals.parcels, 1); assert.equal(pv.matched[0].difference, -5, 'discrepancy detected (330 vs 335)');
+  assert.equal(pv.problems[0].problem, 'not_found');
+  assert.equal((await ACC.json('/api/admin/cod/outstanding')).outstanding, 335, 'preview writes nothing');
+  // All-or-nothing settlement
+  let r = await ACC.send('/api/admin/cod/settlements', 'POST', { carrierId: 'ozon-express', receivedAt: day, lines: [{ trackingNumber: 'OZ123456', collected: 330, fee: 33 }, { trackingNumber: 'NOPE999', collected: 10, fee: 0 }] });
+  assert.equal(r.status, 409); assert.equal((await ACC.json('/api/admin/cod/outstanding')).outstanding, 335, 'nothing settled when a line fails');
+  assert.equal((await ACC.send('/api/admin/cod/settlements', 'POST', { carrierId: 'amana', receivedAt: day, lines: [{ trackingNumber: 'OZ123456', collected: 330, fee: 33 }] })).status, 409, 'parcel of another carrier');
+  r = await ACC.send('/api/admin/cod/settlements', 'POST', { carrierId: 'ozon-express', receivedAt: day, reference: 'VIR-0001', lines: [{ trackingNumber: 'OZ123456', collected: 330, fee: 33 }] });
+  assert.equal(r.status, 201, await r.clone().text());
+  const st: any = await r.json(); assert.equal(st.net, 297); assert.equal(st.discrepancies, 1);
+  assert.equal((await ACC.send('/api/admin/cod/settlements', 'POST', { carrierId: 'ozon-express', receivedAt: day, lines: [{ trackingNumber: 'OZ123456', collected: 330, fee: 33 }] })).status, 409, 'cannot settle twice');
+  const out: any = await ACC.json('/api/admin/cod/outstanding'); assert.equal(out.outstanding, 0);
+  sum = await ACC.json('/api/admin/finance/summary');
+  assert.equal(sum.costs.deliveryActual, 33); assert.equal(sum.costs.deliveryEstimated, 0); assert.equal(sum.profit.gross, 182, 'actual carrier fee replaces the estimate');
+  assert.equal(sum.cod.settledInPeriod.net, 297);
+  const detail: any = await ACC.json(`/api/admin/cod/settlements/${st.id}`); assert.equal(detail.lines[0].collected_amount, 330);
+
+  // Exports: CSV, injection-safe, permission-checked
+  const ex = await ACC.get('/api/admin/finance/export?type=expenses');
+  assert.equal(ex.status, 200); assert.match(ex.headers.get('content-type') || '', /text\/csv/);
+  const exText = await ex.text(); assert.ok(exText.includes(`"'=HYPERLINK`), 'formula neutralised'); assert.ok(exText.includes('Campagne sabots'));
+  assert.ok((await (await ACC.get('/api/admin/finance/export?type=orders')).text()).includes('Coût marchandises'));
+  assert.equal((await TRK.get('/api/admin/finance/export?type=expenses')).status, 403);
+  // Deleting an expense updates the report
+  assert.equal((await ACC.send(`/api/admin/expenses/${pack.id}`, 'DELETE')).status, 200);
+  sum = await ACC.json('/api/admin/finance/summary'); assert.equal(sum.costs.operatingExpenses, 100);
+  const audit: any = await O.json('/api/admin/audit?limit=200');
+  for (const a of ['expense.created', 'expense.deleted', 'cod.settlement_created', 'finance.exported']) assert.ok(JSON.stringify(audit).includes(a), a + ' audited');
+  console.log('phase 3 finance: ok');
+}
+
 console.log('ERP local test: all assertions passed');
