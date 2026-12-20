@@ -17,6 +17,10 @@
 | `ASSISTANT_STT_DAILY_LIMIT` | `100` | Transcriptions vocales max par jour UTC (compteur D1 `assistant_usage`, clé `stt:<date>`). `0` = transcription serveur coupée (repli sur le navigateur). |
 | `ASSISTANT_STT_ENABLED` | (activé) | `false` pour couper la transcription serveur. |
 | `ASSISTANT_STT_MODEL` | whisper-large-v3-turbo | Modèle Workers AI de transcription. |
+| `AZURE_SPEECH_KEY` (secret) | — | Clé Azure AI Speech. Sans elle, la voix serveur reste désactivée (voix du navigateur). |
+| `AZURE_SPEECH_REGION` (secret) | — | Région de la ressource Azure Speech (ex. `westeurope`). |
+| `ASSISTANT_TTS_DAILY_CHARS` | `15000` | Caractères de synthèse vocale max par jour UTC (≈ 450 000/mois, sous le gratuit Azure F0 de 500 000). `0` = voix serveur coupée. |
+| `ASSISTANT_TTS_VOICE_AR` / `_FR` / `_EN` | Mouna (ar-MA) / Denise (fr-FR) / Jenny (en-US) | Voix neuronales Azure. |
 
 Changer de fournisseur (ex. Gemini via un secret serveur) = ajouter une classe `AiProvider` dans `cloudflare/assistant/provider.ts` ; aucune clé n'est exposée au navigateur.
 
@@ -53,7 +57,10 @@ Changer de fournisseur (ex. Gemini via un secret serveur) = ajouter une classe `
 ### Reconnaissance et synthèse
 - Transcription principale : `POST /api/assistant/transcribe` → Workers AI `@cf/openai/whisper-large-v3-turbo` (≈ 0,0005 $/minute d'audio, ≈ 47 neurons/min). Audio traité en mémoire uniquement, jamais stocké ; filtre des « hallucinations » Whisper sur le silence ; plafond quotidien ; 10 requêtes/min/IP.
 - Repli automatique dans l'appel : reconnaissance du navigateur (`SpeechRecognition`) si la transcription serveur est indisponible ou au plafond, et inversement.
-- Synthèse : `speechSynthesis` du navigateur (gratuit), voix féminine, `ar-MA` en priorité. Workers AI n'a pas de voix arabe/darija (MeloTTS déprécié, Aura-2 anglais/espagnol seulement) ; aucun service TTS payant n'est activé. Sans voix arabe sur l'appareil, GLOBA répond par écrit et le signale.
+- Synthèse serveur : `POST /api/assistant/tts` → Azure AI Speech, voix féminine marocaine `ar-MA-MounaNeural` (darija/arabe), `fr-FR-DeniseNeural`, `en-US-JennyNeural`. MP3 généré à la volée, jamais stocké ; clé uniquement dans les secrets du Worker ; plafond quotidien de caractères ; 10 requêtes/min/IP. Les réponses longues sont découpées et la phrase suivante est préchargée pendant la lecture.
+- Bouche synchronisée : l'enveloppe de volume du MP3 est décodée dans le navigateur et la bouche suit le volume réel de l'audio en lecture (ouverte / mi-ouverte / fermée / repos). Ce n'est pas un lip-sync phonétique.
+- Repli : si la voix serveur n'est pas configurée ou échoue, `speechSynthesis` du navigateur (voix féminine locale, `ar-MA` en priorité). Sans voix serveur ni voix arabe locale, GLOBA répond par écrit et le signale.
+- Activer la voix serveur : créer une ressource « Speech » Azure (niveau gratuit F0), puis dans Cloudflare → Worker globabox-com → Settings → Variables and Secrets, ajouter les deux **secrets** `AZURE_SPEECH_KEY` et `AZURE_SPEECH_REGION` (des secrets, pour qu'ils survivent aux déploiements automatiques). `/api/assistant/status` renvoie alors `tts: true`.
 - Confidentialité : avis avant la première utilisation du micro ; micro libéré à l'arrêt, à la suppression, en sourdine, au raccrochage, à la fermeture, quand la page est masquée ; aucun son automatique à l'arrivée sur le site.
 
 ## Navigation et actions

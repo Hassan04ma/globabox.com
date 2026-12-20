@@ -375,9 +375,9 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const refreshStatus = useCallback(() => {
     fetch('/api/assistant/status', { headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
-      .then((d: { ai?: boolean; stt?: boolean }) => { setStatus(d.ai ? 'ai' : 'catalog'); setSttOk(d.stt !== false); })
+      .then((d: { ai?: boolean; stt?: boolean; tts?: boolean }) => { setStatus(d.ai ? 'ai' : 'catalog'); setSttOk(d.stt !== false); voice.setServerVoice(d.tts === true); })
       .catch(() => setStatus('offline'));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const welcome = useCallback((): Msg => {
     const name = selectedProduct ? (selectedProduct.name[language] || selectedProduct.name.fr) : '';
@@ -662,7 +662,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const launcherDisc = isMobile ? 62 : 82;
 
   const callOverlay = callOpen ? (
-    <GlobaCall call={call} t={vt} rtl={isRtl} lite={lite} wordTick={voice.wordTick} compact={callCompact || !!hidden} onCompact={setCallCompact}
+    <GlobaCall call={call} t={vt} rtl={isRtl} lite={lite} wordTick={voice.wordTick} level={voice.level} compact={callCompact || !!hidden} onCompact={setCallCompact}
       lang={callLang} onLang={setCallLang} errorText={callError} />
   ) : null;
   // Behind the cart / checkout / tracking only an ongoing call stays visible (as a compact bar).

@@ -3,6 +3,7 @@ import { handleAssistant, parseAssistantRequest, type AssistantDeps, type Assist
 import { WorkersAiProvider, DEFAULT_WORKERS_AI_MODEL, type AiProvider } from './provider';
 import type { CategoryInfo } from './catalog';
 import { sttAvailable, sttQuota } from './stt';
+import { ttsBudget, ttsDailyChars, ttsProvider, voiceFor } from './tts';
 
 export interface AssistantEnv {
   DB: D1Database;
@@ -65,7 +66,10 @@ export async function assistantStatus(env: AssistantEnv) {
   const ai = !!provider && remaining > 0;
   let stt = false;
   if (sttAvailable(env)) { try { stt = await sttQuota(env).remaining() > 0; } catch { stt = false; } }
-  return { ai, mode: ai ? 'ai' : 'catalog', provider: provider?.name ?? null, stt };
+  const tp = ttsProvider(env as any);
+  let tts = false;
+  if (tp) { try { tts = await ttsBudget(env.DB, ttsDailyChars(env as any)).remaining() > 0; } catch { tts = false; } }
+  return { ai, mode: ai ? 'ai' : 'catalog', provider: provider?.name ?? null, stt, tts, ...(tts ? { ttsVoice: voiceFor(env as any, 'ar').name } : {}) };
 }
 
 export async function assistantResponse(

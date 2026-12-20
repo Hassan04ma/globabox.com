@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * GLOBA's spoken voice: the browser's built-in speechSynthesis (free, on-device or vendor voices),
- * with the best available female voice for the language. Workers AI has no Arabic/Darija
- * text-to-speech model, so no paid TTS service is used.
+ * GLOBA's spoken voice.
+ * 1. Server voice (POST /api/assistant/tts → Azure neural voices, ar-MA-MounaNeural for Darija/Arabic)
+ *    when the server reports it as available: works on every device, no installed voice needed.
+ *    The mouth follows the real loudness envelope of the generated audio.
+ * 2. Fallback: the browser's speechSynthesis with the best local female voice.
  * Speech-to-text lives in useLiveCall / useVoiceRecorder (server Whisper + browser fallback).
  */
 
@@ -64,16 +66,59 @@ function chunks(text: string): string[] {
 }
 
 export type SpeakResult = 'done' | 'interrupted' | 'unavailable';
+type TtsLang = 'ar' | 'fr' | 'en';
+
+const SILENT_MP3 = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAACQAABCAARUVFRUVFRUVFRUVdXV1dXV1dXV1dXXR0dHR0dHR0dHR0i4uLi4uLi4uLi4uioqKioqKioqKiorq6urq6urq6urq60dHR0dHR0dHR0dHo6Ojo6Ojo6Ojo6P//////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQD8AAAAAAAAAQgDeb0IwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+const ENV_STEP = 0.04; // seconds per envelope value (25 values/s)
+
+const ttsLangOf = (lang: VoiceLang): TtsLang => (lang === 'ar-MA' ? 'ar' : lang === 'en-US' ? 'en' : 'fr');
+
+/** Loudness envelope (0..1, normalised to the clip's peak) decoded from the MP3 — drives the mouth. */
+async function envelopeOf(buf: ArrayBuffer): Promise<number[]> {
+  try {
+    const OAC = (window as any).OfflineAudioContext || (window as any).webkitOfflineAudioContext;
+    if (!OAC) return [];
+    const ctx = new OAC(1, 1, 24000);
+    const audio: AudioBuffer = await new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(buf.slice(0), res, rej);
+      if (p && typeof p.then === 'function') p.then(res, rej);
+    });
+    const data = audio.getChannelData(0);
+    const win = Math.max(1, Math.round(audio.sampleRate * ENV_STEP));
+    const out: number[] = [];
+    for (let i = 0; i < data.length; i += win) {
+      let sum = 0; const end = Math.min(data.length, i + win);
+      for (let j = i; j < end; j++) sum += data[j] * data[j];
+      out.push(Math.sqrt(sum / (end - i)));
+    }
+    const peak = Math.max(...out, 1e-4);
+    return out.map(v => Math.min(1, v / peak));
+  } catch { return []; }
+}
+
+/** Splits long replies into sentence groups (≤ 380 chars) so the first audio starts quickly. */
+function ttsChunks(text: string): string[] {
+  const parts = text.match(/[^.!?؟\n]+[.!?؟]?/g) || [text];
+  const out: string[] = []; let cur = '';
+  for (const p of parts) { if ((cur + p).length > 380 && cur) { out.push(cur.trim()); cur = p; } else cur += p; }
+  if (cur.trim()) out.push(cur.trim());
+  return out.filter(Boolean).slice(0, 4);
+}
 
 export function useGlobaVoice() {
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
   const [speaking, setSpeaking] = useState(false);
   const [wordTick, setWordTick] = useState(0);
+  const [level, setLevel] = useState<number | null>(null);
+  const [engine, setEngine] = useState<'server' | 'browser' | null>(null);
   const [muted, setMutedState] = useState<boolean>(() => { try { return localStorage.getItem('globa_voice_muted') === '1'; } catch { return false; } });
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const speakId = useRef(0);
   const pending = useRef<((r: SpeakResult) => void) | null>(null);
   const watchdog = useRef<number | null>(null);
+  const serverTts = useRef(false);
+  const audioEl = useRef<HTMLAudioElement | null>(null);
+  const fetchCtrl = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!canSpeak) return;
@@ -82,6 +127,17 @@ export function useGlobaVoice() {
     window.speechSynthesis.addEventListener?.('voiceschanged', load);
     return () => { window.speechSynthesis.removeEventListener?.('voiceschanged', load); window.speechSynthesis.cancel(); };
   }, [canSpeak]);
+  useEffect(() => () => { audioEl.current?.pause(); fetchCtrl.current?.abort(); }, []);
+
+  const audio = useCallback(() => {
+    if (!audioEl.current) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.setAttribute('playsinline', '');
+      audioEl.current = a;
+    }
+    return audioEl.current;
+  }, []);
 
   const settle = useCallback((r: SpeakResult) => {
     if (watchdog.current) { window.clearTimeout(watchdog.current); watchdog.current = null; }
@@ -90,8 +146,10 @@ export function useGlobaVoice() {
 
   const stopSpeaking = useCallback(() => {
     speakId.current += 1;
+    fetchCtrl.current?.abort(); fetchCtrl.current = null;
+    if (audioEl.current) { try { audioEl.current.pause(); } catch { /* */ } }
     if (canSpeak) window.speechSynthesis.cancel();
-    setSpeaking(false);
+    setSpeaking(false); setLevel(null);
     settle('interrupted');
   }, [canSpeak, settle]);
 
@@ -101,31 +159,84 @@ export function useGlobaVoice() {
     if (m) stopSpeaking();
   }, [stopSpeaking]);
 
-  /** Safari/iOS only allow speech after a tap: call this synchronously in the tap handler. */
+  /** Enables the server voice (from /api/assistant/status). */
+  const setServerVoice = useCallback((on: boolean) => { serverTts.current = on; }, []);
+
+  /** Safari/iOS only allow audio after a tap: call this synchronously in the tap handler. */
   const unlock = useCallback(() => {
+    try { const a = audio(); a.src = SILENT_MP3; a.muted = false; void a.play().catch(() => {}); } catch { /* */ }
     if (!canSpeak) return;
     try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch { /* */ }
-  }, [canSpeak]);
+  }, [audio, canSpeak]);
 
   const allVoices = useCallback(() => (voices.length ? voices : (canSpeak ? window.speechSynthesis.getVoices() : [])), [voices, canSpeak]);
-  const hasVoiceFor = useCallback((lang: VoiceLang) => !!pickVoice(allVoices(), lang), [allVoices]);
+  const hasVoiceFor = useCallback((lang: VoiceLang) => serverTts.current || !!pickVoice(allVoices(), lang), [allVoices]);
 
-  /** Speaks and resolves when finished ('done'), stopped ('interrupted') or impossible ('unavailable'). */
-  const speakAsync = useCallback((text: string, lang: VoiceLang, opts: { force?: boolean } = {}): Promise<SpeakResult> => {
-    if (!canSpeak || (muted && !opts.force)) return Promise.resolve('unavailable');
-    const clean = speakableText(text);
-    if (!clean) return Promise.resolve('unavailable');
+  /* ---------------- server voice ---------------- */
+
+  const fetchClip = useCallback(async (text: string, lang: TtsLang, signal: AbortSignal) => {
+    const res = await fetch('/api/assistant/tts', {
+      method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, lang }),
+    });
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('audio')) throw new Error('tts ' + res.status);
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength < 200) throw new Error('tts empty');
+    const env = await envelopeOf(buf);
+    return { url: URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' })), env };
+  }, []);
+
+  /** Plays the server voice; resolves 'failed' when the browser voice should be used instead. */
+  const speakServer = useCallback(async (clean: string, lang: VoiceLang, id: number): Promise<SpeakResult | 'failed'> => {
+    const parts = ttsChunks(clean);
+    const ctrl = new AbortController(); fetchCtrl.current = ctrl;
+    const tl = ttsLangOf(lang);
+    let next = fetchClip(parts[0], tl, ctrl.signal);
+    for (let i = 0; i < parts.length; i++) {
+      let clip: { url: string; env: number[] };
+      try { clip = await next; } catch {
+        if (id !== speakId.current) return 'interrupted';
+        return i === 0 ? 'failed' : 'done';
+      }
+      if (id !== speakId.current) { URL.revokeObjectURL(clip.url); return 'interrupted'; }
+      if (i + 1 < parts.length) { next = fetchClip(parts[i + 1], tl, ctrl.signal); next.catch(() => {}); }
+      const a = audio();
+      const result = await new Promise<'ended' | 'error' | 'blocked'>(resolve => {
+        let timer = 0;
+        const cleanup = () => { a.onended = null; a.onerror = null; a.onpause = null; window.clearInterval(timer); };
+        a.onended = () => { cleanup(); resolve('ended'); };
+        a.onerror = () => { cleanup(); resolve('error'); };
+        a.onpause = () => { if (id !== speakId.current) { cleanup(); resolve('ended'); } };
+        a.src = clip.url;
+        a.play().then(() => {
+          if (id !== speakId.current) { a.pause(); return; }
+          setSpeaking(true);
+          timer = window.setInterval(() => {
+            if (!clip.env.length) { setLevel(0.6 * Math.abs(Math.sin(a.currentTime * 11))); return; }
+            const k = Math.min(clip.env.length - 1, Math.floor(a.currentTime / ENV_STEP));
+            setLevel(clip.env[k]);
+          }, 40);
+        }).catch(err => { cleanup(); resolve((err as Error)?.name === 'NotAllowedError' ? 'blocked' : 'error'); });
+      });
+      URL.revokeObjectURL(clip.url);
+      if (id !== speakId.current) return 'interrupted';
+      if (result !== 'ended') { setLevel(null); return i === 0 ? 'failed' : 'done'; }
+    }
+    return 'done';
+  }, [audio, fetchClip]);
+
+  /* ---------------- speak (server first, browser fallback) ---------------- */
+
+  const speakBrowser = useCallback((clean: string, lang: VoiceLang, id: number): Promise<SpeakResult> => {
+    if (!canSpeak) return Promise.resolve('unavailable');
     const voice = pickVoice(allVoices(), lang);
     // Without an Arabic voice the browser would read Arabic letters with a French/English voice: skip instead.
     if (!voice && lang === 'ar-MA') return Promise.resolve('unavailable');
-    window.speechSynthesis.cancel();
-    settle('interrupted');
-    const id = ++speakId.current;
     const parts = chunks(clean);
     return new Promise<SpeakResult>(resolve => {
       pending.current = resolve;
-      // Some browsers never fire `end`: resolve after a generous estimate of the speaking time.
       watchdog.current = window.setTimeout(() => { if (id === speakId.current) { setSpeaking(false); settle('done'); } }, 4000 + clean.length * 95);
+      setEngine('browser');
       parts.forEach((part, i) => {
         const u = new SpeechSynthesisUtterance(part);
         u.lang = voice?.lang || lang; if (voice) u.voice = voice;
@@ -141,9 +252,30 @@ export function useGlobaVoice() {
         window.speechSynthesis.speak(u);
       });
     });
-  }, [canSpeak, muted, allVoices, settle]);
+  }, [canSpeak, allVoices, settle]);
+
+  /** Speaks and resolves when finished ('done'), stopped ('interrupted') or impossible ('unavailable'). */
+  const speakAsync = useCallback(async (text: string, lang: VoiceLang, opts: { force?: boolean } = {}): Promise<SpeakResult> => {
+    if (muted && !opts.force) return 'unavailable';
+    const clean = speakableText(text);
+    if (!clean) return 'unavailable';
+    // Stop whatever was playing, then take a new turn id.
+    fetchCtrl.current?.abort();
+    if (audioEl.current) { try { audioEl.current.pause(); } catch { /* */ } }
+    if (canSpeak) window.speechSynthesis.cancel();
+    settle('interrupted');
+    const id = ++speakId.current;
+    if (serverTts.current) {
+      setEngine('server');
+      const r = await speakServer(clean, lang, id);
+      if (id === speakId.current) { setSpeaking(false); setLevel(null); }
+      if (r !== 'failed') return r;
+      if (id !== speakId.current) return 'interrupted';
+    }
+    return speakBrowser(clean, lang, id);
+  }, [muted, canSpeak, settle, speakServer, speakBrowser]);
 
   const speak = useCallback((text: string, lang: VoiceLang, opts: { force?: boolean } = {}) => { void speakAsync(text, lang, opts); }, [speakAsync]);
 
-  return { canSpeak, speaking, wordTick, muted, setMuted, speak, speakAsync, stopSpeaking, unlock, hasVoiceFor, voices };
+  return { canSpeak: canSpeak || serverTts.current, speaking, wordTick, level, engine, muted, setMuted, speak, speakAsync, stopSpeaking, unlock, hasVoiceFor, setServerVoice, voices };
 }

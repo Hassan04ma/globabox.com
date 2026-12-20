@@ -6,8 +6,9 @@ import { isAdmin, handleAdminAuth } from './auth';
 import { quoteOrder } from './orderQuote';
 import { assistantResponse, assistantStatus } from './assistant';
 import { transcribeRequest, MAX_AUDIO_BYTES } from './assistant/stt';
+import { synthesize } from './assistant/tts';
 
-interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string }
+interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const MAX_JSON_BYTES = 64 * 1024;
 const readBody = async (request: Request) => {
@@ -156,13 +157,13 @@ export default {
     const url = new URL(request.url), path = url.pathname, method = request.method;
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     const reviewSubmission = method === 'POST' && path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5;
-    if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || path === '/api/assistant' || path === '/api/assistant/transcribe' || reviewSubmission)) {
+    if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || path === '/api/assistant' || path === '/api/assistant/transcribe' || path === '/api/assistant/tts' || reviewSubmission)) {
       const limiter = path === '/api/admin/login' ? env.ADMIN_RATE_LIMITER : env.CHECKOUT_RATE_LIMITER;
       // Fail closed for public write endpoints when the anti-abuse binding is missing.
       // The read-only assistant stays available (its AI usage is capped per day in D1).
       if (!limiter && !path.startsWith('/api/assistant')) return json({error:'Service temporarily unavailable'},503);
       const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-      const key = path === '/api/track-order' ? 'tracking:' + ip : reviewSubmission ? 'review:' + ip : path === '/api/assistant' ? 'assistant:' + ip : path === '/api/assistant/transcribe' ? 'stt:' + ip : ip;
+      const key = path === '/api/track-order' ? 'tracking:' + ip : reviewSubmission ? 'review:' + ip : path === '/api/assistant' ? 'assistant:' + ip : path === '/api/assistant/transcribe' ? 'stt:' + ip : path === '/api/assistant/tts' ? 'tts:' + ip : ip;
       const result = limiter ? await limiter.limit({key}) : {success:true};
       if (!result.success) return json({error:'Too many requests. Try again later.'},429);
     }
@@ -505,6 +506,8 @@ export default {
       if (path === '/api/products' && method === 'GET') return json(await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'));
       // GLOBA AI shopping assistant: reads the same live, published catalog as GET /api/products.
       if (path === '/api/assistant/status' && method === 'GET') return json(await assistantStatus(env));
+      // GLOBA's spoken voice (server TTS; the provider key never leaves the Worker).
+      if (path === '/api/assistant/tts' && method === 'POST') return synthesize(env, await readBody(request));
       // Speech-to-text fallback for GLOBA voice (audio processed in memory only, never stored).
       if (path === '/api/assistant/transcribe' && method === 'POST') {
         const r = await transcribeRequest(request, env, url.searchParams.get('lang'));

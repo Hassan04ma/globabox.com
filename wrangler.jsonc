@@ -5,7 +5,8 @@
   "vars": {
     "STORE_ACCEPTING_ORDERS": "true",
     "ASSISTANT_AI_DAILY_LIMIT": "120",
-    "ASSISTANT_STT_DAILY_LIMIT": "100"
+    "ASSISTANT_STT_DAILY_LIMIT": "100",
+    "ASSISTANT_TTS_DAILY_CHARS": "15000"
   },
   "compatibility_date": "2026-10-01",
   "assets": {
