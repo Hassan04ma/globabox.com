@@ -158,10 +158,11 @@ export default {
     if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || path === '/api/assistant' || reviewSubmission)) {
       const limiter = path === '/api/admin/login' ? env.ADMIN_RATE_LIMITER : env.CHECKOUT_RATE_LIMITER;
       // Fail closed for public write endpoints when the anti-abuse binding is missing.
-      if (!limiter) return json({error:'Service temporarily unavailable'},503);
+      // The read-only assistant stays available (its AI usage is capped per day in D1).
+      if (!limiter && path !== '/api/assistant') return json({error:'Service temporarily unavailable'},503);
       const ip = request.headers.get('cf-connecting-ip') || 'unknown';
       const key = path === '/api/track-order' ? 'tracking:' + ip : reviewSubmission ? 'review:' + ip : path === '/api/assistant' ? 'assistant:' + ip : ip;
-      const result = await limiter.limit({key});
+      const result = limiter ? await limiter.limit({key}) : {success:true};
       if (!result.success) return json({error:'Too many requests. Try again later.'},429);
     }
     // Image uploads use a separate 750 KB limit and never go through JSON parsing.
