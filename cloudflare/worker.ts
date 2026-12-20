@@ -1,4 +1,5 @@
 import { PRODUCTS, CATEGORIES } from '../src/data';
+import { MAX_VIDEO_BYTES, sanitizeProductVideos, sniffVideo, uploadedVideoKey, VIDEO_MIME_TYPES } from '../src/productVideos';
 import { STORE_DEPARTMENTS, isPublicStoreCategory, HIDDEN_LEGACY_CATEGORIES } from '../src/storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
@@ -8,7 +9,7 @@ import { assistantResponse, assistantStatus } from './assistant';
 import { transcribeRequest, MAX_AUDIO_BYTES } from './assistant/stt';
 import { synthesize } from './assistant/tts';
 
-interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string }
+interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string; MEDIA_BUCKET?: R2Bucket }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const MAX_JSON_BYTES = 64 * 1024;
 const readBody = async (request: Request) => {
@@ -152,6 +153,45 @@ async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<
   return record;
 }
 
+/** Registry of files stored in R2 (audit, cleanup). Created on first use: no manual migration needed. */
+let mediaTableReady: Promise<unknown> | null = null;
+function ensureMediaTable(db: D1Database) {
+  return mediaTableReady ??= db.prepare('CREATE TABLE IF NOT EXISTS media_objects (key TEXT PRIMARY KEY, kind TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, product_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, deleted_at TEXT)').run()
+    .catch(err => { mediaTableReady = null; throw err; });
+}
+
+/** Streams a video from R2 with HTTP Range support (required for seeking and for iOS Safari). */
+async function serveVideo(request: Request, bucket: R2Bucket, key: string): Promise<Response> {
+  const rangeHeader = request.headers.get('range');
+  let range: R2Range | undefined;
+  if (rangeHeader) {
+    const m = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
+    if (!m || (!m[1] && !m[2])) return new Response(null, {status:416});
+    if (m[1]) { const offset = Number(m[1]); range = m[2] ? {offset, length: Number(m[2]) - offset + 1} : {offset}; }
+    else range = {suffix: Number(m[2])};
+    if ('length' in range && range.length !== undefined && range.length <= 0) return new Response(null, {status:416});
+  }
+  const head = await bucket.head(key);
+  if (!head) return json({error:'Video not found'},404);
+  const total = head.size;
+  if (range && 'offset' in range && range.offset !== undefined && range.offset >= total)
+    return new Response(null, {status:416, headers:{'Content-Range':`bytes */${total}`}});
+  const headers = new Headers({
+    'Content-Type': head.httpMetadata?.contentType || 'video/mp4', 'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', ETag: head.httpEtag,
+  });
+  if (request.method === 'HEAD') { headers.set('Content-Length', String(total)); return new Response(null, {headers}); }
+  const obj = await bucket.get(key, range ? {range} : undefined);
+  if (!obj || !('body' in obj)) return json({error:'Video not found'},404);
+  if (!range) { headers.set('Content-Length', String(total)); return new Response(obj.body, {headers}); }
+  let start: number, end: number;
+  if ('suffix' in range && range.suffix !== undefined) { start = Math.max(0, total - range.suffix); end = total - 1; }
+  else { start = (range as {offset:number}).offset; end = (range as {length?:number}).length !== undefined ? Math.min(total - 1, start + (range as {length:number}).length - 1) : total - 1; }
+  headers.set('Content-Range', `bytes ${start}-${end}/${total}`);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(obj.body, {status:206, headers});
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url), path = url.pathname, method = request.method;
@@ -175,7 +215,11 @@ export default {
     if (path === '/api/assistant/transcribe' && method === 'POST' &&
         Number(request.headers.get('content-length') || 0) > MAX_AUDIO_BYTES)
       return json({error:'audio_too_long'},413);
-    if (['POST','PUT','PATCH'].includes(method) && path !== '/api/admin/media' && path !== '/api/assistant/transcribe' &&
+    // Product videos (R2) have their own 50 MB limit and are streamed, never parsed as JSON.
+    if (path === '/api/admin/videos' && method === 'POST' &&
+        Number(request.headers.get('content-length') || 0) > MAX_VIDEO_BYTES)
+      return json({error:'video_too_large',maxBytes:MAX_VIDEO_BYTES},413);
+    if (['POST','PUT','PATCH'].includes(method) && path !== '/api/admin/media' && path !== '/api/assistant/transcribe' && path !== '/api/admin/videos' &&
         Number(request.headers.get('content-length') || 0) > MAX_JSON_BYTES)
       return json({error:'Request body too large'},413);
     if (path === '/api/launch-readiness' && method === 'GET') {
@@ -218,6 +262,33 @@ export default {
           headers: {'Content-Type':row.content_type,'X-Content-Type-Options':'nosniff',
             'Cache-Control':'public, max-age=86400'}
         });
+      }
+      // ---- Product videos: files in R2, metadata in the product record (D1) ----
+      const videoMatch = path.match(/^\/api\/product-video\/([a-f0-9-]{36}\.(?:mp4|webm))$/);
+      if (videoMatch && (method === 'GET' || method === 'HEAD')) {
+        if (!env.MEDIA_BUCKET) return json({error:'Video not found'},404);
+        return serveVideo(request, env.MEDIA_BUCKET, 'products/videos/' + videoMatch[1]);
+      }
+      if (path === '/api/admin/video-storage' && method === 'GET') {
+        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        return json({uploads: !!env.MEDIA_BUCKET, maxBytes: MAX_VIDEO_BYTES, types: VIDEO_MIME_TYPES, maxVideos: 5});
+      }
+      if (path === '/api/admin/videos' && method === 'POST') {
+        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        if (!env.MEDIA_BUCKET) return json({error:'video_storage_not_configured'},503);
+        const mime = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (!(VIDEO_MIME_TYPES as readonly string[]).includes(mime)) return json({error:'video_type',allowed:VIDEO_MIME_TYPES},415);
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        if (!bytes.length) return json({error:'video_empty'},400);
+        if (bytes.length > MAX_VIDEO_BYTES) return json({error:'video_too_large',maxBytes:MAX_VIDEO_BYTES},413);
+        const sniffed = sniffVideo(bytes);
+        if (!sniffed || sniffed !== mime) return json({error:'video_signature'},400);
+        const name = crypto.randomUUID() + (mime === 'video/webm' ? '.webm' : '.mp4');
+        const key = 'products/videos/' + name;
+        await env.MEDIA_BUCKET.put(key, bytes, { httpMetadata: { contentType: mime, cacheControl: 'public, max-age=31536000, immutable' } });
+        await ensureMediaTable(env.DB);
+        await env.DB.prepare('INSERT INTO media_objects (key,kind,content_type,size) VALUES (?,?,?,?)').bind(key,'video',mime,bytes.length).run();
+        return json({url:'/api/product-video/'+name,absoluteUrl:new URL('/api/product-video/'+name,request.url).href,id:name.split('.')[0],mimeType:mime,size:bytes.length},201);
       }
       if (path === '/api/admin/media' && method === 'POST') {
         if (!await auth(request,env)) return json({error:'Unauthorized'},401);
@@ -802,9 +873,31 @@ export default {
           }
         }
         const { adminDeletedAt: _ignored, ...cleanPayload } = p;
-        const row = { ...cleanPayload, id, isActive: active };
+        // Only validated video metadata is stored; the files stay in R2 or at their HTTPS source.
+        const videos = sanitizeProductVideos(p.videos, url.host);
+        const row: any = { ...cleanPayload, id, isActive: active };
+        if (videos.length) row.videos = videos; else delete row.videos;
         await env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
           .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,p.price,p.image || '',row.isActive ? 1 : 0,JSON.stringify(row)).run();
+        // Uploaded videos removed or replaced in this edit are deleted from R2 (after the product is saved).
+        if (previous && env.MEDIA_BUCKET) {
+          const before = sanitizeProductVideos(JSON.parse(previous.data_json)?.videos, url.host).map(v => uploadedVideoKey(v.url)).filter(Boolean) as string[];
+          const kept = new Set(videos.map(v => uploadedVideoKey(v.url)).filter(Boolean));
+          const removed = before.filter(k => !kept.has(k)).map(k => 'products/videos/' + k);
+          if (removed.length) {
+            try {
+              await env.MEDIA_BUCKET.delete(removed);
+              await ensureMediaTable(env.DB);
+              for (const k of removed) await env.DB.prepare('UPDATE media_objects SET deleted_at=CURRENT_TIMESTAMP WHERE key=?').bind(k).run();
+            } catch (e) { console.error('[GLOBABOX] video cleanup failed', e); }
+          }
+        }
+        if (videos.length) {
+          try {
+            await ensureMediaTable(env.DB);
+            for (const v of videos) { const k = uploadedVideoKey(v.url); if (k) await env.DB.prepare('UPDATE media_objects SET product_id=? WHERE key=?').bind(id,'products/videos/'+k).run(); }
+          } catch (e) { console.error('[GLOBABOX] video link failed', e); }
+        }
         return json({success:true,product:row});
       }
       return json({error:'Not found'},404);

@@ -7,9 +7,8 @@ import { triggerWhatsAppClick } from '../utils/analytics';
 import { buildWhatsAppUrl } from '../data';
 import ProductImage from './ProductImage';
 import WhatsAppIcon from './WhatsAppIcon';
-
-/** Gallery entries may also be short product videos (MP4/WebM), shown in the same 800×800 frame. */
-const isVideoMedia = (url: string) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url || '');
+import ProductVideoPlayer from './ProductVideoPlayer';
+import { isVideoUrl, productVideosOf } from '../productVideos';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -68,8 +67,13 @@ export default function ProductDetailModal({
   const isOutOfStock = product.inStock === false || product.stockStatus === 'out_of_stock';
   const isLimited = !isOutOfStock && product.stockStatus === 'limited';
 
+  // Product videos (and legacy video links that were stored among the photos) come after the photos.
+  const productVideos = productVideosOf(product);
+  const videoByUrl = new Map(productVideos.map(v => [v.url, v]));
+  const isVideoMedia = (url: string) => videoByUrl.has(url) || isVideoUrl(url);
+
   // Compile image list safely, including automatic image folder detection
-  const imageGallery = product.images && product.images.length > 0
+  const rawImageGallery = product.images && product.images.length > 0
     ? product.images
     : (product.additionalImages && product.additionalImages.length > 0)
       ? [product.image, ...product.additionalImages].filter(Boolean)
@@ -79,6 +83,7 @@ export default function ProductDetailModal({
           `/products/${product.id}/2.png`,
           `/products/${product.id}/3.png`
         ].filter(Boolean);
+  const imageGallery = rawImageGallery.filter(url => !isVideoMedia(url));
 
   const getFallbackForImage = (imgUrl: string) => {
     if (!imgUrl) return undefined;
@@ -92,7 +97,10 @@ export default function ProductDetailModal({
     return product.fallbackImage;
   };
 
-  const visibleGallery = imageGallery.filter((img) => img === product.image || !failedImages[img]);
+  const visibleGallery = [
+    ...imageGallery.filter((img) => img === product.image || !failedImages[img]),
+    ...productVideos.map(v => v.url).filter(url => !failedImages[url]),
+  ];
   const currentImageIdx = visibleGallery.indexOf(selectedImage);
 
   const handlePrevImage = () => {
@@ -225,15 +233,8 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   /** One square 800×800 frame per photo or video. */
   const renderMedia = (src: string, idx: number, eager: boolean) => (
-    isVideoMedia(src) ? (
-      <video
-        src={src}
-        className="h-full w-full object-cover"
-        autoPlay muted loop playsInline preload="metadata"
-        width={800} height={800}
-        aria-label={`${productName} — vidéo`}
-        onError={() => setFailedImages((prev) => ({ ...prev, [src]: true }))}
-      />
+    videoByUrl.has(src) ? (
+      <ProductVideoPlayer video={videoByUrl.get(src)!} language={language} label={productName} eager={eager} />
     ) : (
       <ProductImage
         src={src}
@@ -318,7 +319,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               </div>
               {visibleGallery.length > 1 && (
                 <>
-                  <div className="pointer-events-none absolute bottom-3 end-3 bg-white/85 px-2.5 py-1 text-[11px] font-medium tracking-wider text-[#59483B]">
+                  <div dir="ltr" className="pointer-events-none absolute bottom-3 end-3 bg-white/85 px-2.5 py-1 text-[11px] font-medium tracking-wider text-[#59483B]">
                     {mobileIndex + 1} / {visibleGallery.length}
                   </div>
                   <div className="flex justify-center gap-1.5 pb-1 pt-3">
@@ -327,7 +328,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                         key={`dot-${src}-${idx}`}
                         type="button"
                         onClick={() => goToMobileSlide(idx)}
-                        aria-label={`${L('Photo', 'صورة', 'Photo')} ${idx + 1}`}
+                        aria-label={`${videoByUrl.has(src) ? L('Vidéo', 'فيديو', 'Video') : L('Photo', 'صورة', 'Photo')} ${idx + 1}`}
                         aria-current={mobileIndex === idx}
                         className={'h-[3px] transition-all ' + (mobileIndex === idx ? 'w-6 bg-[#59483B]' : 'w-3 bg-[#d9cdbb]')}
                       />
@@ -618,8 +619,8 @@ Merci de confirmer la disponibilité et la livraison.`;
               <button type="button" onClick={(event) => { event.stopPropagation(); handleNextImage(); }} className="absolute end-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#e6dccd] bg-white text-[#59483B] hover:border-[#B89455]" aria-label={L('Photo suivante', 'الصورة التالية', 'Next image')}>{isRtl ? <ChevronLeft size={22}/> : <ChevronRight size={22}/>}</button>
             </>
           )}
-          {isVideoMedia(selectedImage)
-            ? <video src={selectedImage} onClick={(event) => event.stopPropagation()} className="aspect-square max-h-[92vh] max-w-[92vw] object-cover" autoPlay muted loop playsInline controls />
+          {videoByUrl.has(selectedImage)
+            ? <video src={selectedImage} poster={videoByUrl.get(selectedImage)?.poster} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] max-w-[92vw] object-contain" playsInline controls />
             : <img src={selectedImage} alt={productName} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] max-w-[92vw] select-none object-contain" />}
           {visibleGallery.length > 1 && <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-[11px] tracking-[.2em] text-[#59483B]">{currentImageIdx + 1} / {visibleGallery.length}</p>}
         </div>
