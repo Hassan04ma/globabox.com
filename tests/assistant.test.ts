@@ -164,6 +164,11 @@ assert.deepEqual(parseMessage('ceintures de luxe', [{ id: 'ceintures-luxe', name
     assert.ok(!prompt.includes('SECRET-SUPPLIER'));
   }
   {
+    const provider = new FakeProvider(() => ({ reply: 'Hahoma sac noir بـ 280 DH', productIds: ['sac-cabas-noir'] }));
+    const r = await handleAssistant(ask('Bghit chi sac noir'), deps(provider));
+    assert.equal(r.reply, 'Hahoma sac noir b 280 DH');
+  }
+  {
     const q = quota();
     const provider: AiProvider = { name: 'x', model: 'x', async generate() { throw new AiProviderError('429 neurons exhausted', 'quota'); } };
     const r = await handleAssistant(ask('sac noir'), deps(provider, q));

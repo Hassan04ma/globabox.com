@@ -282,6 +282,8 @@ export async function handleAssistant(req: AssistantRequest, deps: AssistantDeps
       : picked.slice(0, 9);
     // Defensive clean-up: replace any leaked internal id by the product name.
     let reply = ai.reply;
+    // Latin-script Darija must not contain stray Arabic prepositions (e.g. "بـ 300 DH").
+    if (lang === 'darija_latin') reply = reply.replace(/\s?بـ\s?/g, ' b ').replace(/\s{2,}/g, ' ').trim();
     for (const c of p.candidates) {
       const label = lang === 'ar' ? c.name.ar : lang === 'en' ? c.name.en : c.name.fr;
       if (c.id.length >= 4 && reply.includes(c.id)) reply = reply.split(c.id).join(label);
