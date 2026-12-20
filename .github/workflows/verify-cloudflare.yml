@@ -25,4 +25,5 @@ jobs:
       - run: bash scripts/test-local-video.sh
       - run: bash scripts/test-local-reviews.sh
       - run: bash scripts/test-local-staff.sh
+      - run: bash scripts/test-local-erp.sh
       - run: npx wrangler deploy --dry-run

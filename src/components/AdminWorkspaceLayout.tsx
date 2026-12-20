@@ -4,9 +4,10 @@ import {
   ClipboardList, Command, ExternalLink, LayoutDashboard, Users,
   LogOut, Menu, Package, Plus, Search, Store,
   Tags, Truck, Images, Star, PhoneCall, ShieldCheck, History } from 'lucide-react';
+import { ERP_NAV } from './erp/nav';
 import '../adminPlatform.css';
 
-type AdminTab='dashboard'|'orders'|'confirmation'|'customers'|'products'|'categories'|'reviews'|'storefront'|'marketing'|'team'|'activity';
+type AdminTab=string;
 interface Props{
  language:'ar'|'fr'|'en';
  activeTab:AdminTab; onTabChange:(tab:AdminTab)=>void;
@@ -29,6 +30,7 @@ const navigation=[
  {id:'reviews' as const,label:'Avis clients',description:'Modération et page d’accueil',icon:Star,g:2,perm:'reviews.view'},
  {id:'storefront' as const,label:'Vitrine',description:'Slider et réseaux sociaux',icon:Images,g:3,perm:'storefront.view'},
  {id:'marketing' as const,label:'Marketing',description:'Pixels et acquisition',icon:BarChart3,g:3,perm:'marketing.view'},
+ ...ERP_NAV,
  {id:'team' as const,label:'Équipe et permissions',description:'Comptes, rôles, accès',icon:ShieldCheck,g:4,perm:'staff.view'},
  {id:'activity' as const,label:'Journal d’activité',description:'Qui a fait quoi',icon:History,g:4,perm:'audit.view'}
 ];
@@ -69,10 +71,10 @@ export default function AdminWorkspaceLayout({
  store:'Ma boutique',admin:'COMMERCE ADMIN',quick:'Rechercher une section…',quickTitle:'NAVIGATION RAPIDE',noResults:'Aucun résultat.',db:['Base connectée','Base à vérifier','Base non vérifiée'],view:'Voir la boutique',newProduct:'Nouveau produit',toProcess:'À traiter',secure:'Session sécurisée',administrator:'Administrateur',logout:'Déconnexion',shipping:'Expédition manuelle',nonePending:'Aucune commande à traiter.',attention:'commande(s) nécessitent votre attention.',openOrders:'Ouvrir les commandes',merchant:'Espace marchand',menu:'Ouvrir le menu',closeMenu:'Fermer le menu'
 };
  const allowed=new Set(permissions);
- const localizedNavigation=navigation.filter(item=>allowed.has(item.perm)).map(item=>({...item,label:copy.labels[item.id],description:copy.descriptions[item.id],group:copy.groups[item.g]}));
+ const localizedNavigation=navigation.filter(item=>([] as string[]).concat(item.perm as any).some(p=>allowed.has(p))).map(item=>({...item,label:(copy.labels as Record<string,string>)[item.id]||(item as any).labels?.[language]||item.label,description:(copy.descriptions as Record<string,string>)[item.id]||(item as any).descriptions?.[language]||item.description,group:copy.groups[item.g]}));
  // A section the employee may not open is never shown; fall back to the first permitted one.
  useEffect(()=>{ if(localizedNavigation.length && !localizedNavigation.some(item=>item.id===activeTab)) onTabChange(localizedNavigation[0].id); },[permissions.join(','),activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
- const localizedSubtitles=copy.subtitles;
+ const localizedSubtitles:Record<string,string>={...Object.fromEntries(ERP_NAV.map(n=>[n.id,n.subtitles[language]||n.subtitles.fr])),...copy.subtitles};
  const [mobileOpen,setMobileOpen]=useState(false);
  const [query,setQuery]=useState('');
  const [searchOpen,setSearchOpen]=useState(false);

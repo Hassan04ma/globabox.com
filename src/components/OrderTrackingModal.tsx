@@ -8,7 +8,7 @@ import { listMyOrders, removeMyOrder, findMyOrder, type MyOrder } from '../utils
 
 interface Props {isOpen:boolean;onClose:()=>void;language:Language;}
 type Stage='pending'|'no_answer'|'confirmed'|'processing'|'picked_up'|'shipped'|'out_for_delivery'|'delivered'|'returned'|'cancelled'|'delivery_failed'|'refused'|'exchanged';
-interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;reviewableItems?:Array<{productId:string;name:string}>;}
+interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;shipment?:{carrier:string;trackingNumber:string|null;status:string;trackingUrl:string|null;estimatedDelivery:string|null;events:Array<{status:string;location:string|null;at:string}>};reviewableItems?:Array<{productId:string;name:string}>;}
 
 const stages:Stage[]=['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned'];
 const labels={
@@ -207,6 +207,9 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
             <p className="flex items-center gap-2 font-bold"><Truck size={18} className="text-[#59483B]"/>{language==='ar'?'معلومات شركة التوصيل':language==='en'?'Delivery details':'Informations de livraison'}</p>
             <p className="mt-2 text-xs">{language==='ar'?'شركة التوصيل':language==='en'?'Carrier':'Transporteur'}: <strong>{result.carrier}</strong></p>
             <p className="mt-1 break-all font-mono text-xs">{language==='ar'?'رقم التتبع':language==='en'?'Tracking reference':'Référence du colis'}: <strong>{result.trackingNumber}</strong></p>
+            {result.shipment?.estimatedDelivery&&<p className="mt-1 text-xs">{language==='ar'?'التوصيل المتوقع حسب شركة التوصيل':language==='en'?'Estimated delivery (from carrier)':'Livraison estimée (transporteur)'}: <strong>{new Date(result.shipment.estimatedDelivery).toLocaleDateString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR')}</strong></p>}
+            {result.shipment?.trackingUrl&&<a href={result.shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[#B89455] bg-white px-3 py-2 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]">{language==='ar'?'تتبع عند شركة التوصيل':language==='en'?'Track on carrier website':'Suivre sur le site du transporteur'}</a>}
+            {!!result.shipment?.events?.length&&<ol className="mt-3 space-y-1.5 border-s-2 border-[#e8dfd1] ps-3 text-[11px]">{result.shipment.events.map((e,i)=><li key={i}><span className="text-slate-500">{new Date(/Z|T/.test(e.at)?e.at:e.at.replace(' ','T')+'Z').toLocaleString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR')}</span> · <strong>{(t as Record<string,string>)[({created:'processing',in_transit:'shipped'} as Record<string,string>)[e.status]||e.status]||e.status}</strong>{e.location?` · ${e.location}`:''}</li>)}</ol>}
             <p className="mt-2 text-[11px] text-[#6b8172]">{t.noCourier}</p>
           </div>}
         {!result.courierTrackingAvailable&&<div className="flex items-start gap-3 rounded-xl bg-[#F7F3ED] px-4 py-3 text-xs leading-6 text-slate-600"><Truck size={18} className="mt-1 shrink-0 text-[#59483B]"/>{t.noCourier}</div>}

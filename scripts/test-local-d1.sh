@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p .tmp/globabox-test-d1
+rm -rf .tmp/globabox-test-d1 && mkdir -p .tmp/globabox-test-d1
 PORT=8798
 PERSIST=".tmp/globabox-test-d1"
 npx wrangler d1 migrations apply DB --config wrangler.staging.jsonc --local --persist-to "$PERSIST"
