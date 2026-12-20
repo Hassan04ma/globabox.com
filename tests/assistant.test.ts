@@ -154,9 +154,9 @@ assert.deepEqual(parseMessage('ceintures de luxe', [{ id: 'ceintures-luxe', name
 
   // ---- AI path: ids are validated against live candidates ----
   {
-    const provider = new FakeProvider(() => ({ response: JSON.stringify({ reply: 'Voici deux sacs noirs.', productIds: ['sac-cabas-noir', 'invented-id', 'brouillon'], quickReplies: ['Moins cher'] }) }));
+    const provider = new FakeProvider(() => ({ response: JSON.stringify({ reply: 'Voici deux sacs noirs : sac-cabas-noir.', productIds: ['sac-cabas-noir', 'invented-id', 'brouillon'], quickReplies: ['Moins cher'] }) }));
     const r = await handleAssistant(ask('sac noir'), deps(provider));
-    assert.equal(r.mode, 'ai'); assert.equal(r.reply, 'Voici deux sacs noirs.');
+    assert.equal(r.mode, 'ai'); assert.equal(r.reply, 'Voici deux sacs noirs : Sac cabas noir.', 'leaked ids replaced by names');
     assert.equal(r.products[0].id, 'sac-cabas-noir');
     assert.ok(!r.products.some(p => p.id === 'invented-id' || p.id === 'brouillon'), 'invented / draft ids dropped');
     const prompt = provider.calls[0].map(m => m.content).join('\n');
