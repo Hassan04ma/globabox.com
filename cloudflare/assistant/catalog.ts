@@ -80,7 +80,7 @@ export function toAssistantProduct(p: any): AssistantProduct | null {
     rating: Number.isFinite(Number(p.rating)) ? Number(p.rating) : 0,
     reviewsCount: Number.isFinite(Number(p.reviewsCount)) ? Number(p.reviewsCount) : 0,
     ...(p.bestSeller ? { bestSeller: true } : {}),
-    ...(p.newArrival ? { newArrival: true } : {}),
+    ...(p.newArrival || (typeof p.createdAt === 'string' && Date.now() - Date.parse(p.createdAt) <= 7 * 864e5) ? { newArrival: true } : {}),
     ...(p.featured ? { featured: true } : {}),
     ...(p.isDemo ? { isDemo: true } : {}),
     url: '/?product=' + encodeURIComponent(p.id),

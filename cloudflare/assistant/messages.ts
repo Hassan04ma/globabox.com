@@ -12,12 +12,68 @@ export const STORE_FACTS = [
   'Payment: cash on delivery only, no online payment required.',
   'Delivery: within Morocco. Fee 35 MAD for orders under 500 MAD; free from 500 MAD. Delivery availability and estimated time are confirmed with the customer before shipping (no fixed delay is published).',
   'Order tracking: customers use "Suivre ma commande" on the website with their order reference, or contact customer service.',
-  'Returns/exchanges: no public policy text is available to you — say the team confirms the conditions on WhatsApp.',
+  'Returns/exchanges (published policy): if an item arrives damaged, defective or different from the order, the customer contacts customer service with the order reference and photos if needed. Requests are reviewed under the order terms and applicable law. Do not send a parcel back before receiving return instructions. No fixed return window is published.',
   'WhatsApp Business: 0714170976 (a WhatsApp conversation alone is not a registered order).',
   'Physical store location: Agadir, Morocco.',
 ].join('\n');
 
 export const T: Record<string, Dict> = {
+  home: {
+    fr: 'C’est fait, je vous ramène à l’accueil.', en: 'Done — taking you back to the home page.',
+    ar: 'واخا، رجعتك للصفحة الرئيسية.', darija_latin: 'Wakha, rje3tek l page d’accueil.',
+  },
+  openCart: {
+    fr: 'J’ouvre votre panier.', en: 'Opening your cart.', ar: 'حليت ليك السلة.', darija_latin: 'Hellit lik lpanier.',
+  },
+  checkout: {
+    fr: 'J’ouvre votre panier pour finaliser : vérifiez les articles puis remplissez vos coordonnées. Le prix et le stock sont revérifiés à la validation.',
+    en: 'Opening your cart so you can check out: review the items, then fill in your details. Price and stock are re-checked when you confirm.',
+    ar: 'حليت ليك السلة باش تكمل الطلب: راجع المنتجات وعمر المعلومات ديالك. الثمن والستوك كيتأكدو من جديد ملي كتأكد.',
+    darija_latin: 'Hellit lik lpanier bach tkmel: chouf les articles w 3mmer les infos dyalk. Taman w stock kayt2akdo 3awed mlli kat2aked.',
+  },
+  trackingOpen: {
+    fr: 'J’ouvre le suivi de commande : saisissez votre référence (GB-…) et votre téléphone. Pour votre sécurité, je n’affiche aucune information de commande dans la discussion.',
+    en: 'Opening order tracking: enter your reference (GB-…) and your phone number. For your security I never show order details in the chat.',
+    ar: 'حليت ليك تتبع الطلب: دخل المرجع (GB-…) ورقم التيليفون ديالك. على قبل الأمان ديالك، ما كنبينش معلومات الطلبية فالمحادثة.',
+    darija_latin: 'Hellit lik suivi dyal commande: dkhel référence (GB-…) w numéro dyalk. 3la 9bel sécurité dyalk, ma kanbyench les infos dyal commande f chat.',
+  },
+  confirmAdd: {
+    fr: 'Je peux ajouter « {name} » ({price} MAD) à votre panier. Choisissez les options puis confirmez.',
+    en: 'I can add “{name}” ({price} MAD) to your cart. Choose the options, then confirm.',
+    ar: 'نقدر نزيد «{name}» ({price} درهم) للسلة. ختار الاختيارات ومن بعد أكد.',
+    darija_latin: 'N9der nzid « {name} » ({price} DH) l panier. Khtar options w 2akked.',
+  },
+  confirmRemove: {
+    fr: 'Voulez-vous retirer « {name} » de votre panier ?', en: 'Do you want to remove “{name}” from your cart?',
+    ar: 'واش بغيتي تحيد «{name}» من السلة؟', darija_latin: 'Wach bghiti t7ayed « {name} » mn panier?',
+  },
+  confirmUpdate: {
+    fr: 'Passer « {name} » de {from} à {to} article(s) ?', en: 'Change “{name}” from {from} to {to} item(s)?',
+    ar: 'نبدل «{name}» من {from} لـ{to}؟', darija_latin: 'Nbdel « {name} » mn {from} l {to}?',
+  },
+  whichProduct: {
+    fr: 'Quel article souhaitez-vous ? Ouvrez-le ou choisissez-le ci-dessous.', en: 'Which item would you like? Open it or pick it below.',
+    ar: 'أشمن منتج بغيتي؟ حلو ولا ختارو هنا لتحت.', darija_latin: 'Achmen article bghiti? 7ello wla khtaro hna lte7t.',
+  },
+  whichCartItem: {
+    fr: 'Quel article du panier ? Vous avez : {items}.', en: 'Which cart item? You have: {items}.',
+    ar: 'أشمن منتج فالسلة؟ عندك: {items}.', darija_latin: 'Achmen article f panier? 3ndek: {items}.',
+  },
+  outOfStock: {
+    fr: '« {name} » n’est plus disponible pour le moment. Voici des alternatives disponibles.', en: '“{name}” is not available right now. Here are available alternatives.',
+    ar: '«{name}» ما بقاش متوفر دابا. هادي بدائل متوفرة.', darija_latin: '« {name} » ma b9ach disponible daba. Hahoma alternatives.',
+  },
+  outfit: {
+    fr: 'Pour compléter ce look, voici des articles disponibles qui s’accordent bien :', en: 'To complete this look, here are available items that go well together:',
+    ar: 'باش تكمل هاد اللوك، هادي منتجات متوفرة كيمشيو معاه:', darija_latin: 'Bach tkmel had look, hahoma articles disponibles kimchiw m3ah:',
+  },
+  outfitNone: {
+    fr: 'Ouvrez d’abord un article (ou cherchez-en un), puis je vous propose de quoi l’accorder.', en: 'Open or search for an item first, and I’ll suggest what goes with it.',
+    ar: 'حل شي منتج ولا قلب عليه، ومن بعد نقترح عليك شنو يمشي معاه.', darija_latin: '7el chi article wla 9leb 3lih, w n9tare7 3lik chno kimchi m3ah.',
+  },
+  shown: {
+    fr: 'Je l’affiche aussi dans la boutique.', en: 'I’ve also opened it in the store.', ar: 'وحليتها ليك حتى فالموقع.', darija_latin: 'W 7ellitha lik 7ta f site.',
+  },
   results: {
     fr: 'Voici les articles du catalogue qui correspondent à votre recherche.',
     en: 'Here are the catalog items that match your search.',
@@ -61,10 +117,10 @@ export const T: Record<string, Dict> = {
     darija_latin: 'Lkhlas cash mlli katwslek commande. Ma kayn hta paiement en ligne.',
   },
   returns: {
-    fr: 'Pour un échange ou un retour, notre équipe vous confirme les conditions sur WhatsApp. Je vous mets en relation ?',
-    en: 'For an exchange or return, our team confirms the conditions on WhatsApp. Shall I connect you?',
-    ar: 'بالنسبة للتبديل ولا الرجوع، الفريق ديالنا كيأكد معاك الشروط فواتساب. نوصلك بيهم؟',
-    darija_latin: 'Ila bghiti tbdel wla trje3 chi article, l’équipe kat2aked m3ak les conditions f WhatsApp. Nwslek bihom?',
+    fr: 'Si un article arrive endommagé, défectueux ou différent de votre commande, contactez notre service client avec votre référence (et des photos si besoin). Chaque demande de retour ou d’échange est examinée selon les conditions de la commande ; n’envoyez pas le colis avant d’avoir reçu les instructions.',
+    en: 'If an item arrives damaged, defective or different from your order, contact our customer service with your order reference (and photos if needed). Each return or exchange request is reviewed under the order terms; please don’t send the parcel back before receiving instructions.',
+    ar: 'إلى وصلك منتج متضرر، فيه عيب ولا مختلف على الطلب، تواصل مع خدمة الزبناء بالمرجع ديال الطلبية (وصور إلى احتاجينا). كنعالجو كل طلب إرجاع ولا تبديل حسب شروط الطلب، وما ترجعش الطرد حتى توصلك التعليمات.',
+    darija_latin: 'Ila wslek article mkhser, fih 3ib wla machi howa li tlebti, tsowel service client b référence dyal commande (w tsawer ila khass). Kan3aljo kol demande dyal retour wla échange 7sab conditions; ma trje3ch colis 7ta twslek les instructions.',
   },
   tracking: {
     fr: 'Pour suivre votre commande, utilisez « Suivre ma commande » sur le site avec votre référence (GB-…) et votre téléphone, ou contactez-nous sur WhatsApp.',

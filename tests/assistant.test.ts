@@ -98,6 +98,26 @@ assert.equal(parseMessage('black or white bag').filters.colors?.includes('dore')
 assert.equal(parseMessage('Quels sont les frais de livraison ?').topic, 'delivery');
 assert.deepEqual(parseMessage('ceintures de luxe', [{ id: 'ceintures-luxe', names: ['ceintures de luxe'] }]).filters.categories?.includes('ceintures-luxe'), true);
 
+// ---- Navigation & cart commands (examples from the specification) ----
+{
+  const p = parseMessage('وريني الصاكوات ديال العيالات');
+  assert.deepEqual(p.filters.categories, ['sacs']); assert.equal(p.filters.gender, 'women'); assert.equal(p.open, true);
+}
+{ const p = parseMessage('قلب ليا على شي صباط فيه 42'); assert.deepEqual(p.filters.categories, ['chaussures']); assert.equal(p.filters.size, '42'); }
+{ const p = parseMessage('وريني جميع المنتجات أقل من 200 درهم'); assert.equal(p.filters.maxPrice, 200); assert.equal(p.allProducts, true); assert.equal(p.filters.categories, undefined); }
+assert.equal(parseMessage('زيد ليا هاد المنتج فالسلة').topic, 'cart_add');
+assert.equal(parseMessage('حل ليا السلة').topic, 'cart');
+assert.equal(parseMessage('بغيت نكمل الكوموند').topic, 'checkout');
+assert.equal(parseMessage('فين وصلات الطلبية ديالي؟').topic, 'tracking');
+assert.equal(parseMessage('رجعني للصفحة الرئيسية').topic, 'home');
+{ const p = parseMessage('Montre-moi les nouveautés.'); assert.equal(p.filters.newOnly, true); assert.equal(p.filters.categories, undefined); assert.equal(p.open, true); }
+assert.equal(parseMessage('Compare ces deux produits.').topic, 'compare');
+assert.equal(parseMessage('حيد هاد المنتج من السلة').topic, 'cart_remove');
+{ const p = parseMessage('mets la quantité à 2 dans le panier'); assert.equal(p.topic, 'cart_update'); assert.equal(p.quantity, 2); }
+assert.equal(parseMessage('kifach nkhalas?').topic, 'payment');
+assert.deepEqual(parseMessage('je cherche une montre').filters.categories, ['montres']);
+assert.equal(parseMessage('avec quoi porter ce sac ?').topic, 'outfit');
+
 (async () => {
   // ---- Catalog fallback (no AI provider) ----
   {
@@ -183,6 +203,34 @@ assert.deepEqual(parseMessage('ceintures de luxe', [{ id: 'ceintures-luxe', name
     const provider = new FakeProvider(() => ({ reply: 'x', productIds: [] }));
     const r = await handleAssistant(ask('sac noir'), deps(provider, quota(0)));
     assert.equal(r.mode, 'catalog'); assert.equal(provider.calls.length, 0, 'daily budget respected');
+  }
+  // Commands produce allowlisted actions and never call the AI model.
+  {
+    const provider = new FakeProvider(() => ({ reply: 'x', productIds: [] }));
+    const d = deps(provider);
+    const nav = await handleAssistant(ask('وريني الصاكوات ديال العيالات'), d);
+    assert.deepEqual(nav.actions[0], { type: 'navigate', target: 'category', categoryId: 'sacs', minPrice: undefined, maxPrice: undefined, auto: true });
+    const price = await handleAssistant(ask('وريني جميع المنتجات أقل من 200 درهم'), deps(null));
+    assert.equal((price.actions[0] as any).target, 'catalog'); assert.equal((price.actions[0] as any).maxPrice, 200);
+    assert.ok(price.products.every(p => p.price <= 200));
+    const add = await handleAssistant(ask('زيد ليا هاد المنتج فالسلة', { context: { productId: 'sandale-cuir', cart: [] } }), d);
+    assert.equal(add.mode, 'store'); assert.equal(add.actions[0].type, 'cart_add'); assert.equal((add.actions[0] as any).product.id, 'sandale-cuir');
+    const addOut = await handleAssistant(ask('ajoute ce produit au panier', { context: { productId: 'sac-noir-rupture', cart: [] } }), d);
+    assert.equal(addOut.actions.length, 0); assert.ok(addOut.products.length > 0, 'alternatives for an unavailable product');
+    const cart = [{ productId: 'sac-beige', quantity: 1, price: 350 }];
+    const rm = await handleAssistant(ask('حيد هاد المنتج من السلة', { context: { cart } }), d);
+    assert.equal(rm.actions[0].type, 'cart_remove');
+    const up = await handleAssistant(ask('mets la quantité à 3 dans le panier', { context: { cart } }), d);
+    assert.deepEqual([(up.actions[0] as any).quantity, (up.actions[0] as any).previousQuantity], [3, 1]);
+    const co = await handleAssistant(ask('بغيت نكمل الكوموند', { context: { cart } }), d);
+    assert.equal((co.actions[0] as any).target, 'checkout');
+    const coEmpty = await handleAssistant(ask('bghit nkemel commande'), d);
+    assert.equal(coEmpty.actions.length, 0);
+    const tr = await handleAssistant(ask('فين وصلات الطلبية ديالي؟'), d);
+    assert.equal((tr.actions[0] as any).target, 'tracking'); assert.ok(!/GB-[A-Z0-9]{6}/.test(tr.reply));
+    const home = await handleAssistant(ask('رجعني للصفحة الرئيسية'), d);
+    assert.equal((home.actions[0] as any).target, 'home');
+    assert.equal(provider.calls.length, 1, 'only the product search used the AI; commands never spend AI quota');
   }
   assert.equal(parseAssistantRequest({ message: '' }), null);
   assert.equal(parseAssistantRequest({ message: 'x'.repeat(501) }), null);

@@ -42,8 +42,19 @@ export interface AssistantRequest {
   context: { productId?: string; cart: CartLine[] };
 }
 
+type Loc = { fr: string; ar: string; en: string };
+/** Allowlisted frontend actions. Transactional ones (cart_*) are executed only after a customer click. */
+export type AssistantAction =
+  | { type: 'navigate'; target: 'home' | 'cart' | 'checkout' | 'tracking' | 'returns' | 'category' | 'catalog' | 'new' | 'product';
+      categoryId?: string; productId?: string; minPrice?: number; maxPrice?: number; auto: boolean }
+  | { type: 'cart_add'; product: AssistantProduct; quantity: number }
+  | { type: 'cart_update'; productId: string; name: Loc; selectedSize?: string; selectedColor?: string; quantity: number; previousQuantity: number }
+  | { type: 'cart_remove'; productId: string; name: Loc; selectedSize?: string; selectedColor?: string; quantity: number };
+
 export interface AssistantResponse {
-  mode: 'ai' | 'catalog';
+  /** ai = model reply; catalog = AI unavailable, catalog search; store = fixed verified store answer / command. */
+  mode: 'ai' | 'catalog' | 'store';
+  actions: AssistantAction[];
   reply: string;
   language: ReplyLanguage;
   products: AssistantProduct[];
@@ -90,6 +101,9 @@ interface Plan {
   handoff: boolean;
   /** Extra factual notes for the model (cart totals, availability changes). */
   notes: string[];
+  actions: AssistantAction[];
+  /** Answer with the fixed verified text, without calling the AI model. */
+  noAi?: boolean;
 }
 
 function money(v: number) { return Math.round(v * 100) / 100; }
@@ -118,7 +132,10 @@ function plan(req: AssistantRequest, lang: ReplyLanguage, catalog: AssistantProd
   const current = req.context.productId ? byId.get(req.context.productId) : undefined;
   const lastShown = req.state.productIds.map(id => byId.get(id)).filter((p): p is AssistantProduct => !!p);
   const results = T.results[lang];
-  const base: Omit<Plan, 'topic' | 'candidates' | 'fallbackReply'> = { quick: [], handoff: false, notes: [] };
+  const base: Omit<Plan, 'topic' | 'candidates' | 'fallbackReply'> = { quick: [], handoff: false, notes: [], actions: [] };
+  const nameOf = (p: { name: Loc }) => lang === 'ar' ? p.name.ar : lang === 'en' ? p.name.en : p.name.fr;
+  const kw = (parsed.filters.keywords || []);
+  const matchByKeywords = (list: AssistantProduct[]) => kw.length ? list.filter(p => kw.some(k => normalize(p.name.fr + ' ' + p.name.ar + ' ' + p.name.en).includes(k))) : [];
 
   const runSearch = (filters: SearchFilters, exclude: string[] = []): Plan => {
     const search = searchCatalog(catalog, filters, categories, {
@@ -127,11 +144,74 @@ function plan(req: AssistantRequest, lang: ReplyLanguage, catalog: AssistantProd
     });
     const reply = !search.products.length ? T.none[lang]
       : search.exact ? results : fill(T.relaxed[lang], { details: relaxedDetails(search.relaxed, lang) });
-    return { ...base, topic: 'search', filters, search, candidates: search.products, fallbackReply: reply,
+    const actions: AssistantAction[] = [];
+    const cats = filters.categories || [];
+    if (cats.length === 1) {
+      actions.push({ type: 'navigate', target: 'category', categoryId: cats[0], minPrice: filters.minPrice, maxPrice: filters.maxPrice, auto: parsed.open });
+    } else if (filters.newOnly && !cats.length) {
+      actions.push({ type: 'navigate', target: 'new', auto: parsed.open });
+    } else if (!cats.length && (filters.maxPrice !== undefined || filters.minPrice !== undefined) && (parsed.open || parsed.allProducts)) {
+      actions.push({ type: 'navigate', target: 'catalog', minPrice: filters.minPrice, maxPrice: filters.maxPrice, auto: true });
+    }
+    return { ...base, topic: 'search', filters, search, candidates: search.products, fallbackReply: reply, actions,
       quick: search.products.length ? QUICK.afterResults[lang] : QUICK.start[lang], handoff: !search.products.length };
   };
+  const cartLines = req.context.cart.map(l => ({ ...l, product: byId.get(l.productId) }));
+  const pickCartLine = () => {
+    if (current) { const l = cartLines.find(c => c.productId === current.id); if (l) return l; }
+    const named = matchByKeywords(cartLines.map(c => c.product).filter((p): p is AssistantProduct => !!p));
+    if (named.length === 1) return cartLines.find(c => c.productId === named[0].id);
+    return cartLines.length === 1 ? cartLines[0] : undefined;
+  };
+  const cartList = () => cartLines.map(l => (l.product ? nameOf(l.product) : l.productId) + ' ×' + l.quantity).join(', ');
 
   switch (parsed.topic) {
+    case 'home':
+      return { ...base, topic: 'home', candidates: [], fallbackReply: T.home[lang], noAi: true,
+        actions: [{ type: 'navigate', target: 'home', auto: true }], quick: QUICK.start[lang] };
+    case 'checkout': {
+      if (!req.context.cart.length) return { ...base, topic: 'checkout', candidates: [], fallbackReply: T.cartEmpty[lang], noAi: true, quick: QUICK.start[lang] };
+      const unavailable = cartLines.filter(l => !l.product || l.product.stockStatus === 'out_of_stock').map(l => l.product ? nameOf(l.product) : l.productId);
+      const reply = T.checkout[lang] + (unavailable.length ? ' ' + fill(T.cartChanged[lang], { names: unavailable.join(', ') }) : '');
+      return { ...base, topic: 'checkout', candidates: [], fallbackReply: reply, noAi: true,
+        actions: [{ type: 'navigate', target: 'checkout', auto: true }] };
+    }
+    case 'cart_add': {
+      const shown = lastShown.filter(p => p.id !== current?.id);
+      const named = matchByKeywords(shown);
+      const target = current || (named.length === 1 ? named[0] : shown.length === 1 ? shown[0] : undefined);
+      if (!target) return { ...base, topic: 'cart_add', candidates: lastShown.slice(0, 6), noAi: true, fallbackReply: T.whichProduct[lang] };
+      if (target.stockStatus === 'out_of_stock') {
+        const alt = similarProducts(catalog, target, 6);
+        return { ...base, topic: 'cart_add', candidates: alt, noAi: true, fallbackReply: fill(T.outOfStock[lang], { name: nameOf(target) }) };
+      }
+      return { ...base, topic: 'cart_add', candidates: [], noAi: true,
+        fallbackReply: fill(T.confirmAdd[lang], { name: nameOf(target), price: target.price }),
+        actions: [{ type: 'cart_add', product: target, quantity: Math.min(parsed.quantity || 1, 20) }] };
+    }
+    case 'cart_remove':
+    case 'cart_update': {
+      if (!req.context.cart.length) return { ...base, topic: parsed.topic, candidates: [], noAi: true, fallbackReply: T.cartEmpty[lang], quick: QUICK.start[lang] };
+      const line = pickCartLine();
+      if (!line) return { ...base, topic: parsed.topic, candidates: [], noAi: true, fallbackReply: fill(T.whichCartItem[lang], { items: cartList() }) };
+      const name: Loc = line.product ? line.product.name : { fr: line.productId, ar: line.productId, en: line.productId };
+      if (parsed.topic === 'cart_remove') {
+        return { ...base, topic: 'cart_remove', candidates: [], noAi: true, fallbackReply: fill(T.confirmRemove[lang], { name: nameOf({ name }) }),
+          actions: [{ type: 'cart_remove', productId: line.productId, name, selectedSize: line.selectedSize, selectedColor: line.selectedColor, quantity: line.quantity }] };
+      }
+      const qty = Math.min(parsed.quantity || 1, 20);
+      return { ...base, topic: 'cart_update', candidates: [], noAi: true,
+        fallbackReply: fill(T.confirmUpdate[lang], { name: nameOf({ name }), from: line.quantity, to: qty }),
+        actions: [{ type: 'cart_update', productId: line.productId, name, selectedSize: line.selectedSize, selectedColor: line.selectedColor, quantity: qty, previousQuantity: line.quantity }] };
+    }
+    case 'outfit': {
+      const ref = current || lastShown[0];
+      if (!ref) return { ...base, topic: 'outfit', candidates: [], noAi: true, fallbackReply: T.outfitNone[lang], quick: QUICK.start[lang] };
+      const list = complementaryProducts(catalog, [ref.id], 6);
+      return { ...base, topic: 'outfit', candidates: list, filters: { categories: [...new Set(list.map(p => p.category))] },
+        fallbackReply: list.length ? T.outfit[lang] : T.similarNone[lang], quick: QUICK.afterResults[lang],
+        notes: [`The customer wants items that go with: ${productLine(ref, new Map(categories.map(c => [c.id, c])))}. Candidates are complementary items from other categories.`] };
+    }
     case 'search': {
       const filters = mergeWithContext(parsed, req.state.filters, lastShown.map(p => p.price));
       return runSearch(filters);
@@ -156,7 +236,7 @@ function plan(req: AssistantRequest, lang: ReplyLanguage, catalog: AssistantProd
       return { ...base, topic: 'compare', candidates: items, fallbackReply: compareText(items, lang), quick: QUICK.afterResults[lang] };
     }
     case 'cart': {
-      if (!req.context.cart.length) return { ...base, topic: 'cart', candidates: [], fallbackReply: T.cartEmpty[lang], quick: QUICK.start[lang] };
+      if (!req.context.cart.length) return { ...base, topic: 'cart', candidates: [], noAi: true, fallbackReply: T.cartEmpty[lang], quick: QUICK.start[lang] };
       let subtotal = 0, count = 0;
       const changed: string[] = [];
       for (const line of req.context.cart) {
@@ -173,22 +253,36 @@ function plan(req: AssistantRequest, lang: ReplyLanguage, catalog: AssistantProd
       if (changed.length) reply += ' ' + fill(T.cartChanged[lang], { names: changed.join(', ') });
       const extras = complementaryProducts(catalog, req.context.cart.map(l => l.productId), 6);
       if (extras.length) reply += ' ' + T.complementary[lang];
-      return { ...base, topic: 'cart', candidates: extras, fallbackReply: reply,
+      return { ...base, topic: 'cart', candidates: extras, fallbackReply: (parsed.open ? T.openCart[lang] + ' ' : '') + reply,
+        actions: [{ type: 'navigate', target: 'cart', auto: parsed.open }],
         notes: [`Cart (validated against the live catalog): ${count} item(s), subtotal ${subtotal} MAD, delivery ${subtotal >= 500 ? 'free' : '35 MAD'}.`,
           ...(changed.length ? [`Unavailable or price changed in cart: ${changed.join(', ')}`] : []),
           'Candidates are complementary items (optional suggestions, never pushy).'] };
     }
-    case 'delivery': case 'payment': case 'returns': case 'tracking': case 'human':
-      return { ...base, topic: parsed.topic, candidates: current ? [current] : [], fallbackReply: T[parsed.topic][lang],
-        handoff: parsed.topic === 'returns' || parsed.topic === 'human' || parsed.topic === 'tracking' };
+    case 'tracking':
+      return { ...base, topic: 'tracking', candidates: [], noAi: true, fallbackReply: T.trackingOpen[lang], handoff: true,
+        actions: [{ type: 'navigate', target: 'tracking', auto: true }] };
+    case 'returns':
+      return { ...base, topic: 'returns', candidates: [], noAi: true, fallbackReply: T.returns[lang], handoff: true,
+        actions: [{ type: 'navigate', target: 'returns', auto: false }] };
+    case 'delivery': case 'payment': case 'human':
+      return { ...base, topic: parsed.topic, candidates: [], noAi: true, fallbackReply: T[parsed.topic][lang],
+        handoff: parsed.topic === 'human' };
     case 'greeting':
-      return { ...base, topic: 'greeting', candidates: [], fallbackReply: T.greeting[lang], quick: QUICK.start[lang] };
+      return { ...base, topic: 'greeting', candidates: [], noAi: true, fallbackReply: T.greeting[lang], quick: QUICK.start[lang] };
     default: {
       // A question about the product being viewed, or the products just shown.
       if (current || lastShown.length) {
+        if (parsed.open && parsed.refersToThis) {
+          const t = current || lastShown[0];
+          return { ...base, topic: 'product_question', candidates: [t], noAi: true, fallbackReply: T.shown[lang],
+            actions: [{ type: 'navigate', target: 'product', productId: t.id, auto: true }] };
+        }
         const items = current ? [current, ...lastShown.filter(p => p.id !== current.id)].slice(0, 4) : lastShown.slice(0, 4);
+        const openTarget = parsed.open && parsed.refersToThis ? (current || lastShown[0]) : undefined;
         return { ...base, topic: 'product_question', candidates: items, fallbackReply: current ? T.productInfo[lang] : T.clarify[lang],
-          quick: QUICK.afterResults[lang], handoff: true };
+          quick: QUICK.afterResults[lang], handoff: true,
+          actions: openTarget ? [{ type: 'navigate', target: 'product', productId: openTarget.id, auto: true }] : [] };
       }
       const best = searchCatalog(catalog, {}, categories, { best: true, limit: 8 });
       return { ...base, topic: 'unknown', candidates: best.products, fallbackReply: T.clarify[lang], quick: QUICK.start[lang] };
@@ -259,11 +353,13 @@ export async function handleAssistant(req: AssistantRequest, deps: AssistantDeps
     filters: p.filters ?? req.state.filters,
     productIds: shown.length ? shown.map(x => x.id).slice(0, 12) : req.state.productIds,
   });
-  const fallback = (aiAvailable: boolean): AssistantResponse => {
+  const fallback = (aiAvailable: boolean, mode: 'catalog' | 'store' = 'catalog'): AssistantResponse => {
     const shown = p.candidates.slice(0, 9);
-    return { mode: 'catalog', reply: p.fallbackReply, language: lang, products: shown, quickReplies: p.quick, handoff: p.handoff, state: nextState(shown), aiAvailable };
+    return { mode, actions: p.actions, reply: p.fallbackReply, language: lang, products: shown, quickReplies: p.quick, handoff: p.handoff, state: nextState(shown), aiAvailable };
   };
 
+  // Commands and verified store facts use fixed texts: reliable, instant and no AI quota.
+  if (p.noAi) return fallback(!!deps.provider, 'store');
   if (!deps.provider) return fallback(false);
   if (!await deps.quota.consume()) return fallback(false);
   try {
@@ -289,7 +385,7 @@ export async function handleAssistant(req: AssistantRequest, deps: AssistantDeps
       if (c.id.length >= 4 && reply.includes(c.id)) reply = reply.split(c.id).join(label);
     }
     return {
-      mode: 'ai', reply, language: lang, products: shown,
+      mode: 'ai', actions: p.actions, reply, language: lang, products: shown,
       // Fixed, tested follow-ups first: model suggestions only when none apply.
       quickReplies: p.quick.length ? p.quick : ai.quickReplies, handoff: p.handoff,
       state: nextState(shown), aiAvailable: true,

@@ -8,6 +8,7 @@ import {
   CHEAPER_TERMS, PRICIER_TERMS, SIMILAR_TERMS, COMPARE_TERMS, DISCOUNT_TERMS, NEW_TERMS,
   BEST_TERMS, CART_TERMS, DELIVERY_TERMS, PAYMENT_TERMS, RETURN_TERMS, HUMAN_TERMS,
   TRACKING_TERMS, GREETING_TERMS, MORE_TERMS, PRODUCT_QUESTION_TERMS, SIZE_KEYWORDS, LETTER_SIZES, STOPWORDS,
+  OPEN_VERBS, HOME_TERMS, CHECKOUT_TERMS, ADD_VERBS, REMOVE_VERBS, QTY_VERBS, OUTFIT_TERMS, THIS_PRODUCT_TERMS, quantityFrom,
 } from './lexicon';
 
 export interface SearchFilters {
@@ -25,7 +26,8 @@ export interface SearchFilters {
 }
 
 export type Topic = 'search' | 'similar' | 'compare' | 'cart' | 'delivery' | 'payment' | 'returns'
-  | 'human' | 'tracking' | 'greeting' | 'product_question' | 'more' | 'unknown';
+  | 'human' | 'tracking' | 'greeting' | 'product_question' | 'more' | 'outfit' | 'home' | 'checkout'
+  | 'cart_add' | 'cart_remove' | 'cart_update' | 'unknown';
 
 export interface ParsedMessage {
   topic: Topic;
@@ -35,6 +37,12 @@ export interface ParsedMessage {
   cheaper: boolean;
   pricier: boolean;
   best: boolean;
+  /** Explicit "show/open" verb: navigation may be executed on the page. */
+  open: boolean;
+  /** "All products" wording (navigate the full catalogue with filters). */
+  allProducts: boolean;
+  quantity?: number;
+  refersToThis: boolean;
 }
 
 export interface DynamicCategory { id: string; names: string[] }
@@ -80,7 +88,11 @@ function parseSize(text: string, raw: string, footwear: boolean): string | undef
   return undefined;
 }
 
-export function parseMessage(message: string, dynamicCategories: DynamicCategory[] = []): ParsedMessage {
+const n2 = (list: string[]) => list.map(normalize);
+
+export function parseMessage(rawMessage: string, dynamicCategories: DynamicCategory[] = []): ParsedMessage {
+  // "montre-moi" is a verb, not the watch category.
+  const message = rawMessage.replace(/montre(z|s)?[\s-]+(moi|nous|lui|leur)\b/gi, 'affiche-moi');
   const idx = new TermIndex(message);
   const filters: SearchFilters = {};
   const categories = new Set<string>();
@@ -115,7 +127,8 @@ export function parseMessage(message: string, dynamicCategories: DynamicCategory
     ...Object.values(COLOR_TERMS).flat(), ...Object.values(OCCASION_TERMS).flat(), ...GIFT_TERMS,
     ...SIZE_KEYWORDS, ...LETTER_SIZES,
     ...[CHEAPER_TERMS, PRICIER_TERMS, SIMILAR_TERMS, COMPARE_TERMS, DISCOUNT_TERMS, NEW_TERMS, BEST_TERMS, CART_TERMS,
-      DELIVERY_TERMS, PAYMENT_TERMS, RETURN_TERMS, HUMAN_TERMS, TRACKING_TERMS, GREETING_TERMS, MORE_TERMS, PRODUCT_QUESTION_TERMS]
+      DELIVERY_TERMS, PAYMENT_TERMS, RETURN_TERMS, HUMAN_TERMS, TRACKING_TERMS, GREETING_TERMS, MORE_TERMS, PRODUCT_QUESTION_TERMS,
+      OPEN_VERBS, HOME_TERMS, CHECKOUT_TERMS, ADD_VERBS, REMOVE_VERBS, QTY_VERBS, OUTFIT_TERMS, THIS_PRODUCT_TERMS]
       .flat().flatMap(term => term.split(' ')),
   ]);
   const keywords = idx.tokens.filter(tok => tok.length >= 3 && !/^\d+$/.test(tok) && !/^\d+(dh|dhs|mad)$/.test(tok) &&
@@ -131,8 +144,20 @@ export function parseMessage(message: string, dynamicCategories: DynamicCategory
   const hasFilter = !!(filters.categories || filters.colors || filters.size || filters.minPrice !== undefined ||
     filters.maxPrice !== undefined || filters.gender || filters.occasion || filters.gift || filters.discountOnly || filters.newOnly);
 
+  const open = !!idx.hasAny(OPEN_VERBS);
+  const cartWord = !!idx.hasAny(CART_TERMS);
+  const refersToThis = !!idx.hasAny(THIS_PRODUCT_TERMS);
+  const quantity = quantityFrom(idx.tokens);
+  const allProducts = !!idx.hasAny(n2(['tous les produits', 'tout le catalogue', 'all products', 'everything', 'جميع المنتجات', 'كاع المنتجات', 'كل المنتجات', 'ga3 les produits', 'kolchi']));
+
   let topic: Topic = 'unknown';
-  if (idx.hasAny(COMPARE_TERMS)) topic = 'compare';
+  if (idx.hasAny(QTY_VERBS) && quantity !== undefined && (cartWord || refersToThis)) topic = 'cart_update';
+  else if (idx.hasAny(REMOVE_VERBS) && (cartWord || refersToThis)) topic = 'cart_remove';
+  else if (idx.hasAny(ADD_VERBS) && (cartWord || (refersToThis && !filters.categories))) topic = 'cart_add';
+  else if (idx.hasAny(CHECKOUT_TERMS)) topic = 'checkout';
+  else if (idx.hasAny(HOME_TERMS)) topic = 'home';
+  else if (idx.hasAny(OUTFIT_TERMS)) topic = 'outfit';
+  else if (idx.hasAny(COMPARE_TERMS)) topic = 'compare';
   else if (idx.hasAny(SIMILAR_TERMS)) topic = 'similar';
   else if (idx.hasAny(TRACKING_TERMS) && !hasFilter) topic = 'tracking';
   else if (idx.hasAny(CART_TERMS) && !filters.categories) topic = 'cart';
@@ -147,7 +172,7 @@ export function parseMessage(message: string, dynamicCategories: DynamicCategory
 
   const refinement = !filters.categories && (cheaper || pricier || !!filters.colors || !!filters.size ||
     filters.maxPrice !== undefined || filters.minPrice !== undefined || !!filters.gender);
-  return { topic, filters, refinement, cheaper, pricier, best };
+  return { topic, filters, refinement, cheaper, pricier, best, open, allProducts, quantity, refersToThis };
 }
 
 /**

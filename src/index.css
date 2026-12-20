@@ -150,3 +150,38 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   .globa-fade, .globa-panel, .globa-dot { animation: none !important; }
 }
+
+/* GLOBA character (layered illustration) */
+.globa-char { position: relative; flex-shrink: 0; }
+.globa-figure, .globa-layer { position: absolute; inset: 0; }
+.globa-layer { width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; transition: opacity 70ms linear; }
+.globa-figure { transform-origin: 50% 100%; transition: opacity .25s ease; animation: globa-idle 7s ease-in-out infinite; }
+.globa-hand { transform-origin: 18.5% 71.5%; }
+.globa-char[data-state="welcome"] .globa-hand,
+.globa-char[data-state="recommending"] .globa-hand,
+.globa-char[data-state="success"] .globa-hand { animation: globa-wave 1.35s ease-in-out 2; }
+.globa-char[data-state="speaking"] .globa-hand { animation: globa-hand-talk 2.4s ease-in-out infinite; }
+.globa-char[data-state="thinking"] .globa-figure { animation: globa-think 3.2s ease-in-out infinite; }
+.globa-char[data-state="listening"] .globa-figure { animation: globa-listen 1.8s ease-in-out infinite; }
+.globa-char[data-state="success"] .globa-figure { animation: globa-hop .7s cubic-bezier(.3,1.4,.5,1) 2; }
+.globa-char[data-state="error"] .globa-figure { animation: none; transform: rotate(-1.5deg) translateY(1%); }
+.globa-ring { position: absolute; left: 50%; top: 38%; width: 72%; aspect-ratio: 1; border-radius: 9999px; transform: translate(-50%,-50%);
+  box-shadow: 0 0 0 2px rgba(184,148,85,.55); animation: globa-ring 1.6s ease-out infinite; }
+.globa-dots { position: absolute; right: 6%; top: 2%; display: flex; gap: 3px; padding: 4px 7px; border-radius: 9999px; background: #fff; box-shadow: 0 2px 8px rgba(89,72,59,.15); }
+.globa-dots i { width: 5px; height: 5px; border-radius: 9999px; background: #B89455; animation: globa-dot 1.1s ease-in-out infinite; }
+.globa-dots i:nth-child(2) { animation-delay: .15s; } .globa-dots i:nth-child(3) { animation-delay: .3s; }
+.globa-sparkles i { position: absolute; width: 9%; aspect-ratio: 1; background: #B89455;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: globa-spark 1.2s ease-out 2 both; }
+.globa-sparkles i:nth-child(1) { right: 12%; top: 6%; } .globa-sparkles i:nth-child(2) { right: 2%; top: 22%; animation-delay: .2s; width: 6%; }
+.globa-sparkles i:nth-child(3) { left: 4%; top: 10%; animation-delay: .35s; width: 7%; }
+@keyframes globa-idle { 0%,100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-0.8%) rotate(.5deg); } 50% { transform: translateY(0) rotate(0); } 75% { transform: translateY(-0.8%) rotate(-.5deg); } }
+@keyframes globa-wave { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 40% { transform: rotate(2deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(1deg); } }
+@keyframes globa-hand-talk { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-2.5deg); } }
+@keyframes globa-think { 0%,100% { transform: rotate(1.8deg) translateY(0); } 50% { transform: rotate(2.4deg) translateY(-0.6%); } }
+@keyframes globa-listen { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-0.6%) scale(1.012); } }
+@keyframes globa-hop { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-4%); } }
+@keyframes globa-ring { 0% { opacity: .9; transform: translate(-50%,-50%) scale(.92); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25); } }
+@keyframes globa-spark { 0% { opacity: 0; transform: scale(.3) rotate(0); } 40% { opacity: 1; transform: scale(1) rotate(20deg); } 100% { opacity: 0; transform: scale(.6) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .globa-figure, .globa-hand, .globa-ring, .globa-dots i, .globa-sparkles i { animation: none !important; }
+}

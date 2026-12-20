@@ -9,7 +9,7 @@ const n = (list: string[]) => [...new Set(list.map(normalize).filter(Boolean))];
 
 /** Keys are the stable storefront department ids used in D1 (src/storefrontDepartments.ts). */
 export const CATEGORY_TERMS: Record<string, string[]> = {
-  sacs: n(['sac', 'sacs', 'sac a main', 'sac à main', 'sacoche', 'cabas', 'pochette', 'clutch', 'tote', 'bag', 'bags', 'handbag', 'handbags', 'purse', 'backpack', 'sac a dos', 'crossbody', 'bandouliere', 'ساك', 'صاك', 'ساكات', 'صاكات', 'شنطه', 'شنط', 'حقيبه', 'حقائب', 'جزدان', 'sak', 'sakat', 'sacat', 'chanta']),
+  sacs: n(['sac', 'sacs', 'صاكوات', 'صاكو', 'صاكة', 'sacouat', 'sakouat', 'sac a main', 'sac à main', 'sacoche', 'cabas', 'pochette', 'clutch', 'tote', 'bag', 'bags', 'handbag', 'handbags', 'purse', 'backpack', 'sac a dos', 'crossbody', 'bandouliere', 'ساك', 'صاك', 'ساكات', 'صاكات', 'شنطه', 'شنط', 'حقيبه', 'حقائب', 'جزدان', 'sak', 'sakat', 'sacat', 'chanta']),
   chaussures: n(['chaussure', 'chaussures', 'basket', 'baskets', 'sneaker', 'sneakers', 'escarpin', 'escarpins', 'talon', 'talons', 'bottes', 'bottines', 'boots', 'mocassin', 'mocassins', 'sabot', 'sabots', 'clog', 'clogs', 'derby', 'shoe', 'shoes', 'heels', 'loafers', 'سباط', 'صباط', 'سبابط', 'صبابط', 'حذاء', 'احذيه', 'كوتشي', 'سبرديله', 'سبادري', 'كعب', 'sbat', 'sbabet', 'sabat', 'sbrdila', 'sebrdila', 'sabrdila', 'kotchi', 'spadri']),
   sandales: n(['sandale', 'sandales', 'sandal', 'sandals', 'mule', 'mules', 'claquette', 'claquettes', 'tong', 'tongs', 'flip flop', 'flip flops', 'slides', 'nu pieds', 'صندال', 'صنداله', 'صندل', 'صنادل', 'شلاكه', 'شلايك', 'نعاله', 'sandala', 'sandal', 'chlaka', 'chlayk', 'claquita']),
   echarpes: n(['echarpe', 'écharpe', 'echarpes', 'foulard', 'foulards', 'chale', 'châle', 'etole', 'scarf', 'scarves', 'shawl', 'hijab', 'فولار', 'شال', 'وشاح', 'اوشحه', 'كاشكول', 'حجاب', 'ايشارب', 'foulara', 'kachkol', 'icharb']),
@@ -72,7 +72,7 @@ export const DELIVERY_TERMS = n(['livraison', 'livrer', 'livrez', 'expedition', 
 export const PAYMENT_TERMS = n(['paiement', 'payer', 'payement', 'carte bancaire', 'payment', 'pay', 'cash', 'cod', 'الدفع', 'نخلص', 'خلاص', 'الخلاص', 'nkhalas', 'khlas', 'lkhlas']);
 export const RETURN_TERMS = n(['retour', 'retourner', 'echange', 'échange', 'echanger', 'rembourser', 'remboursement', 'return', 'refund', 'exchange', 'رجوع', 'ترجيع', 'تبديل', 'نبدل', 'نرجع', 'tbdil', 'nbdel', 'nrje3']);
 export const HUMAN_TERMS = n(['whatsapp', 'conseiller', 'conseillere', 'humain', 'agent', 'service client', 'human', 'support', 'operator', 'advisor', 'talk to someone', 'chi wa7ed', 'chi wahed', 'nhder', 'nhdar', 'واتساب', 'واتس', 'وتساب', 'شي واحد', 'خدمه الزبناء', 'wats', 'watsap', 'watsapp']);
-export const TRACKING_TERMS = n(['suivi', 'suivre', 'ma commande', 'tracking', 'track', 'my order', 'order status', 'تتبع', 'الطلبيه ديالي', 'كوموند', 'commande dyali', 'tatabo3']);
+export const TRACKING_TERMS = n(['suivi', 'suivre ma commande', 'suivre', 'ou en est ma commande', 'ou est ma commande', 'tracking', 'track', 'track my order', 'where is my order', 'order status', 'تتبع', 'الطلبيه ديالي', 'فين وصلات', 'وصلات', 'فين وصل', 'commande dyali', 'fin wslat', 'fin wselat', 'tatabo3']);
 export const GREETING_TERMS = n(['bonjour', 'bonsoir', 'salut', 'coucou', 'hello', 'hi', 'hey', 'salam', 'slm', 'السلام', 'سلام', 'مرحبا', 'اهلا', 'ahlan', 'marhba', 'labas']);
 export const MORE_TERMS = n(['autres', 'd autres', 'encore', 'plus d options', 'more', 'other', 'others', 'more options', 'show more', 'خرين', 'اخرين', 'اخرى', 'كثر', 'زيد', 'kter', 'ktar', 'khrin', 'akhrin', 'zid']);
 export const PRODUCT_QUESTION_TERMS = n(['info', 'infos', 'information', 'informations', 'details', 'détails', 'detail', 'caracteristiques', 'matiere', 'matière', 'dimensions', 'cet article', 'ce produit', 'ce modele', 'about this', 'about it', 'this item', 'this product', 'material', 'made of', 'معلومات', 'تفاصيل', 'هاد المنتج', 'هاد الموديل', 'هاد الساك', 'المادة', 'الجلد', 'm3lomat', 'ma3lomat', 'tafasil', 'had article', 'had lmodel']);
@@ -84,5 +84,31 @@ export const STOPWORDS = new Set(n([
   'je', 'tu', 'il', 'elle', 'nous', 'vous', 'un', 'une', 'des', 'le', 'la', 'les', 'de', 'du', 'pour', 'avec', 'sans', 'et', 'ou', 'en', 'au', 'aux', 'a', 'à', 'est', 'sont', 'cherche', 'chercher', 'recherche', 'veux', 'voudrais', 'aimerais', 'avez', 'avoir', 'montre', 'montrez', 'moi', 'mon', 'ma', 'mes', 'votre', 'vos', 'ce', 'cet', 'cette', 'quel', 'quelle', 'quels', 'quelles', 'il y a', 'y', 'pas', 'plus', 'moins', 'tres', 'très', 'bien', 'svp', 'stp', 'merci', 'chose', 'quelque', 'article', 'articles', 'produit', 'produits', 'modele', 'modèle', 'dh', 'dhs', 'mad', 'dirham', 'dirhams', 'prix', 'max', 'maximum', 'entre', 'de', 'que', 'qui', 'quoi',
   'i', 'me', 'my', 'you', 'your', 'we', 'a', 'an', 'the', 'of', 'for', 'with', 'and', 'or', 'in', 'on', 'to', 'is', 'are', 'do', 'have', 'has', 'show', 'want', 'need', 'looking', 'find', 'get', 'some', 'something', 'any', 'please', 'under', 'below', 'over', 'above', 'than', 'less', 'more', 'it', 'this', 'that', 'what', 'which', 'product', 'products', 'item', 'items', 'price', 'can', 'could', 'would', 'like', 'between',
   'بغيت', 'بغينا', 'باغي', 'باغيه', 'عندكم', 'عندك', 'كاين', 'كاينه', 'واش', 'شي', 'شنو', 'اش', 'ديال', 'ديالي', 'هاد', 'هادا', 'هادي', 'هادو', 'في', 'من', 'على', 'الى', 'او', 'و', 'ب', 'ل', 'مع', 'اقل', 'اكثر', 'تحت', 'فوق', 'درهم', 'دراهم', 'ثمن', 'بثمن', 'حاجه', 'نشوف', 'وريني', 'ممكن', 'عافاك', 'اريد', 'هل', 'لديكم', 'لدي', 'انا', 'مناسب', 'مناسبه', 'كيفاش', 'بحال', 'شحال',
+  'tous', 'tout', 'toutes', 'all', 'catalogue', 'جميع', 'كاع', 'كل', 'المنتجات', 'منتجات', 'قلب', 'فيه', 'فيها', 'ليا', 'ليه', 'عليا', 'lia', 'liya', '9leb', 'fih', 'fiha', 'ga3', 'kolchi',
   'bghit', 'bghina', 'baghi', 'chi', 'wach', 'chno', 'dyal', 'dial', 'dyali', 'kayn', 'kayna', 'hada', 'hadi', 'f', 'fi', 'mn', '3la', 'b', 'l', 'm3a', 'nchouf', 'werini', 'wrini', '3afak', 'afak', '3ndkom', 'andkom', 'taman', 'ch7al', 'chhal',
 ]));
+
+/* ---------- navigation and cart commands (executed through allowlisted frontend actions) ---------- */
+export const OPEN_VERBS = n(['ouvre', 'ouvrir', 'ouvrez', 'affiche', 'afficher', 'montre', 'montre moi', 'montrez', 'voir', 'va', 'aller', 'emmene', 'open', 'show', 'show me', 'go', 'go to', 'take me', 'display', 'see', 'حل', 'حلي', 'افتح', 'وريني', 'وريلي', 'ورينا', 'سير', 'ديني', 'دخل', 'عرض', 'شوف', 'رجعني', 'hel', '7el', '7al', 'werini', 'wrini', 'sir', 'dini', 'rje3ni', 'raj3ni']);
+export const HOME_TERMS = n(['accueil', 'page d accueil', 'page principale', 'home', 'home page', 'homepage', 'main page', 'الصفحه الرئيسيه', 'الرئيسيه', 'البدايه', 'lpage lwla', 'l accueil', 'la page d accueil']);
+export const CHECKOUT_TERMS = n(['finaliser', 'finaliser ma commande', 'passer commande', 'passer la commande', 'valider ma commande', 'valider la commande', 'checkout', 'check out', 'complete my order', 'place my order', 'place order', 'nkemel', 'nkml', 'nkamel', 'نكمل', 'نكملو', 'نكمل الكوموند', 'نكمل الطلب', 'نأكد الطلب', 'نسالي', 'nsali']);
+export const ADD_VERBS = n(['ajoute', 'ajouter', 'ajoutez', 'mets', 'mettre', 'add', 'put', 'زيد', 'زيدي', 'زيدلي', 'زيد ليا', 'حط', 'دير', 'ضيف', 'zid', 'zidi', 'zidli', 'zid lia', '7et', 'dir']);
+export const REMOVE_VERBS = n(['supprime', 'supprimer', 'enleve', 'enlève', 'enlever', 'retire', 'retirer', 'remove', 'delete', 'take out', 'حيد', 'حيدي', 'حيدلي', 'مسح', 'امسح', 'نحي', 'khwi', 'hayed', '7ayed', '7ayd', 'n7i', 'msa7']);
+export const QTY_VERBS = n(['quantite', 'quantité', 'quantity', 'qty', 'الكميه', 'كميه', 'عدد', 'ردها', 'رديها', 'خليها', 'ديرها', 'change', 'changer', 'modifier', 'set', 'make it', 'radha', 'khaliha', 'dirha']);
+export const OUTFIT_TERMS = n(['tenue', 'look', 'assortir', 'assorti', 'avec quoi', 'coordonner', 'outfit', 'match', 'matching', 'goes with', 'pair with', 'تنسيق', 'ننسق', 'يمشي معاه', 'تمشي معاه', 'نلبس معاه', 'نلبس معاها', 'يناسب معاه', 'kimchi m3ah', 'nlbes m3ah', 'tansi9']);
+export const THIS_PRODUCT_TERMS = n(['ce produit', 'cet article', 'ce modele', 'celui ci', 'celle ci', 'ca', 'this', 'this one', 'this product', 'this item', 'it', 'هاد المنتج', 'هاد الموديل', 'هادا', 'هادي', 'هاد', 'had', 'hada', 'hadi', 'had lmodel', 'had produit']);
+
+const NUMBER_WORDS: Record<string, number> = {
+  un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6,
+  one: 1, two: 2, three: 3, four: 4, five: 5,
+  'واحد': 1, 'وحده': 1, 'جوج': 2, 'زوج': 2, 'اثنين': 2, 'تلاته': 3, 'ثلاثه': 3, 'ربعه': 4, 'اربعه': 4, 'خمسه': 5,
+  wa7ed: 1, wahed: 1, joj: 2, jouj: 2, zouj: 2, tlata: 3, rb3a: 4, khamsa: 5,
+};
+/** Quantity named in a message ("2", "جوج", "deux"), if any. */
+export function quantityFrom(tokens: string[]): number | undefined {
+  for (const t of tokens) {
+    if (/^\d{1,2}$/.test(t)) { const v = Number(t); if (v >= 1 && v <= 20) return v; }
+    if (NUMBER_WORDS[t]) return NUMBER_WORDS[t];
+  }
+  return undefined;
+}
