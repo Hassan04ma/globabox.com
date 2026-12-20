@@ -53,7 +53,7 @@ export default function ProductCard({ product, language, onViewDetails, isFavori
         </button>
         <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-[#eeeae4] pt-3">
           <span className="text-lg font-black tracking-tight text-[#59483B] sm:text-xl">{product.price.toLocaleString('fr-MA')} <small className="text-[11px] font-bold">DH</small></span>
-          {discountPercent > 0 && product.originalPrice && <del className="text-xs font-medium text-slate-400">{product.originalPrice.toLocaleString('fr-MA')} DH</del>}
+          {discountPercent > 0 && product.originalPrice && <del className="text-xs font-medium text-[#776757]">{product.originalPrice.toLocaleString('fr-MA')} DH</del>}
         </div>
         <button type="button" onClick={() => onViewDetails(product)}
           className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#59483B] px-3 py-2 text-xs font-bold text-white transition-all hover:bg-[#B89455] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B89455] focus-visible:ring-offset-2">

@@ -75,7 +75,7 @@ export default function StoreFooter({language,onHome,onBrowse,onTrack,onCart,onL
           <p className="mt-5 font-[var(--font-display)] text-lg text-[#59483B]">{c.tagline}</p>
           <p className="mt-2 text-[13px] leading-7 text-[#6b5a4c]">{c.intro}</p>
           {socials.length>0&&<div className="mt-6">
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.16em] text-[#9c7b43]">{c.follow}</p>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.16em] text-[#7f6334]">{c.follow}</p>
             <div className="flex flex-wrap items-center gap-2.5">
               {socials.map(({key,href,label,Icon})=><a key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}
                 className="flex h-11 w-11 items-center justify-center rounded-full border border-[#e8dfd1] bg-white transition hover:-translate-y-0.5 hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455]"><Icon className="h-6 w-6"/></a>)}

@@ -136,7 +136,7 @@ const send=(name:string,values:Record<string,unknown>={})=>{
     win().gtag!('event',name==='PageView'?'page_view':name==='ViewContent'?'view_item':name==='AddToCart'?'add_to_cart':name==='InitiateCheckout'?'begin_checkout':name==='Purchase'?'purchase':name==='WhatsAppClick'?'generate_lead':name,values);
   if(granted('marketing')){
     const w=win();
-    if(config.metaPixelId&&w.fbq)w.fbq('track',name==='WhatsAppClick'?'Lead':name,values);
+    if(config.metaPixelId&&w.fbq){const ref=typeof values.transaction_id==='string'?values.transaction_id:'';ref?w.fbq('track',name,values,{eventID:'purchase-'+ref}):w.fbq('track',name==='WhatsAppClick'?'Lead':name,values);}
     if(config.tikTokPixelId&&w.ttq)(name==='PageView'?w.ttq.page():w.ttq.track(name==='Purchase'?'PlaceAnOrder':name==='WhatsAppClick'?'Contact':name,values));
     if(config.pinterestTagId&&w.pintrk)w.pintrk('track',name==='Purchase'?'checkout':name==='AddToCart'?'addtocart':'pagevisit',values);
     if(config.snapPixelId&&w.snaptr)w.snaptr('track',name==='Purchase'?'PURCHASE':name==='AddToCart'?'ADD_CART':name==='ViewContent'?'VIEW_CONTENT':'PAGE_VIEW',values);
@@ -158,11 +158,29 @@ export function triggerAddToCart(product:{id:string;name:string;price:number;cat
   send('AddToCart',{content_ids:[product.id],content_name:product.name,content_category:product.category||'',content_type:'product',currency:'MAD',value:product.price*quantity,quantity,
     items:[{item_id:product.id,item_name:product.name,price:product.price,quantity}]});
 }
-export function triggerInitiateCheckout(cartItems:any[],totalPrice:number){
+/** Sends an event once per browser session for the same key (re-opening the cart or a re-render never duplicates it). */
+function once(key:string):boolean{
+  try{
+    const k='gb_evt_'+key;
+    if(window.sessionStorage.getItem(k))return false;
+    window.sessionStorage.setItem(k,'1');
+  }catch{/* private mode: still send */}
+  return true;
+}
+/** Cart lines may be CartItem ({product, quantity}) or flat items ({id, name, price, quantity}). */
+const flatItems=(items:any[])=>items.map(x=>x&&x.product?{id:x.product.id,name:x.product.name?.fr||x.product.name||'',price:Number(x.product.price)||0,quantity:Number(x.quantity)||1}:x);
+export function triggerInitiateCheckout(rawItems:any[],totalPrice:number){
+  const cartItems=flatItems(rawItems).filter(x=>x&&x.id);
+  if(!cartItems.length)return;
+  // Same cart content → one InitiateCheckout per session.
+  if(!once('checkout_'+cartItems.map(x=>x.id+'x'+x.quantity).sort().join(',')))return;
   send('InitiateCheckout',{content_ids:cartItems.map(x=>x.id),content_type:'product',currency:'MAD',value:totalPrice,
     items:cartItems.map(x=>({item_id:x.id,item_name:x.name,price:x.price,quantity:x.quantity}))});
 }
-export function triggerPurchase(reference:string,cartItems:any[],totalPrice:number){
+export function triggerPurchase(reference:string,rawItems:any[],totalPrice:number){
+  // Only called after the server confirmed and stored the order; never twice for the same reference.
+  if(!reference||!once('purchase_'+reference))return;
+  const cartItems=flatItems(rawItems);
   send('Purchase',{transaction_id:reference,order_ref:reference,content_ids:cartItems.map(x=>x.id),content_type:'product',currency:'MAD',value:totalPrice,
     items:cartItems.map(x=>({item_id:x.id,item_name:x.name,price:x.price,quantity:x.quantity}))});
 }

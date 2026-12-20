@@ -13,7 +13,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/*"
+      "/api/*",
+      "/sitemap.xml"
     ]
   },
   "ai": {
