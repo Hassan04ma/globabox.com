@@ -655,7 +655,9 @@ function ProductReviews({ productId, product, language }: { productId: string; p
       });
       const data: any = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || 'Review submission failed');
-      setMessage(language === 'ar' ? 'تم إرسال تقييمك بنجاح.' : language === 'en' ? 'Your review was submitted.' : 'Votre avis a été envoyé.');
+      setMessage(data?.verified
+        ? (language === 'ar' ? 'شكراً! الرأي ديالك (شراء مؤكد) غادي يتنشر من بعد المراجعة.' : language === 'en' ? 'Thank you! Your verified review will be published after it is checked.' : 'Merci ! Votre avis (achat vérifié) sera publié après vérification.')
+        : (language === 'ar' ? 'شكراً! الرأي ديالك غادي يتنشر من بعد المراجعة.' : language === 'en' ? 'Thank you! Your review will be published after it is checked.' : 'Merci ! Votre avis sera publié après vérification.'));
       setComment('');
       setOrderReference('');
       setPhone('');
@@ -713,7 +715,7 @@ function ProductReviews({ productId, product, language }: { productId: string; p
             <input value={phone} onChange={e => setPhone(e.target.value)} maxLength={20} inputMode="tel" placeholder={language === 'ar' ? 'الهاتف للتأكيد (اختياري)' : language === 'en' ? 'Phone for verification (optional)' : 'Téléphone pour vérification (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none" />
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-slate-500">{message}</span>
+            <span className="text-[11px] text-[#6b5a4c]">{language === 'ar' ? 'شارة «شراء مؤكد» كتعطى ملي الطلبية موصولة.' : language === 'en' ? '“Verified purchase” requires a delivered order.' : '« Achat vérifié » : commande livrée requise.'}</span>
             <button type="button" disabled={saving} onClick={submitReview} className="rounded-lg bg-[#59483B] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
               {saving ? (language === 'ar' ? 'جاري الإرسال...' : language === 'en' ? 'Sending...' : 'Envoi...') : (language === 'ar' ? 'إرسال التقييم' : language === 'en' ? 'Submit review' : 'Envoyer l’avis')}
             </button>
@@ -721,6 +723,7 @@ function ProductReviews({ productId, product, language }: { productId: string; p
         </div>
       )}
 
+      {message && <p role="status" className="mt-3 rounded-lg bg-[#F7F3ED] px-3 py-2 text-xs text-[#59483B]">{message}</p>}
       <div className="mt-3 space-y-2">
         {reviews.length ? reviews.slice(0, 5).map(review => (
           <div key={review.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3">

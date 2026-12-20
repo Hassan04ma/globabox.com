@@ -25,6 +25,7 @@ import OrderSuccessModal from './components/OrderSuccessModal';
 import WhatsAppIcon from './components/WhatsAppIcon';
 import { saveMyOrder } from './utils/myOrders';
 import StoreFooter from './components/StoreFooter';
+import HomeReviewsCarousel from './components/HomeReviewsCarousel';
 
 // Lazy loaded modal components for performance optimization
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal'));
@@ -1040,6 +1041,8 @@ Merci de confirmer la disponibilité et la livraison.`;
       {isHome && !infoPage && <TrustBadges language={language}/>}
       {isHome && !infoPage && <FAQSection language={language}/>}
       {isHome && !infoPage && <StoreLocation language={language} mapsLink={storefront.social.maps}/>}
+      {/* Genuine, admin-approved customer reviews — hidden until enough are featured. */}
+      {isHome && !infoPage && <HomeReviewsCarousel language={language}/>}
 
       {/* 6. Professional public storefront footer */}
       <StoreFooter
