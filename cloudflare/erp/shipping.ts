@@ -117,10 +117,6 @@ async function saveOrder(db: D1Database, id: string, order: any) {
 }
 const TRACKING_RE = /^[A-Za-z0-9][A-Za-z0-9 ._\/-]{0,99}$/;
 
-/** Hook used by other modules (inventory, notifications) when a shipment status changes. */
-export type ShipmentHook = (db: D1Database, order: any, from: string, to: string, actor: Principal) => Promise<void>;
-let hooks: ShipmentHook[] = [];
-export const onOrderStatusFromShipment = (h: ShipmentHook) => { hooks.push(h); };
 
 /* ------------------------------------------------------------------ routes */
 export async function handleShipping(request: Request, env: ShipEnv, url: URL): Promise<Response | null> {
@@ -244,7 +240,6 @@ export async function handleShipping(request: Request, env: ShipEnv, url: URL): 
     found.order.status = 'ready_for_pickup';
     await saveOrder(db, found.id, found.order);
     await logOrderEvent(db, found.id, g.principal, 'shipping', { from, to: found.order.status, data: { carrier: carrier.name, trackingNumber: tracking, shipmentId: id } });
-    for (const h of hooks) await h(db, found.order, from, found.order.status, g.principal).catch(e => console.error('[GLOBABOX] shipment hook', e));
     await audit(db, request, g.principal, 'shipment.created', 'shipment', id, undefined, { order: found.order.reference, carrier: carrier.name, tracking });
     const created = await db.prepare('SELECT s.*, c.name AS carrier_name FROM shipments s LEFT JOIN carriers c ON c.id=s.carrier_id WHERE s.id=?').bind(id).first<any>();
     return json({ success: true, id, shipment: shipmentOut(created) }, 201);
@@ -289,7 +284,6 @@ export async function handleShipping(request: Request, env: ShipEnv, url: URL): 
         if (status === 'delivered') found.order.deliveredAt = nowIso();
         await saveOrder(db, found.id, found.order);
         await logOrderEvent(db, found.id, g.principal, 'status', { from, to: next, note: 'shipment: ' + status });
-        for (const h of hooks) await h(db, found.order, from, next, g.principal).catch(e => console.error('[GLOBABOX] shipment hook', e));
       }
       await audit(db, request, g.principal, 'shipment.status', 'shipment', id, { status: s.status }, { status });
       return json({ success: true });

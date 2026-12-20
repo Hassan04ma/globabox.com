@@ -1,3 +1,4 @@
+import { runStatusHooks } from './erp/hooks';
 /**
  * Order confirmation workflow: assignment, call attempts, notes, callbacks, duplicate detection,
  * order history and employee performance. All checks run on the server.
@@ -34,6 +35,7 @@ export async function logOrderEvent(db: D1Database, orderId: string, actor: Prin
     await db.prepare('INSERT INTO order_events (order_id,actor_id,actor_name,type,status_from,status_to,outcome,note,data_json) VALUES (?,?,?,?,?,?,?,?,?)')
       .bind(orderId, actor.id, actor.username, type, e.from ?? null, e.to ?? null, e.outcome ?? null, e.note ?? null, e.data === undefined ? null : JSON.stringify(e.data)).run();
   } catch (err) { console.error('[GLOBABOX] order history write failed', err); }
+  if (e.from && e.to && e.from !== e.to) await runStatusHooks(db, orderId, e.from, e.to, actor);
 }
 
 /** Staff without "see all orders" only see unassigned new orders and orders assigned to them. */
