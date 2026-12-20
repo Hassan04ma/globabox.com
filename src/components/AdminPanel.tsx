@@ -1,3 +1,4 @@
+import { isVideoUrl, productVideosOf, type ProductVideo } from '../productVideos';
 import React, { useEffect, useState } from 'react';
 import { toSquareProductImage } from '../utils/squareImage';
 import * as XLSX from 'xlsx';
@@ -353,6 +354,7 @@ export default function AdminPanel({
     subcategory: string;
     image: string;
     additionalImages: string[];
+    videos: ProductVideo[];
     inStock: boolean;
     stockStatus: 'in_stock' | 'limited' | 'out_of_stock';
     bestSeller: boolean;
@@ -390,6 +392,7 @@ export default function AdminPanel({
     subcategory: '',
     image: '',
     additionalImages: [],
+    videos: [],
     inStock: true,
     stockStatus: 'in_stock',
     bestSeller: false,
@@ -997,7 +1000,7 @@ export default function AdminPanel({
       featuresFr:['Capacité annoncée 40 L','Poches multiples','Bretelles réglables et rembourrées','Dos en maille respirante'],
       featuresAr:['السعة المعلنة 40 لتر','جيوب متعددة','أحزمة مبطنة قابلة للتعديل','ظهر شبكي للتهوية'],
       featuresEn:['Advertised capacity 40 L','Multiple pockets','Adjustable padded straps','Breathable mesh back'],
-      image:'',additionalImages:[],fallbackImage:'',fallbackImages:[],inStock:false,stockStatus:'out_of_stock',
+      image:'',additionalImages:[],videos:[],fallbackImage:'',fallbackImages:[],inStock:false,stockStatus:'out_of_stock',
       bestSeller:false,newArrival:false,featured:false,isActive:false,
       tags:[],sku:'',barcode:'',seoTitle:'',seoDescription:''
     });
@@ -1044,6 +1047,7 @@ export default function AdminPanel({
       subcategory: '',
       image: '',
       additionalImages: [],
+    videos: [],
       inStock: false,
       stockStatus: 'out_of_stock',
       bestSeller: false,
@@ -1078,7 +1082,9 @@ export default function AdminPanel({
       category: prod.category,
       subcategory: prod.subcategory || '',
       image: prod.image,
-      additionalImages: prod.additionalImages || [],
+      // Legacy: video links that were mixed into the photo gallery move to the video section.
+      additionalImages: (prod.additionalImages || []).filter(u => !isVideoUrl(u)),
+      videos: productVideosOf(prod),
       inStock: prod.inStock,
       stockStatus: prod.stockStatus || (prod.inStock ? 'in_stock' : 'out_of_stock'),
       bestSeller: !!prod.bestSeller,
@@ -1174,6 +1180,7 @@ export default function AdminPanel({
       fallbackImage: productForm.fallbackImage || '',
       fallbackImages: productForm.fallbackImages || [],
       additionalImages: productForm.additionalImages || [],
+      videos: productForm.videos || [],
       rating: editingProduct ? editingProduct.rating : 0,
       reviewsCount: editingProduct ? editingProduct.reviewsCount : 0,
       inStock: productForm.stockStatus !== 'out_of_stock',

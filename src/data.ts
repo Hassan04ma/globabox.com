@@ -1,3 +1,4 @@
+import type { ProductVideo } from './productVideos';
 import { CALL_PHONE_DISPLAY, WHATSAPP_BUSINESS_NUMBER, WHATSAPP_BUSINESS_LINK } from './contactConfig';
 export interface Product {
   id: string;
@@ -39,6 +40,8 @@ export interface Product {
   fallbackImage?: string;
   fallbackImages?: string[];
   additionalImages: string[];
+  /** Product videos (uploaded to R2 or external HTTPS links), max 5, shown in the gallery after the photos. */
+  videos?: ProductVideo[];
   rating: number;
   reviewsCount: number;
   inStock: boolean;

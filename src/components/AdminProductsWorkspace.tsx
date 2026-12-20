@@ -1,5 +1,6 @@
 import { Package, ChevronRight, Plus, CheckCircle2, Search, Trash2, X } from 'lucide-react';
-import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react';
+import { useState, type ChangeEvent, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import AdminProductVideos from './AdminProductVideos';
 import type { Product, Category } from '../types';
 import { STORE_DEPARTMENTS } from '../storefrontDepartments';
 import { getStoreSubcategories } from '../storefrontSubcategories';
@@ -30,6 +31,8 @@ export default function AdminProductsWorkspace(p:Props){
  handleStartAddProduct,handleStartEditProduct,handleDeleteProduct,handleBulkPublishProducts,
  handleBulkDeleteProducts,clearProductSelection,toggleSelectAllVisibleProducts,toggleProductSelection,
  exportProductsToJSON,exportProductsToCSV,exportProductsToExcel,importProductsFromJSON,importProductsFromCSV,importProductsFromExcel,downloadProductsExcelTemplate,uploadProductPhotos}=p;
+ const [videoBusy,setVideoBusy]=useState(false);
+ const mediaTitle={fr:'Photos et vidéos du produit',ar:'صور وفيديوهات المنتج',en:'Product photos and videos'}[language];
  return (
 <div dir={language==='ar'?'rtl':'ltr'} lang={language} className="space-y-6">
 
@@ -83,8 +86,8 @@ export default function AdminProductsWorkspace(p:Props){
           </section>
           <section className="rounded-2xl border border-[#e8dfd1] bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div><h4 className="text-base font-black text-[#59483B]">Photos et galerie</h4>
-                <p className="mt-1 text-xs text-slate-500">JPG, PNG ou WebP · recadrées automatiquement en 800×800 · 8 images par sélection. Vidéo : ajoutez un lien .mp4 dans la galerie.</p></div>
+              <div><h4 className="text-base font-black text-[#59483B]">{mediaTitle}</h4>
+                <p className="mt-1 text-xs text-slate-500">Photos : JPG, PNG ou WebP · recadrées automatiquement en 800×800 · 8 images par sélection. Vidéos : section ci-dessous.</p></div>
             </div>
             <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#bad7c5] bg-[#f6fbf7] p-4 text-center text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]">
               <Plus size={24}/>{mediaUploading?'Téléversement des images…':'Ajouter des images depuis votre ordinateur'}
@@ -114,6 +117,8 @@ export default function AdminProductsWorkspace(p:Props){
                 onChange={e=>setProductForm({...productForm,additionalImages:e.target.value.split(/\n/).map(v=>v.trim()).filter(Boolean)})}
                 className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#59483B]"/>
             </details>
+            <AdminProductVideos language={language} videos={productForm.videos||[]} onBusyChange={setVideoBusy}
+              onChange={videos=>setProductForm((current:any)=>({...current,videos}))}/>
           </section>
           <section className="rounded-2xl border border-[#e8dfd1] bg-white p-5 shadow-sm sm:p-6">
             <h4 className="mb-4 text-base font-black text-[#59483B]">Description détaillée</h4>
@@ -317,7 +322,7 @@ export default function AdminProductsWorkspace(p:Props){
           <p className="flex min-w-0 items-center gap-2 text-[11px] leading-5 text-[#667f70]"><CheckCircle2 size={16} className="shrink-0 text-[#237953]"/>{editingProduct?'Enregistrement des modifications dans D1':'Création en brouillon dans Cloudflare D1'}</p>
           <div className="flex flex-1 justify-end gap-2 sm:flex-none">
             <button type="button" onClick={()=>{setEditingProduct(null);setIsAddingProduct(false);}} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#486658] hover:bg-[#f2f7f4]">Annuler</button>
-            <button type="submit" disabled={mediaUploading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#59483B] px-5 text-xs font-extrabold text-white hover:bg-[#59483B] disabled:cursor-wait disabled:opacity-50"><CheckCircle2 size={17}/>{editingProduct?'Enregistrer':'Enregistrer le brouillon'}</button>
+            <button type="submit" disabled={mediaUploading||videoBusy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#59483B] px-5 text-xs font-extrabold text-white hover:bg-[#59483B] disabled:cursor-wait disabled:opacity-50"><CheckCircle2 size={17}/>{editingProduct?'Enregistrer':'Enregistrer le brouillon'}</button>
           </div>
         </footer>
       </form>
