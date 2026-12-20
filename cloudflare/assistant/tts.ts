@@ -9,6 +9,7 @@
  * free F0 allowance of 500,000 neural characters/month). Audio is generated on the fly, never stored.
  */
 import type { AssistantEnv } from './index';
+import { normalizeForSpeech } from '../../src/globaSpeech';
 
 export interface TtsEnv extends AssistantEnv {
   AZURE_SPEECH_KEY?: string;
@@ -69,20 +70,16 @@ export function ttsBudget(db: D1Database, limit: number) {
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-/** Text fit for speaking: no URLs, emojis, markdown; prices read as dirhams. */
-export function cleanForSpeech(text: string): string {
-  return String(text || '')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/[•*_#`|>]/g, ' ')
-    .replace(/\bMAD\b|\bDH\b/g, 'dirhams')
-    .replace(/\s+/g, ' ').trim()
-    .slice(0, MAX_TTS_CHARS);
+/** Text fit for speaking: no URLs/domains, emojis, markdown; brand names, prices and sizes per language. */
+export function cleanForSpeech(text: string, lang: TtsLang = 'fr'): string {
+  return normalizeForSpeech(text, lang, MAX_TTS_CHARS);
 }
 
 export function buildSsml(text: string, voice: { name: string; locale: string }, lang: TtsLang): string {
-  const rate = lang === 'ar' ? '-4%' : '0%';
-  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.locale}"><voice name="${voice.name}"><prosody rate="${rate}">${xml(text)}</prosody></voice></speak>`;
+  // Slightly slower Arabic for clear Darija; a short pause after each sentence for natural phrasing.
+  const rate = lang === 'ar' ? '-6%' : '-2%';
+  const body = xml(text).replace(/([.!?؟])\s+(?=\S)/g, '$1<break time="220ms"/> ');
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.locale}"><voice name="${voice.name}"><prosody rate="${rate}">${body}</prosody></voice></speak>`;
 }
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
@@ -93,7 +90,7 @@ export async function synthesize(env: TtsEnv, body: unknown, fetcher: Fetcher = 
   if (!provider) return json({ error: 'tts_unavailable' }, 503);
   const b = (body && typeof body === 'object' ? body : {}) as { text?: unknown; lang?: unknown };
   const lang: TtsLang = b.lang === 'ar' || b.lang === 'en' ? b.lang : 'fr';
-  const text = cleanForSpeech(typeof b.text === 'string' ? b.text : '');
+  const text = cleanForSpeech(typeof b.text === 'string' ? b.text : '', lang);
   if (!text) return json({ error: 'empty_text' }, 400);
   if (!await ttsBudget(env.DB, ttsDailyChars(env)).consume(text.length)) return json({ error: 'tts_quota' }, 429);
 

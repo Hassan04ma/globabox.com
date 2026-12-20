@@ -19,7 +19,7 @@ import { getRecognition, type SpeakResult, type SR, type VoiceLang } from './use
 export type CallPhase = 'idle' | 'connecting' | 'listening' | 'hearing' | 'transcribing' | 'thinking' | 'speaking' | 'muted' | 'ended';
 export type CallEngine = 'server' | 'browser';
 export type CallNotice = null | 'not-understood' | 'stt-fallback-browser' | 'stt-fallback-server' | 'stt-failed' | 'no-arabic-voice' | 'reply-failed' | 'rate';
-export interface CallReply { text: string; lang?: string }
+export interface CallReply { text: string; lang?: string; /** Text for the voice when it differs from the displayed text. */ speech?: string }
 
 interface Options {
   serverStt: boolean;
@@ -225,9 +225,9 @@ export function useLiveCall(opts: Options) {
     setPhase('speaking');
     const now = performance.now();
     Object.assign(vad.current, { speakStart: now, echoPeak: 0, bargeMs: 0, last: now });
-    const r = await o.current.speak(reply.text, reply.lang);
+    const r = await o.current.speak(reply.speech || reply.text, reply.lang);
     if (!alive(id) || myTurn !== turn.current) return;
-    if (r === 'unavailable' && reply.lang === 'ar') setNotice('no-arabic-voice');
+    if (r === 'unavailable' && (reply.lang === 'ar' || reply.lang === 'darija_latin')) setNotice('no-arabic-voice');
   }, [setPhase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleText = useCallback(async (text: string) => {

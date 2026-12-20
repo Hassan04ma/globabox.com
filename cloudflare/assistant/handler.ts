@@ -8,7 +8,7 @@
  *    reply and pick products among the candidates; every returned id is validated.
  * 4. Otherwise answer from the catalog with fixed texts, flagged `mode: "catalog"`.
  */
-import { detectLanguage, normalize, type ReplyLanguage } from './text';
+import { detectLanguage, isReplyLanguage, normalize, type ReplyLanguage } from './text';
 import { parseMessage, mergeWithContext, sanitizeFilters, type SearchFilters, type Topic, type DynamicCategory } from './intent';
 import {
   toAssistantProduct, searchCatalog, similarProducts, complementaryProducts, productLine,
@@ -16,6 +16,7 @@ import {
 } from './catalog';
 import { AiProviderError, type AiProvider, type ChatMessage } from './provider';
 import { T, QUICK, STORE_FACTS, fill, relaxedDetails } from './messages';
+import { darijaLatinToArabic } from '../../src/globaSpeech';
 
 export interface AssistantQuota {
   /** Atomically reserves one AI call for today; false when the daily budget is used. */
@@ -37,6 +38,8 @@ interface CartLine { productId: string; quantity: number; price?: number; select
 export interface AssistantRequest {
   message: string;
   uiLanguage: 'fr' | 'ar' | 'en';
+  /** Language the conversation has been using so far (kept unless the customer switches). */
+  conversationLanguage?: ReplyLanguage;
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
   state: { filters?: SearchFilters; productIds: string[] };
   context: { productId?: string; cart: CartLine[] };
@@ -57,6 +60,10 @@ export interface AssistantResponse {
   actions: AssistantAction[];
   reply: string;
   language: ReplyLanguage;
+  /** Text for the voice when it differs from `reply` (Darija in Latin letters → Arabic script for the Moroccan voice). */
+  speech?: string;
+  /** Voice to use: ar = Moroccan Arabic (Darija/Arabic), fr, en. */
+  speechLang: 'ar' | 'fr' | 'en';
   products: AssistantProduct[];
   quickReplies: string[];
   handoff: boolean;
@@ -88,7 +95,8 @@ export function parseAssistantRequest(body: any): AssistantRequest | null {
       ...(text(l.selectedSize) ? { selectedSize: text(l.selectedSize) } : {}),
       ...(text(l.selectedColor) ? { selectedColor: text(l.selectedColor) } : {}),
     })) : [];
-  return { message, uiLanguage, history, state, context: { productId, cart } };
+  const conversationLanguage = isReplyLanguage(body.conversationLanguage) ? body.conversationLanguage : undefined;
+  return { message, uiLanguage, ...(conversationLanguage ? { conversationLanguage } : {}), history, state, context: { productId, cart } };
 }
 
 interface Plan {
@@ -293,13 +301,15 @@ function plan(req: AssistantRequest, lang: ReplyLanguage, catalog: AssistantProd
 const LANG_RULE: Record<ReplyLanguage, string> = {
   fr: 'French.',
   en: 'English.',
-  ar: 'Arabic script. If the customer wrote Moroccan Darija in Arabic script, answer in natural Moroccan Darija (Arabic script); if they wrote Modern Standard Arabic, answer in simple Modern Standard Arabic.',
-  darija_latin: 'Moroccan Darija written in Latin letters (Arabizi with 3/7/9 when natural), mixing French words the way Moroccans do.',
+  ar: 'Arabic script. If the customer wrote Moroccan Darija in Arabic script, answer in natural Moroccan Darija (Arabic script); if they wrote Modern Standard Arabic, answer in simple Modern Standard Arabic. Write numbers with Western digits.',
+  darija_latin: 'Moroccan Darija written in Latin letters (Arabizi with 3/7/9 when natural), mixing French words the way Moroccans do. ALSO fill "speech" with the same reply written in Moroccan Darija Arabic script (natural spoken Darija, Western digits, product names may stay in Latin letters): it is read aloud by a Moroccan voice.',
 };
 
 function systemPrompt(lang: ReplyLanguage): string {
   return [
-    'You are GLOBA, the shopping assistant of GLOBABOX, a Moroccan online store for fashion, beauty and accessories (women and men).',
+    'You are Globa, the female personal shopping assistant of Globabox, a Moroccan online store for fashion, beauty and accessories (women and men).',
+    'You are a woman: use feminine forms about yourself (French: "je suis ravie", "votre assistante"; Darija: "أنا المساعدة ديالك", "ana lmousa3ida dyalk"). Your replies are also read aloud, so write natural spoken sentences.',
+    'Names: in Arabic script write گلوبا (you) and گلوبا بوكس (the store); in Latin letters write Globa and Globabox. Never write URLs, web addresses or the domain name.',
     'Be a professional, warm, concise personal shopping advisor. Goal: help the customer find the right product and buy with confidence.',
     'STRICT RULES:',
     '1. Recommend ONLY products from CANDIDATE_PRODUCTS, referencing them by their exact id. Never invent products, prices, discounts, stock, colours, sizes, materials, reviews, delivery times or policies. If something is not in the data, say you do not know and offer WhatsApp.',
@@ -320,7 +330,9 @@ function systemPrompt(lang: ReplyLanguage): string {
     '- when nothing fits (Darija): "ماكاينش دابا [category] تحت [budget] درهم. واش نقلب ليك فميزانية كبر شوية؟"',
     'STORE FACTS (the only policies you may state):',
     STORE_FACTS,
-    'Answer with JSON only: {"reply": string, "productIds": string[], "quickReplies": string[]}',
+    lang === 'darija_latin'
+      ? 'Answer with JSON only: {"reply": string, "productIds": string[], "quickReplies": string[], "speech": string}'
+      : 'Answer with JSON only: {"reply": string, "productIds": string[], "quickReplies": string[]}',
   ].join('\n');
 }
 
@@ -345,8 +357,11 @@ function userPrompt(req: AssistantRequest, lang: ReplyLanguage, p: Plan, categor
 export async function handleAssistant(req: AssistantRequest, deps: AssistantDeps): Promise<AssistantResponse> {
   const [rawProducts, categories] = await Promise.all([deps.products(), deps.categories()]);
   const catalog = rawProducts.map(toAssistantProduct).filter((p): p is AssistantProduct => !!p);
-  const lang = detectLanguage(req.message, req.uiLanguage);
+  const lang = detectLanguage(req.message, req.uiLanguage, req.conversationLanguage);
   const p = plan(req, lang, catalog, categories);
+  const speechLang: AssistantResponse['speechLang'] = lang === 'ar' || lang === 'darija_latin' ? 'ar' : lang;
+  // Darija in Latin letters is spoken by the Moroccan voice from an Arabic-script version of the same answer.
+  const fixedSpeech = () => lang === 'darija_latin' ? plan(req, 'ar', catalog, categories).fallbackReply : undefined;
   const byId = new Map(catalog.map(x => [x.id, x]));
   const current = req.context.productId ? byId.get(req.context.productId) : undefined;
   const nextState = (shown: AssistantProduct[]) => ({
@@ -355,7 +370,8 @@ export async function handleAssistant(req: AssistantRequest, deps: AssistantDeps
   });
   const fallback = (aiAvailable: boolean, mode: 'catalog' | 'store' = 'catalog'): AssistantResponse => {
     const shown = p.candidates.slice(0, 9);
-    return { mode, actions: p.actions, reply: p.fallbackReply, language: lang, products: shown, quickReplies: p.quick, handoff: p.handoff, state: nextState(shown), aiAvailable };
+    const speech = fixedSpeech();
+    return { mode, actions: p.actions, reply: p.fallbackReply, language: lang, ...(speech ? { speech } : {}), speechLang, products: shown, quickReplies: p.quick, handoff: p.handoff, state: nextState(shown), aiAvailable };
   };
 
   // Commands and verified store facts use fixed texts: reliable, instant and no AI quota.
@@ -385,7 +401,8 @@ export async function handleAssistant(req: AssistantRequest, deps: AssistantDeps
       if (c.id.length >= 4 && reply.includes(c.id)) reply = reply.split(c.id).join(label);
     }
     return {
-      mode: 'ai', actions: p.actions, reply, language: lang, products: shown,
+      mode: 'ai', actions: p.actions, reply, language: lang,
+      ...(lang === 'darija_latin' ? { speech: ai.speech || darijaLatinToArabic(reply) } : {}), speechLang, products: shown,
       // Fixed, tested follow-ups first: model suggestions only when none apply.
       quickReplies: p.quick.length ? p.quick : ai.quickReplies, handoff: p.handoff,
       state: nextState(shown), aiAvailable: true,

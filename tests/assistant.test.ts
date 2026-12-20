@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { detectLanguage, normalize } from '../cloudflare/assistant/text';
 import { parseMessage } from '../cloudflare/assistant/intent';
 import { handleAssistant, parseAssistantRequest, type AssistantDeps } from '../cloudflare/assistant/handler';
-import { cleanTranscript } from '../cloudflare/assistant/stt';
+import { cleanTranscript, transcribeRequest, isPromptEcho, STT_PROMPTS } from '../cloudflare/assistant/stt';
+import { normalizeForSpeech, darijaLatinToArabic } from '../src/globaSpeech';
 import { synthesize, buildSsml, cleanForSpeech } from '../cloudflare/assistant/tts';
 import { parseAiReply, AiProviderError, type AiProvider, type ChatMessage } from '../cloudflare/assistant/provider';
 import worker from '../cloudflare/worker';
@@ -301,5 +302,68 @@ assert.equal(parseMessage('avec quoi porter ce sac ?').topic, 'outfit');
   assert.equal(bad.status, 502); assert.ok(!JSON.stringify(await bad.json()).includes('k-secret'), 'key never echoed');
   const st: any = await (await worker.fetch(new Request('https://x.test/api/assistant/status'), { ...env, AZURE_SPEECH_KEY: 'k', AZURE_SPEECH_REGION: 'westeurope', DB: { prepare() { return { bind() { return this; }, async run() { return {}; }, async first() { return { ai_calls: 0 }; } }; } } })).json();
   assert.equal(st.tts, true); assert.equal(st.ttsVoice, 'ar-MA-MounaNeural');
+
+  // ---- Multilingual voice: language detection, Darija speech, pronunciation ----
+  assert.equal(detectLanguage('bghit un sac noir pour ma femme', 'fr'), 'darija_latin', 'Darija with French words stays Darija');
+  assert.equal(detectLanguage('wach kayn had sac f lkahwi', 'ar'), 'darija_latin', 'Darija in Latin letters independent of UI');
+  assert.equal(detectLanguage('Je voudrais un parfum pour homme', 'ar'), 'fr', 'French detected on the Arabic interface');
+  assert.equal(detectLanguage('واش عندكم شي صاك كحل؟ prix ?', 'fr'), 'ar', 'Arabic script on the French interface');
+  assert.equal(detectLanguage('oui', 'fr', 'ar'), 'ar', 'a one-word reply keeps the conversation language');
+  assert.equal(detectLanguage('42', 'fr', 'darija_latin'), 'darija_latin');
+  assert.equal(detectLanguage('Je cherche plutôt une montre en acier', 'ar', 'ar'), 'fr', 'a real switch is followed');
+  assert.equal(parseAssistantRequest({ message: 'ok', uiLanguage: 'fr', conversationLanguage: 'darija_latin' })!.conversationLanguage, 'darija_latin');
+  assert.equal(parseAssistantRequest({ message: 'ok', uiLanguage: 'fr', conversationLanguage: 'klingon' })!.conversationLanguage, undefined);
+
+  const dl = await handleAssistant(ask('bghit chi sac k7el ta7t 300dh'), deps());
+  assert.equal(dl.language, 'darija_latin'); assert.equal(dl.speechLang, 'ar', 'Darija in Latin letters uses the Moroccan voice');
+  assert.ok(dl.speech && /[\u0600-\u06FF]/.test(dl.speech), 'catalog reply has an Arabic-script speech text');
+  const dlAi = await handleAssistant(ask('bghit chi sac k7el'), deps(new FakeProvider(() => ({ reply: 'Hahoma 2 sacs k7lin.', productIds: [], speech: 'هاهوما جوج صاكات كحلين.' }))));
+  assert.equal(dlAi.speech, 'هاهوما جوج صاكات كحلين.');
+  const dlAiNoSpeech = await handleAssistant(ask('bghit chi sac k7el'), deps(new FakeProvider(() => ({ reply: 'Bghiti chi lon m3ayen?', productIds: [] }))));
+  assert.ok(/[\u0600-\u06FF]/.test(dlAiNoSpeech.speech || ''), 'transliteration fallback when the model gives no speech');
+  const frAns = await handleAssistant(ask('Je cherche un sac noir'), deps());
+  assert.equal(frAns.speechLang, 'fr'); assert.equal(frAns.speech, undefined);
+  const prov = new FakeProvider(() => ({ reply: 'Bien sûr.', productIds: [] }));
+  await handleAssistant(ask('Je cherche un sac noir'), deps(prov));
+  const sys = prov.calls[0][0].content;
+  assert.ok(sys.includes('گلوبا') && sys.includes('female') && sys.includes('Never write URLs'), 'persona and name rules in the system prompt');
+  const greet = await handleAssistant(ask('السلام'), deps());
+  if (greet.reply.includes('گلوبا')) assert.ok(greet.reply.startsWith('السلام عليكم، مرحبا بيك فگلوبا بوكس.'));
+
+  assert.equal(normalizeForSpeech('مرحبا بيك فـ GLOBABOX 🤎 أنا GLOBA. globabox.com', 'ar'), 'مرحبا بيك فـ گلوبا بوكس أنا گلوبا. گلوبا بوكس');
+  assert.equal(normalizeForSpeech('Je suis GLOBA AI de GLOBABOX : https://globabox.com/p/1 www.globabox.com', 'fr'), 'Je suis Globa de Globabox :');
+  assert.equal(normalizeForSpeech('Sac — 1 299,00 MAD (-20%)\n• Tailles: S, M', 'fr'), 'Sac, 1299 dirhams (moins 20 pour cent). Tailles: S, M');
+  assert.equal(normalizeForSpeech('صاك بـ280 DH، المقاسات: S, XL', 'ar'), 'صاك بـ280 درهم، المقاسات: إس, إكس إل');
+  assert.ok(!/globabox\.com|https?:/i.test(normalizeForSpeech('Commandez sur globabox.com ou https://wa.me/212', 'fr')), 'no URL is ever spoken');
+  assert.equal(normalizeForSpeech('Globabox', 'en'), 'Globabox');
+  assert.ok(darijaLatinToArabic('Bghiti chi lon m3ayen?').startsWith('بغيتي شي لون معين'));
+  assert.ok(cleanForSpeech('Bienvenue chez GLOBABOX', 'fr').includes('Globabox'));
+  const ssml = buildSsml('Bonjour. Je suis Globa.', { name: 'fr-FR-DeniseNeural', locale: 'fr-FR' }, 'fr');
+  assert.ok(ssml.includes('<break time="220ms"/>'), 'natural pause between sentences');
+
+  // ---- Whisper: vocabulary prompt, prompt echo, Darija mis-detection retry ----
+  assert.ok(isPromptEcho(STT_PROMPTS.auto.slice(0, Math.ceil(STT_PROMPTS.auto.length * 0.7)), STT_PROMPTS.auto));
+  assert.ok(!isPromptEcho('بغيت شي صاك كحل', STT_PROMPTS.ar), 'a real short request is kept'); assert.ok(!isPromptEcho('بغيت عطر رجالي', STT_PROMPTS.auto));
+  const sttCalls: any[] = [];
+  const freeDb: any = { prepare() { return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; }, async first() { return { ai_calls: 0 }; } }; } };
+  const fakeWhisper = (answers: any[]) => ({ DB: freeDb, AI: { async run(_m: string, input: any) { sttCalls.push(input); return answers.shift(); } } });
+  const clip = () => new Request('https://x.test/t', { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: new Uint8Array(4000) });
+  const mis: any = await transcribeRequest(clip(), fakeWhisper([
+    { text: 'بقیت شی ساک', transcription_info: { language: 'fa', duration: 2 } },
+    { text: 'بغيت شي صاك', transcription_info: { language: 'ar', duration: 2 } },
+  ]) as any, null);
+  assert.equal(mis.data.text, 'بغيت شي صاك'); assert.equal(mis.data.language, 'ar');
+  assert.equal(sttCalls[0].language, undefined, 'auto detection first, not forced by the UI');
+  assert.ok(sttCalls[0].initial_prompt.includes('Globabox')); assert.equal(sttCalls[1].language, 'ar');
+  const mixed: any = await transcribeRequest(clip(), fakeWhisper([{ text: 'Bonjour, je cherche un sac noir', transcription_info: { language: 'fr', duration: 2 } }]) as any, null);
+  assert.equal(mixed.data.language, 'fr'); assert.equal(sttCalls.length, 3, 'no retry when the language is supported');
+  const echo: any = await transcribeRequest(clip(), fakeWhisper([{ text: STT_PROMPTS.ar, transcription_info: { language: 'ar', duration: 2 } }]) as any, 'ar');
+  assert.equal(echo.data.text, '', 'prompt echoed on silence is dropped');
+  let firstCall = true;
+  const noPrompt: any = await transcribeRequest(clip(), { DB: freeDb, AI: { async run(_m: string, input: any) {
+    if (firstCall) { firstCall = false; throw new Error('AiError: 5006: Error: additional properties: initial_prompt'); }
+    assert.equal(input.initial_prompt, undefined); return { text: 'salam', transcription_info: { language: 'ar' } };
+  } } } as any, 'ar');
+  assert.equal(noPrompt.data.text, 'salam', 'works on a model without prompt support');
   console.log('assistant tests passed');
 })().catch(err => { console.error(err); process.exit(1); });

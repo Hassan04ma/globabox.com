@@ -6,7 +6,7 @@
 
 export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
 
-export interface AiReply { reply: string; productIds: string[]; quickReplies: string[] }
+export interface AiReply { reply: string; productIds: string[]; quickReplies: string[]; /** Arabic-script version for the voice (Darija in Latin letters only). */ speech?: string }
 
 export interface AiProvider {
   readonly name: string;
@@ -28,6 +28,7 @@ const REPLY_SCHEMA = {
     reply: { type: 'string' },
     productIds: { type: 'array', items: { type: 'string' } },
     quickReplies: { type: 'array', items: { type: 'string' } },
+    speech: { type: 'string' },
   },
   required: ['reply', 'productIds'],
 };
@@ -49,7 +50,8 @@ export function parseAiReply(raw: unknown): AiReply {
   if (!reply) throw new AiProviderError('Model answer has no reply', 'invalid_output');
   const ids = Array.isArray(v.productIds) ? v.productIds.filter((x): x is string => typeof x === 'string').slice(0, 12) : [];
   const quick = Array.isArray(v.quickReplies) ? v.quickReplies.filter((x): x is string => typeof x === 'string' && x.trim().length > 0 && x.length <= 60).slice(0, 3) : [];
-  return { reply, productIds: ids, quickReplies: quick };
+  const speech = typeof v.speech === 'string' && /[\u0600-\u06FF]/.test(v.speech) ? v.speech.trim().slice(0, 1200) : '';
+  return { reply, productIds: ids, quickReplies: quick, ...(speech ? { speech } : {}) };
 }
 
 export class WorkersAiProvider implements AiProvider {
