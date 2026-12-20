@@ -3,7 +3,8 @@
   "name": "globabox-com",
   "main": "cloudflare/worker.ts",
   "vars": {
-    "STORE_ACCEPTING_ORDERS": "true"
+    "STORE_ACCEPTING_ORDERS": "true",
+    "ASSISTANT_AI_DAILY_LIMIT": "120"
   },
   "compatibility_date": "2026-10-01",
   "assets": {
@@ -12,6 +13,9 @@
     "run_worker_first": [
       "/api/*"
     ]
+  },
+  "ai": {
+    "binding": "AI"
   },
   "d1_databases": [
     {

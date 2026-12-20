@@ -16,6 +16,7 @@ jobs:
       - run: npx tsx tests/contactConfig.test.ts
       - run: npx tsx tests/orderQuote.test.ts
       - run: npx tsx tests/workerApi.test.ts
+      - run: npx tsx tests/assistant.test.ts
       - run: npm run build:cloudflare
       - run: bash scripts/test-local-d1.sh
       - run: npx wrangler deploy --dry-run

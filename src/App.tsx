@@ -18,6 +18,7 @@ import { useWishlist } from './utils/wishlist';
 import ProductCard from './components/ProductCard';
 import TrustBadges from './components/TrustBadges';
 import CartDrawer from './components/CartDrawer';
+import GlobaAssistant from './components/GlobaAssistant';
 import OrderSuccessModal from './components/OrderSuccessModal';
 import DeliveryBanner from './components/DeliveryBanner';
 
@@ -1247,6 +1248,20 @@ Merci de confirmer la disponibilité et la livraison.`;
         >
           <WhatsAppIcon className="h-7 w-7" />
         </a>
+      )}
+
+      {/* GLOBA AI shopping assistant (uses the existing cart, product modal and checkout). */}
+      {!isAdminOpen && (
+        <GlobaAssistant
+          language={language}
+          products={products}
+          selectedProduct={selectedProduct}
+          cart={cart}
+          hidden={isCartOpen || isSuccessModalOpen || isTrackingOpen}
+          onAddToCart={handleAddToCart}
+          onInstantCheckout={handleInstantCheckout}
+          onOpenProduct={(product) => setSelectedProduct(product)}
+        />
       )}
 
       {/* Small, unobtrusive return-to-top action after the user scrolls down. */}
