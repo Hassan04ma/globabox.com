@@ -17,6 +17,7 @@ import AdminProductsWorkspace from './AdminProductsWorkspace';
 import AdminReviewsWorkspace from './AdminReviewsWorkspace';
 import AdminTeamWorkspace from './AdminTeamWorkspace';
 import AdminConfirmationWorkspace from './AdminConfirmationWorkspace';
+import ErpSections from './erp/ErpSections';
 import AdminActivityWorkspace from './AdminActivityWorkspace';
 import AdminPasswordChange from './AdminPasswordChange';
 import { CANCEL_REASONS, CANCEL_REASON_LABELS } from '../orderStatuses';
@@ -58,7 +59,7 @@ export default function AdminPanel({
     }).format(date);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'confirmation' | 'customers' | 'products' | 'categories' | 'reviews' | 'storefront' | 'marketing' | 'team' | 'activity'>('dashboard');
+  const [activeTab, setActiveTab] = useState<string>('dashboard');
 
   const [launchStatus, setLaunchStatus] = useState<{databaseReady:boolean;adminConfigured:boolean;checkoutEnabled:boolean;checkoutVerified:boolean}|null>(null);
   const [d1ProbeStatus, setD1ProbeStatus] = useState<'idle'|'running'|'success'|'error'>('idle');
@@ -1661,6 +1662,7 @@ export default function AdminPanel({
         {activeTab === 'confirmation' && me && <AdminConfirmationWorkspace language={language} me={me} />}
         {activeTab === 'team' && me && <AdminTeamWorkspace language={language} me={me} />}
         {activeTab === 'activity' && <AdminActivityWorkspace language={language} />}
+        {me && <ErpSections tab={activeTab} language={language} me={me} />}
         {activeTab === 'marketing' && <AdminTrackingWorkspace language={language} />}
 
 

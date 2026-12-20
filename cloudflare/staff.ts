@@ -25,30 +25,43 @@ export const MODULES = {
   staff: ['view', 'create', 'edit', 'delete'],
   audit: ['view'],
   settings: ['view', 'edit'],
+  shipping: ['view', 'create', 'edit', 'delete'],
+  integrations: ['view', 'edit'],
+  finance: ['view', 'edit', 'export'],
+  cod: ['view', 'edit', 'import'],
+  inventory: ['view', 'edit', 'adjust'],
+  suppliers: ['view', 'create', 'edit', 'delete'],
+  returns: ['view', 'create', 'edit', 'approve'],
+  crm: ['view', 'edit', 'export'],
+  tickets: ['view', 'create', 'edit'],
+  tasks: ['view', 'create', 'edit', 'assign'],
+  notifications: ['view'],
 } as const;
 export type Module = keyof typeof MODULES;
 export type Permission = `${Module}.${string}`;
 export const ALL_PERMISSIONS: string[] = Object.entries(MODULES).flatMap(([m, acts]) => acts.map(a => `${m}.${a}`));
 
 const P = (m: Module, acts: readonly string[] = MODULES[m]) => acts.map(a => `${m}.${a}`);
+/** Every employee gets their notifications and the tasks assigned to them. */
+const COMMON = ['notifications.view', 'tasks.view', 'tasks.edit'];
 
 export const ROLES: Record<string, { label: { fr: string; ar: string; en: string }; permissions: string[] }> = {
   owner: { label: { fr: 'Propriétaire', ar: 'المالك', en: 'Owner' }, permissions: ALL_PERMISSIONS },
   admin: { label: { fr: 'Administrateur', ar: 'مسؤول', en: 'Administrator' }, permissions: ALL_PERMISSIONS },
   product_manager: { label: { fr: 'Gestionnaire produits', ar: 'مسؤول المنتجات', en: 'Product manager' },
-    permissions: ['dashboard.view', ...P('products'), ...P('categories'), 'reviews.view', 'storefront.view'] },
+    permissions: ['dashboard.view', ...P('products'), ...P('categories'), 'reviews.view', 'storefront.view', 'inventory.view', 'inventory.edit', ...P('suppliers'), ...COMMON] },
   confirmation_agent: { label: { fr: 'Agent de confirmation', ar: 'عون التأكيد', en: 'Confirmation agent' },
-    permissions: ['dashboard.view', 'orders.view', 'orders.edit', ...P('confirmation'), 'products.view'] },
+    permissions: ['dashboard.view', 'orders.view', 'orders.edit', ...P('confirmation'), 'products.view', 'crm.view', ...COMMON] },
   tracking_agent: { label: { fr: 'Agent de suivi', ar: 'عون التتبع', en: 'Tracking agent' },
-    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'orders.edit', 'products.view'] },
+    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'orders.edit', 'products.view', 'shipping.view', 'shipping.create', 'shipping.edit', 'returns.view', 'returns.create', 'integrations.view', ...COMMON] },
   warehouse_manager: { label: { fr: 'Responsable entrepôt', ar: 'مسؤول المخزن', en: 'Warehouse manager' },
-    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'orders.edit', 'products.view', 'products.edit'] },
+    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'orders.edit', 'products.view', 'products.edit', ...P('shipping'), ...P('inventory'), 'suppliers.view', ...P('returns'), 'tasks.create', 'tasks.assign', ...COMMON] },
   support_agent: { label: { fr: 'Service client', ar: 'خدمة الزبناء', en: 'Customer support' },
-    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'customers.view', 'reviews.view', 'reviews.approve', 'products.view'] },
+    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'customers.view', 'reviews.view', 'reviews.approve', 'products.view', 'crm.view', 'crm.edit', ...P('tickets'), 'returns.view', 'returns.create', 'shipping.view', ...COMMON] },
   accountant: { label: { fr: 'Comptable', ar: 'محاسب', en: 'Accountant' },
-    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'orders.export', 'products.view', 'product_costs.view', 'reports.view', 'reports.export'] },
+    permissions: ['dashboard.view', 'orders.view', 'orders.view_all', 'orders.export', 'products.view', 'product_costs.view', 'reports.view', 'reports.export', ...P('finance'), ...P('cod'), 'shipping.view', 'returns.view', 'inventory.view', 'suppliers.view', ...COMMON] },
   marketing_manager: { label: { fr: 'Responsable marketing', ar: 'مسؤول التسويق', en: 'Marketing manager' },
-    permissions: ['dashboard.view', 'products.view', ...P('storefront'), ...P('marketing'), 'reviews.view', 'reviews.approve', 'reports.view'] },
+    permissions: ['dashboard.view', 'products.view', ...P('storefront'), ...P('marketing'), 'reviews.view', 'reviews.approve', 'reports.view', 'crm.view', 'crm.export', ...COMMON] },
 };
 export const ASSIGNABLE_ROLES = Object.keys(ROLES).filter(r => r !== 'owner');
 

@@ -5,6 +5,7 @@ import { STORE_DEPARTMENTS, isPublicStoreCategory, HIDDEN_LEGACY_CATEGORIES } fr
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
 import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Principal } from './staff';
+import { handleShipping, publicShipment } from './erp/shipping';
 import { handleOrderWorkflow, filterOrdersFor, canSeeOrder, checkStatusChange, logOrderEvent } from './orderWorkflow';
 import { quoteOrder } from './orderQuote';
 import { assistantResponse, assistantStatus } from './assistant';
@@ -293,6 +294,8 @@ export default {
       if (staffRes) return staffRes;
       const wfRes = await handleOrderWorkflow(request, env as any, url);
       if (wfRes) return wfRes;
+      const shipRes = await handleShipping(request, env as any, url);
+      if (shipRes) return shipRes;
     }
     try {
       // Serve uploaded product imagery from a small D1-backed media store.
@@ -667,8 +670,8 @@ export default {
         };
         const phone = normalisePhone(rawPhone);
         if(!/^[5-7][0-9]{8}$/.test(phone)) return json({error:'Invalid order reference or phone number'},400);
-        const row=await env.DB.prepare("SELECT data_json FROM orders WHERE UPPER(json_extract(data_json, '$.reference')) = ? LIMIT 1")
-          .bind(reference).first<{data_json:string}>();
+        const row=await env.DB.prepare("SELECT id, data_json FROM orders WHERE UPPER(json_extract(data_json, '$.reference')) = ? LIMIT 1")
+          .bind(reference).first<{id:string;data_json:string}>();
         const order = row ? JSON.parse(row.data_json) : null;
         // The same response is used for both an unknown reference and a phone mismatch.
         if(!order || normalisePhone(String(order.phoneNumber || ''))!==phone)
@@ -687,6 +690,7 @@ export default {
             : 0,
           source:'store',
           ...(status === 'delivered' ? {reviewableItems: await reviewableItems(env.DB, {...order, reference})} : {}),
+          ...(await (async () => { const sh = await publicShipment(env.DB, row.id); return sh ? {shipment: sh} : {}; })()),
           courierTrackingAvailable: Boolean(order.shipping?.carrier && order.shipping?.trackingNumber),
           ...(order.shipping?.carrier && order.shipping?.trackingNumber
             ? {carrier:String(order.shipping.carrier).slice(0,100),trackingNumber:String(order.shipping.trackingNumber).slice(0,100)}
