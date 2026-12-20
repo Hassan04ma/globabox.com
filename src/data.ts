@@ -35,6 +35,8 @@ export interface Product {
   readyToPublish?: boolean;
   sourceUrl?: string;
   supplier?: string;
+  /** Confidential purchase price (MAD). Returned only to staff with product_costs.view; never in the public catalogue. */
+  purchasePrice?: number;
   image: string;
   images: string[];
   fallbackImage?: string;

@@ -1,3 +1,4 @@
+import { ORDER_STATUSES, STATUS_LABELS } from '../orderStatuses';
 import { ClipboardList, Search, RefreshCw, Package, ChevronRight, Phone, MapPin, Trash2, Check, PhoneOff, Truck, PackageCheck, X } from 'lucide-react';
 import WhatsAppIcon from './WhatsAppIcon';
 import type { Dispatch, SetStateAction } from 'react';
@@ -123,16 +124,7 @@ export default function AdminOrdersWorkspace(p:Props){
     <select value={orderStatusFilter} onChange={e=>setOrderStatusFilter(e.target.value)} aria-label="Filtrer par statut"
       className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#F7F3ED] px-3 text-sm font-semibold text-[#59483B] outline-none focus:border-[#59483B]">
       <option value="all">Tous les statuts</option>
-      <option value="pending">En attente / nouvel appel</option>
-      <option value="no_answer">Client sans réponse</option>
-      <option value="confirmed">Confirmées</option>
-      <option value="processing">En préparation</option>
-      <option value="picked_up">Colis récupéré par le transporteur</option>
-      <option value="shipped">Expédiées</option>
-      <option value="out_for_delivery">En cours de livraison</option>
-      <option value="delivered">Livrées</option>
-      <option value="returned">Retournées</option>
-      <option value="cancelled">Annulées</option>
+      {ORDER_STATUSES.map(st=><option key={st} value={st}>{STATUS_LABELS[st][language]||STATUS_LABELS[st].fr}</option>)}
     </select>
     <select value={orderCityFilter} onChange={e=>setOrderCityFilter(e.target.value)} aria-label="Filtrer par ville"
       className="min-h-11 w-full rounded-xl border border-slate-200 bg-[#F7F3ED] px-3 text-sm text-[#59483B] outline-none focus:border-[#59483B]">
@@ -221,11 +213,7 @@ export default function AdminOrdersWorkspace(p:Props){
               <select value={order.status} onChange={e=>void handleUpdateOrderStatus(order.id,e.target.value as Order['status'])}
                 aria-label={'État commande '+order.reference}
                 className={'min-h-10 rounded-xl border px-3 text-xs font-extrabold outline-none '+(order.status==='delivered'?'border-[#b9e3c7] bg-[#eff9f2] text-[#16744a]':order.status==='cancelled'?'border-red-200 bg-red-50 text-red-700':'border-[#d7e4d9] bg-[#f6f9f7] text-[#59483B]')}>
-                <option value="pending">En attente / nouvel appel</option><option value="no_answer">Client sans réponse</option>
-                <option value="confirmed">Confirmée</option><option value="processing">En préparation</option>
-                <option value="picked_up">Colis récupéré</option><option value="shipped">Expédiée</option>
-                <option value="out_for_delivery">En cours de livraison</option><option value="delivered">Livrée</option>
-                <option value="returned">Retournée</option><option value="cancelled">Annulée</option>
+                {ORDER_STATUSES.map(st=><option key={st} value={st}>{STATUS_LABELS[st][language]||STATUS_LABELS[st].fr}</option>)}
               </select>
               <button type="button" onClick={()=>void hideOrderFromAdmin(order)} aria-label={"Supprimer la commande "+order.reference} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50">
                 <Trash2 size={16}/>Supprimer

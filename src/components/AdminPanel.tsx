@@ -15,6 +15,11 @@ import AdminCustomersWorkspace from './AdminCustomersWorkspace';
 import AdminOrdersWorkspace from './AdminOrdersWorkspace';
 import AdminProductsWorkspace from './AdminProductsWorkspace';
 import AdminReviewsWorkspace from './AdminReviewsWorkspace';
+import AdminTeamWorkspace from './AdminTeamWorkspace';
+import AdminConfirmationWorkspace from './AdminConfirmationWorkspace';
+import AdminActivityWorkspace from './AdminActivityWorkspace';
+import AdminPasswordChange from './AdminPasswordChange';
+import { CANCEL_REASONS, CANCEL_REASON_LABELS } from '../orderStatuses';
 import AdminCategoriesWorkspace from './AdminCategoriesWorkspace';
 import { STORE_DEPARTMENTS, isPublicStoreCategory } from '../storefrontDepartments';
 import { getStoreSubcategories } from '../storefrontSubcategories';
@@ -53,7 +58,7 @@ export default function AdminPanel({
     }).format(date);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'reviews' | 'storefront' | 'marketing'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'confirmation' | 'customers' | 'products' | 'categories' | 'reviews' | 'storefront' | 'marketing' | 'team' | 'activity'>('dashboard');
 
   const [launchStatus, setLaunchStatus] = useState<{databaseReady:boolean;adminConfigured:boolean;checkoutEnabled:boolean;checkoutVerified:boolean}|null>(null);
   const [d1ProbeStatus, setD1ProbeStatus] = useState<'idle'|'running'|'success'|'error'>('idle');
@@ -132,6 +137,9 @@ export default function AdminPanel({
     } catch {setD1ProbeStatus('error');}
   };
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  /** Signed-in employee (owner or staff) with the permissions the server granted. */
+  const [me, setMe] = useState<{id:string;username:string;name:string;role:string;isOwner:boolean;permissions:string[];mustChangePassword:boolean}|null>(null);
+  const can = (perm: string) => !!me?.permissions.includes(perm);
   const [authLoading, setAuthLoading] = useState(true);
   const [ameexStatus, setAmeexStatus] = useState<string>('Non vérifié');
   const [ameexBusy, setAmeexBusy] = useState(false);
@@ -140,7 +148,7 @@ export default function AdminPanel({
   const [errorMessage, setErrorMessage] = useState('');
   useEffect(() => {
     fetch('/api/admin/session', {credentials:'same-origin',cache:'no-store'}).then(r => r.ok ? r.json() : { authenticated: false })
-      .then((d: unknown) => setIsAuthenticated(!!(d && typeof d === 'object' && 'authenticated' in d && d.authenticated === true)))
+      .then((d: any) => { const ok = d?.authenticated === true; setIsAuthenticated(ok); setMe(ok && d.user ? d.user : null); })
       .catch(() => setIsAuthenticated(false)).finally(() => setAuthLoading(false));
   }, []);
   const handleLogin = async (e: React.FormEvent) => {
@@ -155,6 +163,7 @@ export default function AdminPanel({
       const verified:any = await fetch('/api/admin/session', {credentials:'same-origin',cache:'no-store'})
         .then(r=>r.ok?r.json():null).catch(()=>null);
       if (verified?.authenticated === true) {
+        setMe(verified.user || null);
         setIsAuthenticated(true); setPasswordInput(''); setErrorMessage('');
       } else {
         setErrorMessage('Connexion acceptée, mais session non conservée. Autorisez les cookies de globabox.com, puis réessayez.');
@@ -167,7 +176,7 @@ export default function AdminPanel({
   };
   const handleLogout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
-    setIsAuthenticated(false); setOrders([]); setPasswordInput(''); setUsernameInput('');
+    setIsAuthenticated(false); setMe(null); setOrders([]); setPasswordInput(''); setUsernameInput('');
   };
 
   useEffect(() => {
@@ -178,12 +187,12 @@ export default function AdminPanel({
 
   // Orders are private: load them only after server-side admin authentication.
   useEffect(() => {
-    if (!isAuthenticated) { setOrders([]); return; }
+    if (!isAuthenticated || !me || me.mustChangePassword || !me.permissions.includes('orders.view')) { setOrders([]); return; }
     fetch('/api/orders', {credentials:'same-origin'})
       .then(async r => { if(!r.ok) throw new Error('Orders HTTP ' + r.status); return r.json(); })
       .then(data => { if(Array.isArray(data)) setOrders(data); })
       .catch(err => { console.error('[ADMIN] Cannot load orders',err); setRefreshError('Impossible de charger les commandes'); });
-  }, [isAuthenticated]);
+  }, [isAuthenticated, me]);
 
   // --- Segmented Moroccan E-commerce Dashboard KPI Calculations ---
   const statTotalOrders = orders.length;
@@ -318,12 +327,12 @@ export default function AdminPanel({
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const [catalogLoadError, setCatalogLoadError] = useState('');
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !me || me.mustChangePassword || !me.permissions.includes('products.view')) return;
     fetch('/api/admin/products', { credentials: 'same-origin' })
       .then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(items => { if (Array.isArray(items)) setAdminProducts(items); })
       .catch(err => { console.error('Admin catalog load error',err); setCatalogLoadError('Catalogue administrateur indisponible'); });
-  }, [isAuthenticated]);
+  }, [isAuthenticated, me]);
 
 
   // Editing Product states
@@ -356,6 +365,7 @@ export default function AdminPanel({
     image: string;
     additionalImages: string[];
     videos: ProductVideo[];
+    purchasePrice?: number;
     inStock: boolean;
     stockStatus: 'in_stock' | 'limited' | 'out_of_stock';
     bestSeller: boolean;
@@ -411,12 +421,22 @@ export default function AdminPanel({
 
   // Persist before updating the visible order; never report an unsaved state as successful.
   const handleUpdateOrderStatus = async (orderId: string, newStatus: Order['status']) => {
+    // A cancellation always records a reason (statistics and audit).
+    let cancelReason: string | undefined;
+    if (newStatus === 'cancelled') {
+      const list = CANCEL_REASONS.map((r, i) => `${i + 1}. ${CANCEL_REASON_LABELS[r][language] || CANCEL_REASON_LABELS[r].fr}`).join('\n');
+      const answer = window.prompt((language === 'ar' ? 'سبب الإلغاء (رقم):' : language === 'en' ? 'Cancellation reason (number):' : 'Motif d’annulation (numéro) :') + '\n' + list, '1');
+      const idx = Number(answer) - 1;
+      if (answer === null) return;
+      if (!(idx >= 0 && idx < CANCEL_REASONS.length)) { alert(language === 'en' ? 'Invalid reason.' : 'Motif invalide.'); return; }
+      cancelReason = CANCEL_REASONS[idx];
+    }
     try {
       const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ status: newStatus })
+        body: JSON.stringify({ status: newStatus, ...(cancelReason ? { cancelReason } : {}) })
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       setOrders(current => current.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
@@ -431,7 +451,6 @@ export default function AdminPanel({
   const handleCancelOrder = async (orderId: string) => {
     const order=orders.find(item=>item.id===orderId);
     if(!order || order.status==='cancelled')return;
-    if(!window.confirm('Annuler cette commande ? La commande et son historique resteront enregistrés dans D1.'))return;
     await handleUpdateOrderStatus(orderId,'cancelled');
   };
 
@@ -1086,6 +1105,7 @@ export default function AdminPanel({
       // Legacy: video links that were mixed into the photo gallery move to the video section.
       additionalImages: (prod.additionalImages || []).filter(u => !isVideoUrl(u)),
       videos: productVideosOf(prod),
+      purchasePrice: (prod as any).purchasePrice,
       inStock: prod.inStock,
       stockStatus: prod.stockStatus || (prod.inStock ? 'in_stock' : 'out_of_stock'),
       bestSeller: !!prod.bestSeller,
@@ -1182,6 +1202,7 @@ export default function AdminPanel({
       fallbackImages: productForm.fallbackImages || [],
       additionalImages: productForm.additionalImages || [],
       videos: productForm.videos || [],
+      ...(productForm.purchasePrice !== undefined ? { purchasePrice: productForm.purchasePrice } : {}),
       rating: editingProduct ? editingProduct.rating : 0,
       reviewsCount: editingProduct ? editingProduct.reviewsCount : 0,
       inStock: productForm.stockStatus !== 'out_of_stock',
@@ -1495,6 +1516,12 @@ export default function AdminPanel({
     );
   }
 
+  // A staff member with a temporary password must choose their own before anything else.
+  if (me?.mustChangePassword) return <AdminPasswordChange language={language} name={me.name} onDone={async () => {
+    const d: any = await fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).catch(() => null);
+    setMe(d?.authenticated ? d.user : null); setIsAuthenticated(!!d?.authenticated);
+  }} onLogout={handleLogout} />;
+
   return (
     <AdminWorkspaceLayout
       language={language}
@@ -1505,6 +1532,8 @@ export default function AdminPanel({
       }}
       onClose={onClose}
       onLogout={handleLogout}
+      permissions={me?.permissions || []}
+      userName={me ? (me.isOwner ? (language === 'ar' ? 'المالك' : language === 'en' ? 'Owner' : 'Propriétaire') : me.name) : ''}
       ordersCount={orders.length}
       customersCount={new Set(orders.map(order => String(order.phoneNumber || '').replace(/\s+/g, '') || 'order:' + order.id)).size}
       pendingOrders={statNewOrders}
@@ -1610,6 +1639,8 @@ export default function AdminPanel({
             importProductsFromExcel={importProductsFromExcel}
             downloadProductsExcelTemplate={downloadProductsExcelTemplate}
             uploadProductPhotos={uploadProductPhotos}
+            canSeeCosts={can('product_costs.view')}
+            canEditCosts={can('product_costs.edit')}
           />
         )}
 
@@ -1627,6 +1658,9 @@ export default function AdminPanel({
         {activeTab === 'storefront' && <AdminStorefrontWorkspace language={language} />}
 
         {activeTab === 'reviews' && <AdminReviewsWorkspace language={language} />}
+        {activeTab === 'confirmation' && me && <AdminConfirmationWorkspace language={language} me={me} />}
+        {activeTab === 'team' && me && <AdminTeamWorkspace language={language} me={me} />}
+        {activeTab === 'activity' && <AdminActivityWorkspace language={language} />}
         {activeTab === 'marketing' && <AdminTrackingWorkspace language={language} />}
 
 

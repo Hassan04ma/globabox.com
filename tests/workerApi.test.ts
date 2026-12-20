@@ -289,17 +289,20 @@ const savedShipping=await changeShipping({carrier:'Livraison interne',trackingNu
 assert.equal(savedShipping.status,200,'Authorized admin can save manual shipment metadata');
 assert.equal(savedOrders.find(o=>o.id===data.order.id)?.shipping?.trackingNumber,'GB-TRACK-0001');
 // The operational dashboard lifecycle statuses must be accepted and persisted by the authenticated API.
-for (const status of ['no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','cancelled']) {
+// Historical statuses and the new ones are all accepted; a cancellation must give its reason.
+for (const status of ['no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','assigned','callback_scheduled','ready_for_pickup','in_transit','delivery_failed','refused','exchanged','cancelled']) {
   const statusResponse=await worker.fetch(new Request(
     'https://preview.example.test/api/orders/'+encodeURIComponent(data.order.id),{
-      method:'PUT',headers:adminHeaders,body:JSON.stringify({status})
+      method:'PUT',headers:adminHeaders,body:JSON.stringify(status==='cancelled'?{status,cancelReason:'customer_cancelled'}:{status})
     }),adminEnv);
   assert.equal(statusResponse.status,200,'Admin can save lifecycle status '+status);
   assert.equal(savedOrders.find(o=>o.id===data.order.id)?.status,status,'Lifecycle status persisted: '+status);
   const customerStatus=await track({reference:savedRef,phone:'0612345678'});
   assert.equal(customerStatus.status,200,'Customer can retrieve lifecycle status '+status);
   const customerStatusPayload=await customerStatus.json() as any;
-  assert.equal(customerStatusPayload.tracking.status,status,'Customer tracking reflects Admin status '+status);
+  // Internal call-centre steps are shown to the customer as "pending"; similar logistics steps are grouped.
+  const publicStatus=({assigned:'pending',callback_scheduled:'pending',ready_for_pickup:'processing',in_transit:'shipped'} as Record<string,string>)[status]||status;
+  assert.equal(customerStatusPayload.tracking.status,publicStatus,'Customer tracking reflects Admin status '+status);
   assert.equal(JSON.stringify(customerStatusPayload).includes('Internal call note'),false,
     'Internal shipping notes remain private for '+status);
 }
