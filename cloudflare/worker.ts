@@ -1,4 +1,5 @@
 import { PRODUCTS, CATEGORIES } from '../src/data';
+import { adminDeleteReview, adminListReviews, adminUpdateReview, featuredReviews, listProductReviews, reviewableItems, submitReview, uploadReviewPhoto, MAX_PHOTO_BYTES } from './reviews';
 import { MAX_VIDEO_BYTES, sanitizeProductVideos, sniffVideo, uploadedVideoKey, VIDEO_MIME_TYPES } from '../src/productVideos';
 import { STORE_DEPARTMENTS, isPublicStoreCategory, HIDDEN_LEGACY_CATEGORIES } from '../src/storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
@@ -221,7 +222,8 @@ export default {
     const url = new URL(request.url), path = url.pathname, method = request.method;
     if (path === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) return sitemapResponse(env, url.origin);
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
-    const reviewSubmission = method === 'POST' && path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5;
+    const reviewSubmission = method === 'POST' && ((path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5)
+      || path === '/api/reviews' || /^\/api\/reviews\/rev_[a-f0-9-]{36}\/photo$/.test(path));
     if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || path === '/api/assistant' || path === '/api/assistant/transcribe' || path === '/api/assistant/tts' || reviewSubmission)) {
       const limiter = path === '/api/admin/login' ? env.ADMIN_RATE_LIMITER : env.CHECKOUT_RATE_LIMITER;
       // Fail closed for public write endpoints when the anti-abuse binding is missing.
@@ -244,7 +246,10 @@ export default {
     if (path === '/api/admin/videos' && method === 'POST' &&
         Number(request.headers.get('content-length') || 0) > MAX_VIDEO_BYTES)
       return json({error:'video_too_large',maxBytes:MAX_VIDEO_BYTES},413);
-    if (['POST','PUT','PATCH'].includes(method) && path !== '/api/admin/media' && path !== '/api/assistant/transcribe' && path !== '/api/admin/videos' &&
+    const reviewPhotoPath = /^\/api\/reviews\/rev_[a-f0-9-]{36}\/photo$/.test(path);
+    if (reviewPhotoPath && method === 'POST' && Number(request.headers.get('content-length') || 0) > MAX_PHOTO_BYTES)
+      return json({error:'Image too large'},413);
+    if (['POST','PUT','PATCH'].includes(method) && path !== '/api/admin/media' && !reviewPhotoPath && path !== '/api/assistant/transcribe' && path !== '/api/admin/videos' &&
         Number(request.headers.get('content-length') || 0) > MAX_JSON_BYTES)
       return json({error:'Request body too large'},413);
     if (path === '/api/launch-readiness' && method === 'GET') {
@@ -662,6 +667,7 @@ export default {
             ? order.items.reduce((sum:number,item:any)=>sum+(Number.isFinite(item.quantity)?item.quantity:0),0)
             : 0,
           source:'store',
+          ...(status === 'delivered' ? {reviewableItems: await reviewableItems(env.DB, {...order, reference})} : {}),
           courierTrackingAvailable: Boolean(order.shipping?.carrier && order.shipping?.trackingNumber),
           ...(order.shipping?.carrier && order.shipping?.trackingNumber
             ? {carrier:String(order.shipping.carrier).slice(0,100),trackingNumber:String(order.shipping.trackingNumber).slice(0,100)}
@@ -777,73 +783,26 @@ export default {
           .bind('Atwache',created.length,skipped.length).run();
         return json({status:'draft',created,skipped,rejected});
       }
+      // ---- Customer reviews: moderated, verified only against delivered orders (cloudflare/reviews.ts) ----
       const reviewMatch = path.match(/^\/api\/products\/([^/]+)\/reviews$/);
-      if (reviewMatch && method === 'GET') {
-        const productId = decodeURIComponent(reviewMatch[1]);
-        const productRows = await env.DB.prepare('SELECT data_json,active FROM products WHERE id=? LIMIT 1').bind(productId).all<{data_json:string,active:number}>();
-        // Unknown, draft or preview-only products simply have no public reviews (no error in the shop's console).
-        if (!productRows.results[0] || productRows.results[0].active !== 1) return json({reviews: []});
-        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS product_reviews (
-          id TEXT PRIMARY KEY,
-          product_id TEXT NOT NULL,
-          name TEXT NOT NULL DEFAULT '',
-          rating INTEGER NOT NULL,
-          comment TEXT NOT NULL,
-          verified INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )`).run();
-        const rows = await env.DB.prepare('SELECT id,name,rating,comment,verified,created_at FROM product_reviews WHERE product_id=? ORDER BY created_at DESC LIMIT 50').bind(productId).all<any>();
-        return json({reviews: rows.results.map(row => ({id:String(row.id),name:String(row.name||''),rating:Number(row.rating),comment:String(row.comment),verified:Number(row.verified)===1,createdAt:String(row.created_at)}))});
-      }
-      if (reviewMatch && method === 'POST') {
-        const productId = decodeURIComponent(reviewMatch[1]);
-        const productRows = await env.DB.prepare('SELECT data_json,active FROM products WHERE id=? LIMIT 1').bind(productId).all<{data_json:string,active:number}>();
-        if (!productRows.results[0] || productRows.results[0].active !== 1) return json({error:'Product not found'},404);
-        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS product_reviews (
-          id TEXT PRIMARY KEY,
-          product_id TEXT NOT NULL,
-          name TEXT NOT NULL DEFAULT '',
-          rating INTEGER NOT NULL,
-          comment TEXT NOT NULL,
-          verified INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )`).run();
+      if (reviewMatch && method === 'GET') return listProductReviews(env.DB, decodeURIComponent(reviewMatch[1]), json);
+      if (reviewMatch && method === 'POST') return submitReview(env.DB, await readBody(request), decodeURIComponent(reviewMatch[1]), json, false);
+      if (path === "/api/reviews/featured" && method === "GET") return featuredReviews(env.DB, json);
+      if (path === '/api/reviews' && method === 'POST') {
         const body = await readBody(request);
-        const rating = Number(body?.rating);
-        const name = typeof body?.name === 'string' ? body.name.trim().slice(0,80) : '';
-        const comment = typeof body?.comment === 'string' ? body.comment.trim().slice(0,1000) : '';
-        const reference = typeof body?.orderReference === 'string' ? body.orderReference.trim().toUpperCase() : '';
-        const rawPhone = typeof body?.phone === 'string' ? body.phone.trim() : '';
-        if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !comment) return json({error:'Invalid review'},400);
-        if (rawPhone.length > 32 || reference.length > 50) return json({error:'Invalid verification data'},400);
-        let verified = 0;
-        if (reference && rawPhone) {
-          const normalisePhone = (value:string) => {
-            const digits=value.replace(/[^0-9]/g,'');
-            if(digits.startsWith('00212')) return digits.slice(5);
-            if(digits.startsWith('212')) return digits.slice(3);
-            return digits.startsWith('0') ? digits.slice(1) : digits;
-          };
-          const phone = normalisePhone(rawPhone);
-          if (/^GB-[A-Z0-9-]{6,36}$/.test(reference) && /^[5-7][0-9]{8}$/.test(phone)) {
-            const orderRow = await env.DB.prepare("SELECT data_json FROM orders WHERE UPPER(json_extract(data_json, '$.reference')) = ? LIMIT 1").bind(reference).first<{data_json:string}>();
-            if (orderRow) {
-              const order = JSON.parse(orderRow.data_json);
-              const phoneMatches = normalisePhone(String(order.phoneNumber || '')) === phone;
-              const productMatches = Array.isArray(order.items) && order.items.some((item:any) => String(item.productId || '') === productId);
-              if (phoneMatches && productMatches && order.status !== 'cancelled') verified = 1;
-            }
-          }
-        }
-        const id = `rev_${crypto.randomUUID()}`;
-        const inserted = await env.DB.prepare('INSERT INTO product_reviews (id,product_id,name,rating,comment,verified) VALUES (?,?,?,?,?,?)').bind(id,productId,name,rating,comment,verified).run();
-        if (!inserted.success || inserted.meta?.changes !== 1) return json({error:'Review was not saved'},503);
-        const aggregate = await env.DB.prepare('SELECT AVG(rating) AS average, COUNT(*) AS count FROM product_reviews WHERE product_id=?').bind(productId).first<{average:number,count:number}>();
-        const stored = productRows.results[0].data_json ? JSON.parse(productRows.results[0].data_json) : {};
-        const nextProduct = {...stored,rating:Number(aggregate?.average || 0),reviewsCount:Number(aggregate?.count || 0)};
-        const updated = await env.DB.prepare('UPDATE products SET data_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(JSON.stringify(nextProduct),productId).run();
-        if (!updated.success || updated.meta?.changes !== 1) return json({error:'Review aggregate update was not confirmed'},503);
-        return json({success:true,verified:Boolean(verified),rating:nextProduct.rating,reviewsCount:nextProduct.reviewsCount},201);
+        const productId = typeof body?.productId === 'string' ? body.productId.slice(0,100) : '';
+        if (!productId) return json({error:'Invalid review'},400);
+        return submitReview(env.DB, body, productId, json, true);
+      }
+      const photoMatch = path.match(/^\/api\/reviews\/(rev_[a-f0-9-]{36})\/photo$/);
+      if (photoMatch && method === 'POST') return uploadReviewPhoto(request, env.DB, photoMatch[1], json);
+      const adminReviewMatch = path.match(/^\/api\/admin\/reviews(?:\/(rev_[A-Za-z0-9-]{1,60}))?$/);
+      if (adminReviewMatch) {
+        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        if (!adminReviewMatch[1] && method === 'GET') return adminListReviews(env.DB, url, json);
+        if (adminReviewMatch[1] && method === 'PATCH') return adminUpdateReview(env.DB, adminReviewMatch[1], await readBody(request), json);
+        if (adminReviewMatch[1] && method === 'DELETE') return adminDeleteReview(env.DB, adminReviewMatch[1], json);
+        return json({error:'Not found'},404);
       }
       const productMatch = path.match(/^\/api\/products\/([^/]+)$/);
       if ((path === '/api/products' && method === 'POST') || (productMatch && ['PUT','DELETE'].includes(method))) {

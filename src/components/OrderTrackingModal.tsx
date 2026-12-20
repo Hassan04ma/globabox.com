@@ -3,11 +3,12 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, Clock3, Head
 import type { Language } from '../types';
 import { ORDER_SUPPORT_NUMBER, buildWhatsAppUrl } from '../data';
 import WhatsAppIcon from './WhatsAppIcon';
+import OrderReviewForms from './OrderReviewForms';
 import { listMyOrders, removeMyOrder, findMyOrder, type MyOrder } from '../utils/myOrders';
 
 interface Props {isOpen:boolean;onClose:()=>void;language:Language;}
 type Stage='pending'|'no_answer'|'confirmed'|'processing'|'picked_up'|'shipped'|'out_for_delivery'|'delivered'|'returned'|'cancelled';
-interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;}
+interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;reviewableItems?:Array<{productId:string;name:string}>;}
 
 const stages:Exclude<Stage,'cancelled'>[]=['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned'];
 const labels={
@@ -198,6 +199,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
             <span className="shrink-0 text-xs font-black text-[#59483B]">{item.price*item.quantity} DH</span>
           </li>)}</ul>
         </div>}
+        {result.status==='delivered'&&!!result.reviewableItems?.length&&<OrderReviewForms items={result.reviewableItems} reference={result.reference} phone={phone} language={language}/>}
         {result.courierTrackingAvailable&&result.carrier&&result.trackingNumber&&
           <div className="rounded-xl border border-[#e8dfd1] bg-[#f2f9f4] p-4 text-sm text-[#59483B]">
             <p className="flex items-center gap-2 font-bold"><Truck size={18} className="text-[#59483B]"/>{language==='ar'?'معلومات شركة التوصيل':language==='en'?'Delivery details':'Informations de livraison'}</p>

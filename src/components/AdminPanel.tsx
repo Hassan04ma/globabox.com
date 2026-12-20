@@ -14,6 +14,7 @@ import AdminDashboardWorkspace from './AdminDashboardWorkspace';
 import AdminCustomersWorkspace from './AdminCustomersWorkspace';
 import AdminOrdersWorkspace from './AdminOrdersWorkspace';
 import AdminProductsWorkspace from './AdminProductsWorkspace';
+import AdminReviewsWorkspace from './AdminReviewsWorkspace';
 import AdminCategoriesWorkspace from './AdminCategoriesWorkspace';
 import { STORE_DEPARTMENTS, isPublicStoreCategory } from '../storefrontDepartments';
 import { getStoreSubcategories } from '../storefrontSubcategories';
@@ -52,7 +53,7 @@ export default function AdminPanel({
     }).format(date);
   };
 
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'storefront' | 'marketing'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'customers' | 'products' | 'categories' | 'reviews' | 'storefront' | 'marketing'>('dashboard');
 
   const [launchStatus, setLaunchStatus] = useState<{databaseReady:boolean;adminConfigured:boolean;checkoutEnabled:boolean;checkoutVerified:boolean}|null>(null);
   const [d1ProbeStatus, setD1ProbeStatus] = useState<'idle'|'running'|'success'|'error'>('idle');
@@ -1625,6 +1626,7 @@ export default function AdminPanel({
 
         {activeTab === 'storefront' && <AdminStorefrontWorkspace language={language} />}
 
+        {activeTab === 'reviews' && <AdminReviewsWorkspace language={language} />}
         {activeTab === 'marketing' && <AdminTrackingWorkspace language={language} />}
 
 

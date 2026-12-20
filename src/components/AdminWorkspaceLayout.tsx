@@ -3,11 +3,10 @@ import {
   ArrowUpRight, BarChart3, ChevronRight,
   ClipboardList, Command, ExternalLink, LayoutDashboard, Users,
   LogOut, Menu, Package, Plus, Search, Store,
-  Tags, Truck, Images
-} from 'lucide-react';
+  Tags, Truck, Images, Star } from 'lucide-react';
 import '../adminPlatform.css';
 
-type AdminTab='dashboard'|'orders'|'customers'|'products'|'categories'|'storefront'|'marketing';
+type AdminTab='dashboard'|'orders'|'customers'|'products'|'categories'|'reviews'|'storefront'|'marketing';
 interface Props{
  language:'ar'|'fr'|'en';
  activeTab:AdminTab; onTabChange:(tab:AdminTab)=>void;
@@ -24,6 +23,7 @@ const navigation=[
  {id:'customers' as const,label:'Clients',description:'Historique et fidélité',icon:Users,group:'VENTES'},
  {id:'products' as const,label:'Produits',description:'Catalogue et inventaire',icon:Package,group:'VENTES'},
  {id:'categories' as const,label:'Collections',description:'Rayons et catégories',icon:Tags,group:'VENTES'},
+ {id:'reviews' as const,label:'Avis clients',description:'Modération et page d’accueil',icon:Star,group:'VENTES'},
  {id:'storefront' as const,label:'Vitrine',description:'Slider et réseaux sociaux',icon:Images,group:'CROISSANCE'},
  {id:'marketing' as const,label:'Marketing',description:'Pixels et acquisition',icon:BarChart3,group:'CROISSANCE'}
 ];
@@ -33,6 +33,7 @@ const subtitles:Record<AdminTab,string>={
  customers:'Retrouvez les clients à partir de leurs commandes et de leur historique',
  products:'Gérez vos fiches, vos prix et vos disponibilités',
  categories:'Organisez les rayons et la navigation de la boutique',
+ reviews:'Modérez les avis clients et choisissez ceux de la page d’accueil',
  storefront:'Diapositives de la page d’accueil et liens sociaux officiels',
  marketing:'Configurez les outils de mesure et de publicité'
 };
@@ -42,21 +43,21 @@ export default function AdminWorkspaceLayout({
 }:Props){
  const copy=language==='ar'?{
  groups:['متجرك','المبيعات','النمو'],
- labels:{dashboard:'نظرة عامة',orders:'الطلبات',customers:'العملاء',products:'المنتجات',categories:'التصنيفات',storefront:'واجهة المتجر',marketing:'التسويق'},
- descriptions:{dashboard:'نشاط المتجر والمؤشرات',orders:'تتبع ومعالجة الطلبات',customers:'سجل العملاء والوفاء',products:'الكتالوج والمخزون',categories:'الأقسام والتصنيفات',storefront:'الشرائح والشبكات الاجتماعية',marketing:'القياس والإعلانات'},
- subtitles:{dashboard:'نظرة شاملة على نشاطك التجاري',orders:'راجع طلبات العملاء وأكدها وتابع توصيلها',customers:'بيانات العملاء المستخرجة من الطلبات',products:'أدر المنتجات والأسعار والتوفر',categories:'نظم أقسام المتجر وتصفحه',storefront:'شرائح الصفحة الرئيسية وروابط الشبكات الرسمية',marketing:'إعداد أدوات القياس والإعلانات'},
+ labels:{dashboard:'نظرة عامة',orders:'الطلبات',customers:'العملاء',products:'المنتجات',categories:'التصنيفات',reviews:'آراء الزبناء',storefront:'واجهة المتجر',marketing:'التسويق'},
+ descriptions:{reviews:'المراجعة والصفحة الرئيسية',dashboard:'نشاط المتجر والمؤشرات',orders:'تتبع ومعالجة الطلبات',customers:'سجل العملاء والوفاء',products:'الكتالوج والمخزون',categories:'الأقسام والتصنيفات',storefront:'الشرائح والشبكات الاجتماعية',marketing:'القياس والإعلانات'},
+ subtitles:{reviews:'راجع آراء الزبناء واختار اللي غادي يبانو فالرئيسية',dashboard:'نظرة شاملة على نشاطك التجاري',orders:'راجع طلبات العملاء وأكدها وتابع توصيلها',customers:'بيانات العملاء المستخرجة من الطلبات',products:'أدر المنتجات والأسعار والتوفر',categories:'نظم أقسام المتجر وتصفحه',storefront:'شرائح الصفحة الرئيسية وروابط الشبكات الرسمية',marketing:'إعداد أدوات القياس والإعلانات'},
  store:'متجري',admin:'إدارة المتجر',quick:'بحث سريع في الأقسام…',quickTitle:'التنقل السريع',noResults:'لا توجد نتائج',db:['قاعدة البيانات متصلة','يجب التحقق من قاعدة البيانات','لم يتم التحقق من القاعدة'],view:'عرض المتجر',newProduct:'منتج جديد',toProcess:'طلبات قيد المعالجة',secure:'جلسة آمنة',administrator:'المسؤول',logout:'تسجيل الخروج',shipping:'التوصيل اليدوي',nonePending:'لا توجد طلبات تنتظر المعالجة',attention:'طلب يحتاج إلى متابعة',openOrders:'فتح الطلبات',merchant:'مساحة التاجر',menu:'فتح القائمة',closeMenu:'إغلاق القائمة'
 }:language==='en'?{
  groups:['YOUR STORE','SALES','GROWTH'],
- labels:{dashboard:'Overview',orders:'Orders',customers:'Customers',products:'Products',categories:'Collections',storefront:'Storefront',marketing:'Marketing'},
- descriptions:{dashboard:'Store activity and metrics',orders:'Track and process orders',customers:'Customer history and loyalty',products:'Catalog and inventory',categories:'Store departments and navigation',storefront:'Slider and social links',marketing:'Analytics and advertising'},
- subtitles:{dashboard:'A complete view of your store activity',orders:'Review, confirm and track customer orders',customers:'Customer records derived from orders',products:'Manage product listings, prices and availability',categories:'Organize your store departments',storefront:'Homepage slides and official social links',marketing:'Configure analytics and advertising tools'},
+ labels:{dashboard:'Overview',orders:'Orders',customers:'Customers',products:'Products',categories:'Collections',reviews:'Reviews',storefront:'Storefront',marketing:'Marketing'},
+ descriptions:{reviews:'Moderation and homepage',dashboard:'Store activity and metrics',orders:'Track and process orders',customers:'Customer history and loyalty',products:'Catalog and inventory',categories:'Store departments and navigation',storefront:'Slider and social links',marketing:'Analytics and advertising'},
+ subtitles:{reviews:'Moderate customer reviews and choose the homepage ones',dashboard:'A complete view of your store activity',orders:'Review, confirm and track customer orders',customers:'Customer records derived from orders',products:'Manage product listings, prices and availability',categories:'Organize your store departments',storefront:'Homepage slides and official social links',marketing:'Configure analytics and advertising tools'},
  store:'My store',admin:'STORE ADMIN',quick:'Search sections…',quickTitle:'QUICK NAVIGATION',noResults:'No results found',db:['Database connected','Database needs checking','Database not verified'],view:'View store',newProduct:'New product',toProcess:'Orders to process',secure:'Secure session',administrator:'Administrator',logout:'Log out',shipping:'Manual shipping',nonePending:'No orders need attention.',attention:'order(s) need attention.',openOrders:'Open orders',merchant:'Merchant workspace',menu:'Open menu',closeMenu:'Close menu'
 }:{
  groups:['VOTRE BOUTIQUE','VENTES','CROISSANCE'],
- labels:{dashboard:'Vue d’ensemble',orders:'Commandes',customers:'Clients',products:'Produits',categories:'Collections',storefront:'Vitrine',marketing:'Marketing'},
- descriptions:{dashboard:'Activité et indicateurs',orders:'Suivi et traitement',customers:'Historique et fidélité',products:'Catalogue et inventaire',categories:'Rayons et catégories',storefront:'Slider et réseaux sociaux',marketing:'Pixels et acquisition'},
- subtitles:{dashboard:'Vue globale de votre activité commerciale',orders:'Consultez, confirmez et suivez les commandes clients',customers:'Retrouvez les clients à partir de leurs commandes et de leur historique',products:'Gérez vos fiches, vos prix et vos disponibilités',categories:'Organisez les rayons et la navigation de la boutique',storefront:'Diapositives de la page d’accueil et liens sociaux officiels',marketing:'Configurez les outils de mesure et de publicité'},
+ labels:{dashboard:'Vue d’ensemble',orders:'Commandes',customers:'Clients',products:'Produits',categories:'Collections',reviews:'Avis clients',storefront:'Vitrine',marketing:'Marketing'},
+ descriptions:{reviews:'Modération et page d’accueil',dashboard:'Activité et indicateurs',orders:'Suivi et traitement',customers:'Historique et fidélité',products:'Catalogue et inventaire',categories:'Rayons et catégories',storefront:'Slider et réseaux sociaux',marketing:'Pixels et acquisition'},
+ subtitles:{reviews:'Modérez les avis clients et choisissez ceux de la page d’accueil',dashboard:'Vue globale de votre activité commerciale',orders:'Consultez, confirmez et suivez les commandes clients',customers:'Retrouvez les clients à partir de leurs commandes et de leur historique',products:'Gérez vos fiches, vos prix et vos disponibilités',categories:'Organisez les rayons et la navigation de la boutique',storefront:'Diapositives de la page d’accueil et liens sociaux officiels',marketing:'Configurez les outils de mesure et de publicité'},
  store:'Ma boutique',admin:'COMMERCE ADMIN',quick:'Rechercher une section…',quickTitle:'NAVIGATION RAPIDE',noResults:'Aucun résultat.',db:['Base connectée','Base à vérifier','Base non vérifiée'],view:'Voir la boutique',newProduct:'Nouveau produit',toProcess:'À traiter',secure:'Session sécurisée',administrator:'Administrateur',logout:'Déconnexion',shipping:'Expédition manuelle',nonePending:'Aucune commande à traiter.',attention:'commande(s) nécessitent votre attention.',openOrders:'Ouvrir les commandes',merchant:'Espace marchand',menu:'Ouvrir le menu',closeMenu:'Fermer le menu'
 };
  const localizedNavigation=navigation.map(item=>({...item,label:copy.labels[item.id],description:copy.descriptions[item.id],group:item.group===navigation[0].group?copy.groups[0]:item.group===navigation[1].group?copy.groups[1]:copy.groups[2]}));
