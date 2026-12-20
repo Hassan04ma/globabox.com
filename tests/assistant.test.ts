@@ -3,6 +3,7 @@ import { detectLanguage, normalize } from '../cloudflare/assistant/text';
 import { parseMessage } from '../cloudflare/assistant/intent';
 import { handleAssistant, parseAssistantRequest, type AssistantDeps } from '../cloudflare/assistant/handler';
 import { cleanTranscript } from '../cloudflare/assistant/stt';
+import { synthesize, buildSsml, cleanForSpeech } from '../cloudflare/assistant/tts';
 import { parseAiReply, AiProviderError, type AiProvider, type ChatMessage } from '../cloudflare/assistant/provider';
 import worker from '../cloudflare/worker';
 
@@ -248,7 +249,7 @@ assert.equal(parseMessage('avec quoi porter ce sac ?').topic, 'outfit');
   assert.equal(data.mode, 'catalog'); assert.equal(data.language, 'darija_latin');
   assert.deepEqual(data.products.map((p: any) => p.id).sort(), ['sac-bandouliere-noir', 'sac-mini-noir']);
   const status: any = await (await worker.fetch(new Request('https://x.test/api/assistant/status'), env)).json();
-  assert.deepEqual(status, { ai: false, mode: 'catalog', provider: null, stt: false });
+  assert.deepEqual(status, { ai: false, mode: 'catalog', provider: null, stt: false, tts: false });
   const limited = await worker.fetch(new Request('https://x.test/api/assistant', { method: 'POST', body: '{"message":"hi"}' }),
     { ...env, CHECKOUT_RATE_LIMITER: { limit: async () => ({ success: false }) } });
   assert.equal(limited.status, 429);
@@ -276,5 +277,29 @@ assert.equal(parseMessage('avec quoi porter ce sac ?').topic, 'outfit');
   assert.equal((await post(new Uint8Array(1_600_000))).status, 413);
   await post(audio, 'audio/mp4', '?lang=xx'); assert.equal(seen[1].input.language, undefined, 'unknown language hints are dropped');
   assert.equal((await post(audio)).status, 429, 'daily STT cap enforced');
+
+  // ---- Server text-to-speech (Azure neural voices) ----
+  const noKey = await worker.fetch(new Request('https://x.test/api/assistant/tts', { method: 'POST', body: JSON.stringify({ text: 'سلام', lang: 'ar' }) }), env);
+  assert.equal(noKey.status, 503, 'no provider without server secrets');
+  assert.ok(buildSsml('a < b & "c"', { name: 'ar-MA-MounaNeural', locale: 'ar-MA' }, 'ar').includes('a &lt; b &amp; &quot;c&quot;'));
+  assert.equal(cleanForSpeech('Sac à 330 MAD 👜 https://x.y/z **top**'), 'Sac à 330 dirhams top');
+  let used = 0; const calls: any[] = [];
+  const ttsDb: any = { prepare(sql: string) { return { args: [] as any[], bind(...a: any[]) { this.args = a; return this; },
+    async run() { if (sql.startsWith('INSERT INTO assistant_usage')) { const add = this.args[1], lim = this.args[2]; if (used + add <= lim) { used += add; return { meta: { changes: 1 } }; } return { meta: { changes: 0 } }; } return { meta: { changes: 0 } }; },
+    async first() { return { ai_calls: used }; } }; } };
+  const ttsEnv: any = { DB: ttsDb, AZURE_SPEECH_KEY: 'k-secret', AZURE_SPEECH_REGION: 'westeurope', ASSISTANT_TTS_DAILY_CHARS: '40' };
+  const fakeAzure = async (url: string, init: any) => { calls.push({ url, init }); return new Response(new Uint8Array([0xff, 0xf3, 1, 2]), { status: 200, headers: { 'content-type': 'audio/mpeg' } }); };
+  const r1 = await synthesize(ttsEnv, { text: 'واخا، هاهو الساك', lang: 'ar' }, fakeAzure as any);
+  assert.equal(r1.status, 200); assert.equal(r1.headers.get('content-type'), 'audio/mpeg'); assert.equal(r1.headers.get('x-globa-voice'), 'ar-MA-MounaNeural');
+  assert.equal(calls[0].url, 'https://westeurope.tts.speech.microsoft.com/cognitiveservices/v1');
+  assert.ok(String(calls[0].init.body).includes('ar-MA-MounaNeural') && String(calls[0].init.body).includes('xml:lang="ar-MA"'));
+  assert.equal(calls[0].init.headers['Ocp-Apim-Subscription-Key'], 'k-secret');
+  const r2 = await synthesize(ttsEnv, { text: 'Bonjour', lang: 'fr' }, fakeAzure as any);
+  assert.equal(r2.status, 200); assert.ok(String(calls[1].init.body).includes('fr-FR-DeniseNeural'));
+  assert.equal((await synthesize(ttsEnv, { text: 'x'.repeat(30), lang: 'en' }, fakeAzure as any)).status, 429, 'daily character cap');
+  const bad = await synthesize({ ...ttsEnv, ASSISTANT_TTS_DAILY_CHARS: '1000' }, { text: 'hi', lang: 'en' }, (async () => new Response('no', { status: 401 })) as any);
+  assert.equal(bad.status, 502); assert.ok(!JSON.stringify(await bad.json()).includes('k-secret'), 'key never echoed');
+  const st: any = await (await worker.fetch(new Request('https://x.test/api/assistant/status'), { ...env, AZURE_SPEECH_KEY: 'k', AZURE_SPEECH_REGION: 'westeurope', DB: { prepare() { return { bind() { return this; }, async run() { return {}; }, async first() { return { ai_calls: 0 }; } }; } } })).json();
+  assert.equal(st.tts, true); assert.equal(st.ttsVoice, 'ar-MA-MounaNeural');
   console.log('assistant tests passed');
 })().catch(err => { console.error(err); process.exit(1); });

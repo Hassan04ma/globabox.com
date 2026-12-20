@@ -25,8 +25,8 @@ function useCharSize() {
   return s;
 }
 
-export default function GlobaCall({ call, t, rtl, lite, wordTick, compact, onCompact, lang, onLang, errorText }: {
-  call: Call; t: VoiceCopy; rtl: boolean; lite: boolean; wordTick: number;
+export default function GlobaCall({ call, t, rtl, lite, wordTick, level, compact, onCompact, lang, onLang, errorText }: {
+  call: Call; t: VoiceCopy; rtl: boolean; lite: boolean; wordTick: number; level: number | null;
   compact: boolean; onCompact: (c: boolean) => void; lang: CallLang; onLang: (l: CallLang) => void; errorText: string;
 }) {
   const elapsed = useElapsed(call.startedAt, call.active);
@@ -96,7 +96,7 @@ export default function GlobaCall({ call, t, rtl, lite, wordTick, compact, onCom
           {call.phase === 'speaking' && <span className="absolute inset-[6%] rounded-full border-2 border-[#B89455]/60 motion-safe:animate-ping [animation-duration:1.8s]" aria-hidden="true" />}
           <span className="absolute inset-[6%] overflow-hidden rounded-full border border-[#e3d4bc] bg-gradient-to-b from-white to-[#f3e8d6]" aria-hidden="true" />
           <span className="relative">
-            <GlobaCharacter size={Math.round(size * 0.92)} state={charStateFor(call.phase)} wordTick={wordTick} lite={lite} label={t.globa} />
+            <GlobaCharacter size={Math.round(size * 0.92)} state={charStateFor(call.phase)} wordTick={wordTick} level={level} lite={lite} label={t.globa} />
           </span>
         </button>
 

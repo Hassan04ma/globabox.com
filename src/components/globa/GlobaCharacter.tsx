@@ -36,12 +36,17 @@ interface Props {
   state?: GlobaState;
   /** Incremented on every spoken word boundary (from speechSynthesis), to accent the mouth. */
   wordTick?: number;
+  /**
+   * Loudness (0..1) of the audio GLOBA is playing right now (server voice). When present the
+   * mouth follows the real audio envelope instead of the generic talking cycle.
+   */
+  level?: number | null;
   lite?: boolean;
   className?: string;
   label?: string;
 }
 
-export default function GlobaCharacter({ size, state = 'idle', wordTick = 0, lite, className = '', label }: Props) {
+export default function GlobaCharacter({ size, state = 'idle', wordTick = 0, level = null, lite, className = '', label }: Props) {
   const [blink, setBlink] = useState(false);
   const [mouth, setMouth] = useState<Mouth>('rest');
   const [ready, setReady] = useState(false);
@@ -66,15 +71,21 @@ export default function GlobaCharacter({ size, state = 'idle', wordTick = 0, lit
   }, [isLite]);
 
   // Talking: cycle lower-lip positions while speaking; neutral expression on error.
+  const audioSync = speaking && typeof level === 'number';
   useEffect(() => {
-    if (isLite) return;
+    if (isLite || !audioSync) return;
+    const l = level as number;
+    setMouth(l > 0.55 ? 'open' : l > 0.28 ? 'mid' : l > 0.1 ? 'closed' : 'rest');
+  }, [level, audioSync, isLite]);
+  useEffect(() => {
+    if (isLite || audioSync) return;
     if (!speaking) { setMouth(state === 'error' || state === 'thinking' ? 'mid' : 'rest'); return; }
     const seq: Mouth[] = ['open', 'mid', 'rest', 'closed', 'mid', 'open', 'rest', 'mid'];
     let i = 0;
     const id = window.setInterval(() => { i = (i + 1) % seq.length; setMouth(seq[i]); }, 115);
     return () => window.clearInterval(id);
-  }, [speaking, state, isLite]);
-  useEffect(() => { if (speaking && !isLite) setMouth('open'); }, [wordTick, speaking, isLite]);
+  }, [speaking, state, isLite, audioSync]);
+  useEffect(() => { if (speaking && !isLite && !audioSync) setMouth('open'); }, [wordTick, speaking, isLite]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLite) {
     const file = size <= 110 ? 'globa-static-220' : 'globa-static-400';
