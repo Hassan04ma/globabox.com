@@ -32,6 +32,17 @@ assert.equal((await fetchPath('/api/products/fake', {method:'DELETE'})).status, 
   'Admin-only mutations are blocked');
 assert.equal((await fetchPath('/api/admin/session')).status, 200, 'Admin session route exists');
 
+// Public config route (was a 404 on every page load) and live sitemap
+const cfg = await fetchPath('/api/config'); assert.equal(cfg.status, 200);
+assert.deepEqual(Object.keys(await cfg.json() as object).sort(), ['acceptingOrders', 'isConfigured'], 'config exposes no secrets');
+const sitemap = await fetchPath('/sitemap.xml'); assert.equal(sitemap.status, 200);
+assert.match(sitemap.headers.get('content-type') || '', /xml/);
+const xml = await sitemap.text();
+assert.ok(xml.includes('?category=sacs') && xml.includes('<urlset'), 'sitemap lists departments');
+assert.ok(!/admin|api\//.test(xml.replace(/xmlns[^ >]*/g, '')), 'sitemap has no private URLs');
+const noReviews = await fetchPath('/api/products/does-not-exist/reviews');
+assert.equal(noReviews.status, 200); assert.deepEqual(await noReviews.json(), {reviews: []}, 'unknown product: empty reviews, no error');
+
 const forgedTotal = await placeOrder({...order,total:1});
 assert.equal(forgedTotal.status, 409, 'Browser cannot tamper with the grand total');
 

@@ -138,9 +138,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         <div className="flex-1 overflow-y-auto p-6 sm:p-8 md:p-10 space-y-6 text-center scrollbar-thin">
           
           {/* Globabox brand header */}
-          <div className="flex items-center justify-center gap-3 select-none mt-1 mb-2">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#59483B] flex items-center justify-center text-white text-3xl sm:text-4xl font-black font-sans shadow-lg">G</div>
-            <div className="text-left"><div className="text-2xl sm:text-3xl font-black tracking-tight text-[#59483B] font-sans">GLOBABOX</div><div className="text-[10px] sm:text-xs font-semibold tracking-[0.24em] text-slate-400 font-sans">SHOP WITH CONFIDENCE</div></div>
+          <div className="mt-1 mb-2 flex justify-center select-none">
+            <img src="/brand/globabox-logo.svg" alt="GLOBABOX" width="300" height="70" className="h-10 w-auto sm:h-12" />
           </div>
 
           {/* Success Icon Badge */}

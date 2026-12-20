@@ -153,6 +153,30 @@ async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<
   return record;
 }
 
+/** sitemap.xml built from the live catalogue: home, departments and every published product. */
+async function sitemapResponse(env: Env, origin: string): Promise<Response> {
+  const site = /^https:\/\/(www\.)?globabox\.com$/.test(origin) ? 'https://globabox.com' : origin;
+  const esc = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const today = new Date().toISOString().slice(0,10);
+  const urls: Array<{loc:string;lastmod?:string;priority:string;image?:string}> = [{loc: site + '/', lastmod: today, priority: '1.0'}];
+  for (const d of STORE_DEPARTMENTS) urls.push({loc: `${site}/?category=${encodeURIComponent(d.id)}`, lastmod: today, priority: '0.8'});
+  try {
+    if (env.DB) {
+      const rows = await env.DB.prepare('SELECT data_json, updated_at FROM products WHERE active = 1').all<{data_json:string;updated_at:string}>();
+      for (const r of rows.results) {
+        let p: any; try { p = JSON.parse(r.data_json); } catch { continue; }
+        if (!p?.id || p.adminDeletedAt || p.isActive === false || p.isDemo || !isPublicStoreCategory(p.category)) continue;
+        const image = typeof p.image === 'string' && /^https:\/\//.test(p.image) ? p.image : undefined;
+        urls.push({loc: `${site}/?product=${encodeURIComponent(p.id)}`, lastmod: String(r.updated_at || '').slice(0,10) || today, priority: '0.7', image});
+      }
+    }
+  } catch (err) { console.error('[GLOBABOX] sitemap products failed', err); }
+  const body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
+    urls.map(u => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority>${u.image ? `<image:image><image:loc>${esc(u.image)}</image:loc></image:image>` : ''}</url>`).join('\n') +
+    '\n</urlset>\n';
+  return new Response(body, {headers: {'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=3600'}});
+}
+
 /** Registry of files stored in R2 (audit, cleanup). Created on first use: no manual migration needed. */
 let mediaTableReady: Promise<unknown> | null = null;
 function ensureMediaTable(db: D1Database) {
@@ -195,6 +219,7 @@ async function serveVideo(request: Request, bucket: R2Bucket, key: string): Prom
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url), path = url.pathname, method = request.method;
+    if (path === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) return sitemapResponse(env, url.origin);
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     const reviewSubmission = method === 'POST' && path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5;
     if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || path === '/api/assistant' || path === '/api/assistant/transcribe' || path === '/api/assistant/tts' || reviewSubmission)) {
@@ -534,6 +559,8 @@ export default {
           .bind(JSON.stringify(submitted)).run();
         return stored.success?json({success:true,config:submitted}):json({error:'D1 did not confirm settings update'},503);
       }
+      // Public, non-sensitive: tells the storefront whether orders are stored server-side.
+      if (path === '/api/config' && method === 'GET') return json({isConfigured: true, acceptingOrders: env.STORE_ACCEPTING_ORDERS === 'true'});
       if (path === '/api/categories' && method === 'GET') {
         const categories=await categoryList(env.DB);
         return json(categories);
@@ -754,7 +781,8 @@ export default {
       if (reviewMatch && method === 'GET') {
         const productId = decodeURIComponent(reviewMatch[1]);
         const productRows = await env.DB.prepare('SELECT data_json,active FROM products WHERE id=? LIMIT 1').bind(productId).all<{data_json:string,active:number}>();
-        if (!productRows.results[0] || productRows.results[0].active !== 1) return json({error:'Product not found'},404);
+        // Unknown, draft or preview-only products simply have no public reviews (no error in the shop's console).
+        if (!productRows.results[0] || productRows.results[0].active !== 1) return json({reviews: []});
         await env.DB.prepare(`CREATE TABLE IF NOT EXISTS product_reviews (
           id TEXT PRIMARY KEY,
           product_id TEXT NOT NULL,

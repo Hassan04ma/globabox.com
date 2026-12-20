@@ -73,7 +73,7 @@ export default function ProductImage({
         className={`${containerClassName} h-full w-full flex flex-col items-center justify-center gap-2 p-4 text-center select-none bg-[#F7F3ED] text-[#59483B]`}
       >
         <img src="/brand/globabox-mark.svg" alt="" aria-hidden="true" className="h-11 w-11 opacity-90" />
-        <span className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#9c7b43]">{t.brand}</span>
+        <span className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#7f6334]">{t.brand}</span>
         <span className="max-w-[180px] text-[11px] leading-snug text-[#7d6c5e]">{t.status}</span>
       </div>
     );

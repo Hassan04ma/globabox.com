@@ -82,10 +82,10 @@ export default function AdminStorefrontWorkspace({ language }: { language: 'ar' 
       <header className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#9c7b43]">GLOBABOX</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#7f6334]">GLOBABOX</p>
             <h2 className="mt-1 flex items-center gap-2 text-2xl font-semibold text-[#59483B]"><Images size={24} className="text-[#B89455]" />{t.title}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-[#7d6c5e]">{t.intro}</p>
-            {!stored && <p className="mt-2 text-xs text-[#9c7b43]">{t.defaults}</p>}
+            {!stored && <p className="mt-2 text-xs text-[#7f6334]">{t.defaults}</p>}
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => void load()} disabled={status === 'loading' || status === 'saving'} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#e8dfd1] bg-white px-4 text-sm font-semibold text-[#59483B] hover:border-[#B89455] disabled:opacity-50"><RefreshCw size={16} className={status === 'loading' ? 'animate-spin' : ''} />{t.reload}</button>
@@ -123,7 +123,7 @@ export default function AdminStorefrontWorkspace({ language }: { language: 'ar' 
               <div className="mt-3 grid gap-3 lg:grid-cols-3">
                 {LANGS.map(lang => (
                   <fieldset key={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className="space-y-2 rounded-lg border border-[#efe8de] bg-white p-3">
-                    <legend className="px-1 text-[11px] font-bold uppercase text-[#9c7b43]">{lang}</legend>
+                    <legend className="px-1 text-[11px] font-bold uppercase text-[#7f6334]">{lang}</legend>
                     <input className={field} placeholder={t.eyebrow} value={slide.eyebrow[lang]} onChange={e => updateSlide(index, { eyebrow: { ...slide.eyebrow, [lang]: e.target.value } })} />
                     <textarea className={field} rows={2} placeholder={t.heading + (lang === 'fr' ? ' *' : '')} value={slide.title[lang]} onChange={e => updateSlide(index, { title: { ...slide.title, [lang]: e.target.value } })} />
                     <textarea className={field} rows={2} placeholder={t.subtitle} value={slide.subtitle[lang]} onChange={e => updateSlide(index, { subtitle: { ...slide.subtitle, [lang]: e.target.value } })} />

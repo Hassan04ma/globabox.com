@@ -14,13 +14,13 @@ import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategori
 import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, CATEGORY_IMAGE_FOCUS, departmentImage, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings, type StorefrontSettings } from './storefrontSettings';
 import { useWishlist } from './utils/wishlist';
+import { applyPageMeta, buildPageMeta } from './seo';
 
 import ProductCard from './components/ProductCard';
 import TrustBadges from './components/TrustBadges';
 import CartDrawer from './components/CartDrawer';
 import GlobaAssistant, { type NavAction } from './components/GlobaAssistant';
 import OrderSuccessModal from './components/OrderSuccessModal';
-import DeliveryBanner from './components/DeliveryBanner';
 
 import WhatsAppIcon from './components/WhatsAppIcon';
 import { saveMyOrder } from './utils/myOrders';
@@ -30,7 +30,6 @@ import StoreFooter from './components/StoreFooter';
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const LegalPagesModal = lazy(() => import('./components/LegalPagesModal'));
-const ExitIntentModal = lazy(() => import('./components/ExitIntentModal'));
 const OrderTrackingModal = lazy(() => import('./components/OrderTrackingModal'));
 
 // Marketing tracking and pixels
@@ -45,14 +44,6 @@ import {
 import { saveOrderToBackend } from './utils/orderApi';
 
 // Conversion optimization sections
-import BestSellersSection from './components/BestSellersSection';
-import NewArrivalsSection from './components/NewArrivalsSection';
-import PromoOffersSection from './components/PromoOffersSection';
-import PromoCampSection from './components/PromoCampSection';
-import EconomicPacksSection from './components/EconomicPacksSection';
-import Under99Section from './components/Under99Section';
-import FreeDeliverySection from './components/FreeDeliverySection';
-import WhyChooseGlobabox from './components/WhyChooseGlobabox';
 import CustomerReviews from './components/CustomerReviews';
 import FAQSection from './components/FAQSection';
 import CampaignFilm from './components/CampaignFilm';
@@ -60,8 +51,6 @@ import Showcase3D from './components/Showcase3D';
 import CategoryMarquee from './components/CategoryMarquee';
 import StoreLocation from './components/StoreLocation';
 import { squareSrc, squareSrcSet } from './utils/responsiveImage';
-import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
-import FloatingPersuasionWidget from './components/FloatingPersuasionWidget';
 import ProductFilters from './components/ProductFilters';
 
 // Helper to normalize text: lowercase, remove accents, and normalize Arabic
@@ -231,6 +220,9 @@ export default function App() {
     return 'fr';
   });
   const [searchTerm, setSearchTerm] = useState('');
+  // Search analytics use the term once typing pauses: one page view per search, not one per keystroke.
+  const [searchedTerm, setSearchedTerm] = useState('');
+  useEffect(() => { const t = window.setTimeout(() => setSearchedTerm(searchTerm.trim()), 900); return () => window.clearTimeout(t); }, [searchTerm]);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedSubcategory, setSelectedSubcategory] = useState(() => new URLSearchParams(window.location.search).get('subcategory') || '');
   const [infoPage, setInfoPage] = useState<string|null>(() => new URLSearchParams(window.location.search).get('page'));
@@ -257,6 +249,7 @@ export default function App() {
 
   // Persistent data states
   const [products, setProducts] = useState<any[]>([]);
+  const [productsLoaded, setProductsLoaded] = useState(false);
 
   // Live category metadata is served by D1; keep bundled defaults only as a network fallback.
   const [categories, setCategories] = useState<any[]>(CATEGORIES);
@@ -355,11 +348,11 @@ export default function App() {
       virtualPage = `/products/${selectedProduct.id}`;
     } else if (selectedCategory) {
       virtualPage = `/categories/${selectedCategory}`;
-    } else if (searchTerm) {
-      virtualPage = `/search?q=${encodeURIComponent(searchTerm)}`;
+    } else if (searchedTerm) {
+      virtualPage = `/search?q=${encodeURIComponent(searchedTerm)}`;
     }
     triggerPageView(virtualPage);
-  }, [isAdminOpen, selectedProduct?.id, selectedCategory, searchTerm]);
+  }, [isAdminOpen, selectedProduct?.id, selectedCategory, searchedTerm]);
 
   // Track product views (ViewContent)
   useEffect(() => {
@@ -379,7 +372,13 @@ export default function App() {
     if (searchParams.get('admin') === 'true') setIsAdminOpen(true);
   }, []);
 
+  // Shared links (?product=, ?category=) are applied once, as soon as the catalogue is loaded.
+  // Until then the URL is left untouched, otherwise the product id would be lost before it can be opened.
+  const initialLinkHandled = useRef(false);
+  const [initialLinkReady, setInitialLinkReady] = useState(false);
   useEffect(() => {
+    if (initialLinkHandled.current || !productsLoaded) return;
+    initialLinkHandled.current = true;
     const searchParams = new URLSearchParams(window.location.search);
     const initialProduct = searchParams.get('product');
     const initialCategory = searchParams.get('category');
@@ -388,10 +387,12 @@ export default function App() {
     if (initialProduct) {
       const found = products.find(p => p.id === initialProduct);
       if (found) setSelectedProduct(found);
+      else if (initialCategory) setSelectedCategory(initialCategory);
     } else if (initialCategory) {
       setSelectedCategory(initialCategory);
     }
-  }, [products]);
+    setInitialLinkReady(true);
+  }, [products, productsLoaded]);
 
   // Load non-sensitive storefront configuration only; order data belongs to the authenticated admin session.
   useEffect(() => {
@@ -427,11 +428,13 @@ export default function App() {
       })
       .catch(err => {
         console.warn('[GLOBABOX CATALOG SYNC] Could not load products from API, staying with initial client fallback:', err);
-      });
+      })
+      .finally(() => setProductsLoaded(true));
   }, []);
 
   // Update dynamic clean URL route params without full page reload
   useEffect(() => {
+    if (!initialLinkReady) return;
     const searchParams = new URLSearchParams(window.location.search);
     searchParams.delete('category');
     searchParams.delete('subcategory');
@@ -446,7 +449,7 @@ export default function App() {
     const query = searchParams.toString();
     const newRelativePathQuery = window.location.pathname + (query ? `?${query}` : '');
     window.history.replaceState(null, '', newRelativePathQuery);
-  }, [selectedProduct, selectedCategory, selectedSubcategory]);
+  }, [selectedProduct, selectedCategory, selectedSubcategory, initialLinkReady]);
 
   // Keep full policy pages shareable and responsive to browser back/forward.
   useEffect(() => {
@@ -460,133 +463,12 @@ export default function App() {
     return () => window.removeEventListener('popstate', syncLocation);
   }, []);
 
-  // Log search input changes
+
+  // SEO metadata per page (title, description, canonical, Open Graph, product structured data) from real catalogue data.
   useEffect(() => {
-    console.log(`[SEARCH INPUT] value changed: "${searchTerm}"`);
-  }, [searchTerm]);
-
-  // Handle SEO metadata (Dynamic Titles and Custom Meta descriptions per category/product)
-  useEffect(() => {
-    const categoryMetaDescriptions: Record<string, Record<Language, string>> = {
-      camping: {
-        fr: "Equipements de camping Globabox Maroc. Tentes, sacs d'expédition et matériel de bivouac professionnel au Maroc. Commandez maintenant avec paiement à la livraison.",
-        ar: "مستلزمات التخييم من جلوبابوكس المغرب. خيام، حقائب نوم ومعدات كشتات احترافية بالمغرب مع خدمة الدفع عند الاستلام.",
-        en: "Outdoor camping gear by Globabox Morocco. Best quality tents, sleeping bags, and survival backpacks in Morocco. Order with Cash on Delivery."
-      },
-      tentes: {
-        fr: "Tentes imperméables haut de gamme chez Globabox Maroc. Idéal pour le camping de groupe, la randonnée en dôme et les bivouacs extrêmes.",
-        ar: "أفضل خامات الخيام المقاومة للمطر والرياح بالمغرب من جلوبابوكس. مخصصة للتخييم العائلي والرحلات الطويلة.",
-        en: "Premium waterproof tents at Globabox Morocco. Perfect for group camping, dome treks, and extreme night bivouacs."
-      },
-      sacs_de_couchage: {
-        fr: "Sacs de couchage et matelas de bivouac pour des nuits au chaud de -5°C à 15°C. Produits de confiance chez Globabox Maroc.",
-        ar: "أكياس نوم دافئة ومقاومة للبرد القارس من جلوبابوكس المغرب. استمتع بنوم مريح في الهواء الطلق.",
-        en: "Keep warm with sleeping bags and camping mats, rated for -5°C to 15°C from Globabox Morocco."
-      },
-      casquettes: {
-        fr: "Sélection de casquettes robustes anti-UV de style tactique ou décontracté chez Globabox Maroc. Livraison express.",
-        ar: "تشكيلة قبعات متينة واقية من الشمس وأنيقة من جلوبابوكس المغرب. شحن وتوصيل سريع وعاجل.",
-        en: "Shop high durability anti-UV sun caps and tactical headwear at Globabox Morocco."
-      },
-      chaussures: {
-        fr: "Chaussures de randonnée antidérapantes, étanches et robustes pour tous vos treks. Par Globabox Maroc.",
-        ar: "أحذية تسلق ومشي جبلية مانعة للانزلاق ومقاومة للماء من جلوبابوكس المغرب.",
-        en: "Waterproof, slip-resistant trail hiking shoes for secure grip. Curated by Globabox Morocco."
-      },
-      rechauds: {
-        fr: "Réchauds à gaz compacts, vaisselle de camping et ustensiles de cuisine d'extérieur chez Globabox.",
-        ar: "مواقد غاز محمولة وأواني طبخ ذكية للتخييم والرحلات من جلوبابوكس المغرب.",
-        en: "Compact camping stoves, portable gas cookers, and thermal outdoor cookware by Globabox."
-      },
-      tables_chaises: {
-        fr: "Tables pliantes et chaises de camping ultra-légères en aluminium. Robustesse garantie chez Globabox Maroc.",
-        ar: "طاولات قابلة للطي وكراسي تخييم خفيفة ومريحة من الألمنيوم من جلوبابوكس.",
-        en: "Heavy-duty aluminum folding tables and lightweight camping chairs by Globabox Morocco."
-      },
-      chasse: {
-        fr: "Matériel professionnel de chasse et d'observation de la nature au Maroc chez Globabox. Jumelles, sacs de camouflage.",
-        ar: "معدات صيد بري احترافية وأدوات مراقبة الطبيعة بالمغرب. مناظير وألبسة تمويه من جلوبابوكس.",
-        en: "Professional hunting accessories, waterproof binoculars, and camouflage items by Globabox Morocco."
-      },
-      peche: {
-        fr: "Equipement de pêche de précision au Maroc chez Globabox. Cannes, moulinets et appâts certifiés.",
-        ar: "لوازم صيد سمك دقيقة وعالية الجود بالمغرب من جلوبابوكس. قصبات ومحركات صيد معتمدة.",
-        en: "High precision fishing gear in Morocco by Globabox. Rods, reels, and premium lures."
-      },
-      accessoires: {
-        fr: "Accessoires indispensables d'outdoor, lampes torches solaires et outils multifonctions par Globabox Maroc.",
-        ar: "أكسسوارات رحلات يعتمد عليها، مصابيح طاقة شمسية ومعدات حتمية متنوعة من جلوبابوكس.",
-        en: "Essential multipurpose survival tools, compasses, and solar LED torches from Globabox Morocco."
-      },
-      maison: {
-        fr: "Ameublement et luminaires d'extérieur pour équiper votre jardin ou votre terrasse au Maroc, par Globabox.",
-        ar: "أثاث خارجي مريح وإضاءات مميزة للحديقة والشرفات بالمغرب من جلوبابوكس.",
-        en: "Comfortable outdoor furniture, hammocks, and decor lights for your house terrace by Globabox."
-      },
-      sport_loisirs: {
-        fr: "Equipement sportif, fitness d'extérieur et loisirs de plein air de qualité supérieure chez Globabox Maroc.",
-        ar: "أجهزة رياضية وترفيهية وأدوات كشتة للأنشطة البدنية المفتوحة بالمغرب من جلوبابوكس.",
-        en: "Premium active outdoor fitness sports gear and health leisure accessories by Globabox Morocco."
-      }
-    };
-
-    let titleText = language === "ar" 
-      ? "GLOBABOX | أزياء وحقائب وأحذية وإكسسوارات في المغرب" 
-      : "GLOBABOX | Boutique de mode, sacs, chaussures & accessoires au Maroc";
-    
-    let metaDesc = language === "ar"
-      ? "اكتشف تشكيلة مختارة من الأزياء والحقائب والأحذية والإكسسوارات للنساء والرجال مع الدفع عند الاستلام في المغرب."
-      : "Découvrez une sélection de mode, sacs, chaussures et accessoires pour elle et lui. Paiement à la livraison au Maroc.";
-
-    if (selectedProduct) {
-      if (selectedProduct.id === "tente-dome-camping-2-3-personnes") {
-        titleText = "Tente Dôme Camping 2-3 Personnes | Globabox Maroc";
-        metaDesc = "Commandez la tente dôme camping 2-3 personnes chez Globabox Maroc. Montage rapide, design pratique, idéale pour camping, pêche et voyage. Prix 400 DH au lieu de 499 DH avec paiement à la livraison.";
-      } else {
-        const prodName = selectedProduct.name[language] || selectedProduct.name['fr'];
-        titleText = `${prodName} | ${language === "ar" ? "جلوبابوكس المغرب" : "Globabox Maroc"}`;
-        
-        const prodDesc = selectedProduct.description[language] || selectedProduct.description['fr'];
-        metaDesc = language === "ar"
-          ? `${prodDesc.substring(0, 150)}... اطلب الآن على جلوبابوكس مع الدفع الآمن عند الاستلام وتأكيد فوري لطلبيتك.`
-          : `${prodDesc.substring(0, 150)}... Commandez sur Globabox avec paiement à la livraison sécurisé et confirmation instantanée.`;
-      }
-    } else if (selectedCategory) {
-      const categoryTranslations: Record<string, string> = {
-        camping: language === "ar" ? "التخييم وباقاته" : language === "en" ? "Camping Essentials" : "Matériel de Camping",
-        tentes: language === "ar" ? "الخيام المبرومة" : language === "en" ? "Professional Tents" : "Tentes & Abris",
-        sacs_de_couchage: language === "ar" ? "أكياس نوم السفر" : language === "en" ? "Thermal Sleeping Bags" : "Sacs de Couchage",
-        casquettes: language === "ar" ? "قبعات رياضية" : language === "en" ? "Outdoor Headwear" : "Casquettes & Chapeaux",
-        chaussures: language === "ar" ? "أحذية الرحلات" : language === "en" ? "Trekking Shoes" : "Chaussures Outdoors",
-        rechauds: language === "ar" ? "مواقد غاز السفر" : language === "en" ? "Camping Stoves" : "Réchauds & Cuisine d'extérieur",
-        tables_chaises: language === "ar" ? "طاولات سفر مريحة" : language === "en" ? "Folding Furniture" : "Tables & Chaises de bivouac",
-        chasse: language === "ar" ? "لوازم صيد بري" : language === "en" ? "Tactical Hunting" : "Chasse & Observation",
-        peche: language === "ar" ? "لوازم صيد بحري" : language === "en" ? "Fishing Tackle" : "Equipement de Pêche",
-        accessoires: language === "ar" ? "أكسسوارات الكشتة" : language === "en" ? "Survival Accessories" : "Accessoires de Survie",
-        maison: language === "ar" ? "المستلزمات المنزلية" : language === "en" ? "Home Terrace Outdoor" : "Maison & Jardin",
-        sport_loisirs: language === "ar" ? "الرياضات المتنوعة" : language === "en" ? "Active Leisure" : "Sport & Loisirs"
-      };
-      
-      const catFriendlyName = categoryTranslations[selectedCategory] || selectedCategory;
-      titleText = `${catFriendlyName} | ${language === "ar" ? "جلوبابوكس المغرب" : "Globabox Maroc"}`;
-      
-      const catMeta = categoryMetaDescriptions[selectedCategory];
-      if (catMeta && catMeta[language]) {
-        metaDesc = catMeta[language];
-      }
-    }
-
-    // Set page title
-    document.title = titleText;
-
-    // Set page meta description
-    let metaDescriptionEl = document.head.querySelector('meta[name="description"]');
-    if (!metaDescriptionEl) {
-      metaDescriptionEl = document.createElement('meta');
-      metaDescriptionEl.setAttribute('name', 'description');
-      document.head.appendChild(metaDescriptionEl);
-    }
-    metaDescriptionEl.setAttribute('content', metaDesc);
+    const dep = STORE_DEPARTMENTS.find(d => d.id === (selectedProduct?.category || selectedCategory));
+    const categoryName = dep ? departmentLabel(dep.id, undefined, language) : undefined;
+    applyPageMeta(buildPageMeta({ language, product: selectedProduct, category: selectedCategory || undefined, categoryName }), language);
   }, [selectedProduct, selectedCategory, language]);
 
   const handleScrollToCatalog = () => {
@@ -788,7 +670,7 @@ Merci de confirmer la disponibilité et la livraison.`;
   };
 
   const handleOrderSuccess = async (successData: any) => {
-    console.log("[ORDER SUBMIT] form valid");
+
 
     // Generate pre-filled WhatsApp text blocks
     const subtotalVal = successData.subtotal !== undefined ? successData.subtotal : successData.total;
@@ -872,7 +754,6 @@ Merci de confirmer la disponibilité et la livraison.`;
       syncStatus: 'not-configured'
     };
 
-    console.log("[ORDER CREATE] order object created");
 
     // Do not show a success screen or clear the cart until the database confirms the write.
     const persisted = await saveOrderToBackend(newOrder);
@@ -918,7 +799,7 @@ Merci de confirmer la disponibilité et la livraison.`;
     setOrderSuccessData(confirmedSuccessData);
     setIsSuccessModalOpen(true);
     setIsCartOpen(false);
-    console.log("[ORDER UI] success modal opened");
+
 
     // Trigger purchase events (lead and completed purchase tracking)
     triggerPurchase(
@@ -1136,7 +1017,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               <h2 className="text-xl font-bold tracking-tight text-[#59483B] sm:text-2xl">
                 {showWishlist ? (language==='ar'?'المفضلة':language==='en'?'My wishlist':'Mes favoris') : selectedCategory ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
               </h2>
-              <p className="mt-1 text-xs text-[#777]">{filteredProducts.length} {language==='ar'?'منتج':language==='en'?'products':'produits'}</p>
+              <p className="mt-1 text-xs text-[#666]">{filteredProducts.length} {language==='ar'?'منتج':language==='en'?'products':'produits'}</p>
             </div>
             {(selectedCategory||showWishlist) && <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
           </div>

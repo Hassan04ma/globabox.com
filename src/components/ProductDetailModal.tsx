@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, ShoppingBag, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus } from 'lucide-react';
 import { Product, Language } from '../types';
 import { TRANSLATIONS } from '../translations';
-import { getProductSocialProof } from '../utils/socialProof';
 import { triggerWhatsAppClick } from '../utils/analytics';
 import { buildWhatsAppUrl } from '../data';
 import ProductImage from './ProductImage';
@@ -354,7 +353,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           {/* ===== Product information ===== */}
           <div className="min-w-0 px-5 pb-10 pt-6 sm:px-8 lg:px-0 lg:pt-0">
             <div className="lg:sticky lg:top-[88px] lg:max-w-[460px]">
-              <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-[#9c7b43]">
+              <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-[#7f6334]">
                 {categoryLabel}{product.subcategory ? ` · ${product.subcategory.replace(/[_-]+/g, ' ').replace(new RegExp('^' + product.category + '\\s*', 'i'), '')}` : ''}
               </p>
               <h1 className="mt-3 text-[19px] font-medium uppercase leading-snug tracking-[.06em] text-[#59483B] sm:text-[22px]">
@@ -378,11 +377,11 @@ Merci de confirmer la disponibilité et la livraison.`;
                   <span className={'h-1.5 w-1.5 rounded-full ' + (isOutOfStock ? 'bg-[#b94735]' : isLimited ? 'bg-amber-500' : 'bg-[#4f8a5b]')} />
                   {isOutOfStock ? t('stock_out_of_stock') : isLimited ? t('stock_limited') : t('stock_in_stock')}
                 </span>
-                {product.bestSeller && <span className="text-[#9c7b43]">{t('filterBestSellers')}</span>}
+                {product.bestSeller && <span className="text-[#7f6334]">{t('filterBestSellers')}</span>}
                 <button
                   type="button"
                   onClick={() => document.getElementById('product-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                  className="inline-flex items-center gap-1 text-[#9c7b43] underline-offset-4 hover:underline"
+                  className="inline-flex items-center gap-1 text-[#7f6334] underline-offset-4 hover:underline"
                 >
                   <Star size={12} className="fill-current" />
                   {L('Avis clients', 'آراء الزبناء', 'Reviews')}
@@ -399,7 +398,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     <button
                       type="button"
                       onClick={() => setDescriptionOpen(v => !v)}
-                      className="mt-2 text-[11px] font-semibold uppercase tracking-[.18em] text-[#9c7b43] underline underline-offset-4 hover:text-[#59483B]"
+                      className="mt-2 text-[11px] font-semibold uppercase tracking-[.18em] text-[#7f6334] underline underline-offset-4 hover:text-[#59483B]"
                     >
                       {descriptionOpen ? L('Voir moins', 'عرض أقل', 'Show less') : L('Lire la suite', 'اقرأ المزيد', 'Read more')}
                     </button>
@@ -467,7 +466,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               <div className="mt-7 space-y-3">
                 {isOutOfStock ? (
                   <div className="flex flex-col items-center gap-1.5 border border-[#e2d9cc] bg-[#F7F3ED] px-4 py-5 text-center">
-                    <Clock className="h-5 w-5 text-[#9c7b43]" />
+                    <Clock className="h-5 w-5 text-[#7f6334]" />
                     <span className="text-[13px] font-semibold uppercase tracking-[.14em] text-[#59483B]">{t('stock_soon_available')}</span>
                     <p className="text-[12px] leading-relaxed text-[#6b5a4c]">
                       {L('Cet article est temporairement en rupture de stock. Revenez bientôt.', 'هذا المنتج غير متوفر حالياً في المخزن، وسيتم توفيره قريباً.', 'This item is temporarily out of stock. Please check back soon.')}
@@ -527,12 +526,6 @@ Merci de confirmer la disponibilité et la livraison.`;
                   <p className="flex items-center gap-2"><ShieldCheck size={15} strokeWidth={1.6} className="shrink-0 text-[#B89455]" />{getLocalText(localTxt.codBadgeByLang)}</p>
                 </div>
 
-                {!isOutOfStock && !!getProductSocialProof(product, language) && (
-                  <p className="flex items-center gap-2 bg-[#F7F3ED] px-3 py-2.5 text-[12px] text-[#59483B]">
-                    <Flame size={14} className="shrink-0 text-[#B89455]" />
-                    {getProductSocialProof(product, language)}
-                  </p>
-                )}
               </div>
 
               {/* Details on demand, like the big fashion houses */}
@@ -582,7 +575,7 @@ Merci de confirmer la disponibilité et la livraison.`;
             <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14" aria-label={language === 'ar' ? 'منتجات مشابهة' : language === 'en' ? 'You may also like' : 'Produits similaires'}>
               <div className="mb-5 flex items-end justify-between gap-3 border-t border-slate-200 pt-7">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#9c7b43]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#7f6334]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
                   <h3 className="mt-1 text-[18px] font-medium uppercase tracking-[.08em] text-[#59483B] sm:text-[20px]">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
                 </div>
                 <span className="text-xs font-semibold text-slate-400">{candidates.length}</span>
