@@ -1,0 +1,46 @@
+# GLOBA AI — assistant shopping GLOBABOX
+
+## Fonctionnement
+- Widget : `src/components/GlobaAssistant.tsx` (monté dans `src/App.tsx`, utilise le panier, la fiche produit et le checkout existants — aucun second panier).
+- API Worker : `POST /api/assistant` et `GET /api/assistant/status` (`cloudflare/assistant/`).
+- Catalogue : chaque requête lit les produits **publiés** de D1 (même source que `GET /api/products`). Un produit ajouté, modifié, dépublié ou supprimé dans l'admin est pris en compte immédiatement, sans redéploiement. Les catégories actives créées dans l'admin sont découvertes automatiquement.
+- Recherche : extraction déterministe (langue, catégorie, couleur, taille, budget, genre, occasion, cadeau, promo) en français, anglais, arabe et darija (arabe et latin), puis sélection de 12 candidats maximum. Le catalogue complet n'est jamais envoyé au modèle.
+- IA : Cloudflare Workers AI (binding `AI`, modèle par défaut `@cf/meta/llama-4-scout-17b-16e-instruct`). Les IDs renvoyés par le modèle sont validés contre les candidats du catalogue live ; prix, stock et variantes affichés sur les cartes viennent toujours de D1.
+- Repli : si l'IA est désactivée, indisponible, renvoie une sortie invalide ou atteint son budget quotidien, la recherche catalogue répond avec des textes fixes et le message est explicitement marqué « Résultat de recherche catalogue — l'IA n'est pas disponible ».
+
+## Réglages (variables Worker)
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `ASSISTANT_AI_DAILY_LIMIT` | `120` | Nombre max d'appels IA par jour UTC (compteur D1 `assistant_usage`). Calibré pour rester dans l'allocation gratuite quotidienne de Workers AI. `0` = IA coupée. |
+| `ASSISTANT_AI_ENABLED` | (activé) | `false` pour forcer le mode catalogue. |
+| `ASSISTANT_AI_MODEL` | llama-4-scout | Autre modèle `@cf/...` si besoin. |
+
+Changer de fournisseur (ex. Gemini via un secret serveur) = ajouter une classe `AiProvider` dans `cloudflare/assistant/provider.ts` ; aucune clé n'est exposée au navigateur.
+
+## Sécurité
+- Limitation : 10 messages/minute/IP (limiteur `CHECKOUT_RATE_LIMITER`, clé `assistant:<ip>`).
+- Champs exposés : uniquement les données client publiques (pas de fournisseur, URL source ni drapeaux internes).
+- Aucun ajout au panier ni commande sans clic explicite ; variantes obligatoires ; le prix et le stock sont revérifiés côté serveur au checkout (`quoteOrder`).
+
+## Tests
+`npx tsx tests/assistant.test.ts`
+
+## Personnage animé (GLOBA)
+- Source : illustration officielle (PNG transparent 1254×1254). Calques générés avec `tools/globa_layers.py` et servis depuis `public/globa/` (WebP, ~51 Ko pour l'animation complète, 10–16 Ko pour la version statique).
+- Calques : corps sans la main, main (rotation autour du poignet pour le salut), yeux fermés (clignement), trois positions de lèvre inférieure/mâchoire (parole). Aucune déformation de l'image entière : seuls de légers déplacements/rotations pour la respiration et les mouvements de tête.
+- États : IDLE, WELCOME, LISTENING, THINKING, SPEAKING, RECOMMENDING, SUCCESS, ERROR (`src/components/globa/GlobaCharacter.tsx`).
+- Parole : la bouche alterne entre ses positions pendant la synthèse vocale, avec un accent à chaque mot signalé par le navigateur. Ce n'est pas un lip-sync phonétique.
+- Version statique automatique : « réduire les animations », économiseur de données, appareils ≤ 2 cœurs ou ≤ 2 Go de mémoire.
+
+## Voix
+- APIs vocales intégrées au navigateur (gratuites, aucun service payant) : reconnaissance vocale (Chrome, Edge, Safari) et synthèse vocale (`src/components/globa/useGlobaVoice.ts`).
+- Le micro ne démarre qu'après un clic, avec un avis la première fois ; l'audio est traité par le fournisseur du navigateur, GLOBABOX ne l'enregistre pas. Aucun son automatique à l'arrivée.
+- Voix féminine choisie parmi celles de l'appareil, en priorité `ar-MA` (ex. « Mouna » sur Edge). La Darija dépend des voix disponibles : sans voix marocaine, une voix arabe standard est utilisée.
+- Interruption (le micro coupe la voix), bouton stop, sourdine mémorisée, transcription écrite de chaque réponse, bouton « Écouter » par message.
+- Option future si besoin : reconnaissance via Workers AI (Whisper) pour Firefox — non activée.
+
+## Navigation et actions
+- Le serveur renvoie des actions sur liste blanche : `navigate` (accueil, catégorie, catalogue filtré par prix, nouveautés, article, panier, finalisation, suivi, page retours) et `cart_add` / `cart_update` / `cart_remove`.
+- La navigation s'exécute directement via les fonctions existantes de l'App. Toute modification du panier exige une confirmation explicite (bouton, ou « oui / واخا » dit ou écrit). La commande elle-même reste validée par le client dans le formulaire existant.
+- Suivi de commande : ouvre le module sécurisé existant (référence + téléphone). Aucune donnée de commande n'est affichée dans la discussion.
+- Commandes et informations boutique (livraison, paiement, retours) utilisent des textes fixes vérifiés, sans appel IA.

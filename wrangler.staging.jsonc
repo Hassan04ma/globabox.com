@@ -5,6 +5,7 @@
   "compatibility_date": "2026-10-01",
   "vars": {
     "STORE_ACCEPTING_ORDERS": "true",
+    "ASSISTANT_AI_DAILY_LIMIT": "120",
     "STORE_DEMO_CATALOG": "false"
   },
   "assets": {
@@ -13,6 +14,9 @@
     "run_worker_first": [
       "/api/*"
     ]
+  },
+  "ai": {
+    "binding": "AI"
   },
   "d1_databases": [
     {
@@ -25,6 +29,9 @@
   "previews": {
     "vars": {
       "ADMIN_USERNAME": "admin"
+    },
+    "ai": {
+      "binding": "AI"
     },
     "d1_databases": [
       {

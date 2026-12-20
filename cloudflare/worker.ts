@@ -1,11 +1,12 @@
 import { PRODUCTS, CATEGORIES } from '../src/data';
-import { STORE_DEPARTMENTS } from '../src/storefrontDepartments';
+import { STORE_DEPARTMENTS, isPublicStoreCategory, HIDDEN_LEGACY_CATEGORIES } from '../src/storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
 import { isAdmin, handleAdminAuth } from './auth';
 import { quoteOrder } from './orderQuote';
+import { assistantResponse, assistantStatus } from './assistant';
 
-interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string }
+interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const MAX_JSON_BYTES = 64 * 1024;
 const readBody = async (request: Request) => {
@@ -154,13 +155,14 @@ export default {
     const url = new URL(request.url), path = url.pathname, method = request.method;
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     const reviewSubmission = method === 'POST' && path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5;
-    if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || reviewSubmission)) {
+    if (method === 'POST' && (path === '/api/admin/login' || path === '/api/orders' || path === '/api/track-order' || path === '/api/assistant' || reviewSubmission)) {
       const limiter = path === '/api/admin/login' ? env.ADMIN_RATE_LIMITER : env.CHECKOUT_RATE_LIMITER;
       // Fail closed for public write endpoints when the anti-abuse binding is missing.
-      if (!limiter) return json({error:'Service temporarily unavailable'},503);
+      // The read-only assistant stays available (its AI usage is capped per day in D1).
+      if (!limiter && path !== '/api/assistant') return json({error:'Service temporarily unavailable'},503);
       const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-      const key = path === '/api/track-order' ? 'tracking:' + ip : reviewSubmission ? 'review:' + ip : ip;
-      const result = await limiter.limit({key});
+      const key = path === '/api/track-order' ? 'tracking:' + ip : reviewSubmission ? 'review:' + ip : path === '/api/assistant' ? 'assistant:' + ip : ip;
+      const result = limiter ? await limiter.limit({key}) : {success:true};
       if (!result.success) return json({error:'Too many requests. Try again later.'},429);
     }
     // Image uploads use a separate 750 KB limit and never go through JSON parsing.
@@ -496,6 +498,20 @@ export default {
         return saved.success ? json({success:true,category}) : json({error:'Mise à jour non confirmée'},503);
       }
       if (path === '/api/products' && method === 'GET') return json(await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'));
+      // GLOBA AI shopping assistant: reads the same live, published catalog as GET /api/products.
+      if (path === '/api/assistant/status' && method === 'GET') return json(await assistantStatus(env));
+      if (path === '/api/assistant' && method === 'POST') {
+        // Public storefront departments + any active category created later in the admin.
+        const liveCategories = (await categoryList(env.DB, true))
+          .filter(c => c.isActive && !HIDDEN_LEGACY_CATEGORIES.has(c.id));
+        const visible = (id: string) => isPublicStoreCategory(id) || liveCategories.some(c => c.id === id);
+        const result = await assistantResponse(await readBody(request), env, {
+          products: async () => (await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'))
+            .filter((p: any) => p && p.isActive !== false && p.isActive !== 'FALSE' && visible(String(p.category || ''))),
+          categories: async () => liveCategories.map(c => ({ id: c.id, name: c.name })),
+        });
+        return json(result.data, result.status);
+      }
       if (path === '/api/admin/products' && method === 'GET') {
         if (!await auth(request, env)) return json({ error: 'Unauthorized' }, 401);
         // The authenticated admin catalogue must include unpublished drafts.

@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict';
+import { detectLanguage, normalize } from '../cloudflare/assistant/text';
+import { parseMessage } from '../cloudflare/assistant/intent';
+import { handleAssistant, parseAssistantRequest, type AssistantDeps } from '../cloudflare/assistant/handler';
+import { parseAiReply, AiProviderError, type AiProvider, type ChatMessage } from '../cloudflare/assistant/provider';
+import worker from '../cloudflare/worker';
+
+const P = (id: string, category: string, price: number, extra: Record<string, unknown> = {}) => ({
+  id, category, price, isActive: true, inStock: true, image: `https://img.example/${id}.jpg`, images: [],
+  name: { fr: id.replace(/-/g, ' '), ar: id, en: id.replace(/-/g, ' ') },
+  description: { fr: '', ar: '', en: '' }, features: { fr: [], ar: [], en: [] }, rating: 4, reviewsCount: 0,
+  supplier: 'SECRET-SUPPLIER', sourceUrl: 'https://supplier.example/x', ...extra,
+});
+
+const catalog = [
+  P('sac-cabas-noir', 'sacs', 280, { colors: ['Noir'], name: { fr: 'Sac cabas noir', ar: 'ساك كاباس', en: 'Black tote bag' } }),
+  P('sac-bandouliere-noir', 'sacs', 199, { colors: ['Noir', 'Marron'], originalPrice: 259 }),
+  P('sac-mini-noir', 'sacs', 120, { colors: ['Noir'] }),
+  P('sac-luxe-marron', 'sacs', 450, { colors: ['Marron'] }),
+  P('sac-beige', 'sacs', 350, { colors: ['Beige'], bestSeller: true }),
+  P('sac-noir-rupture', 'sacs', 150, { colors: ['Noir'], inStock: false, stockStatus: 'out_of_stock' }),
+  P('sandale-cuir', 'sandales', 220, { sizes: ['38', '39', '40', '41', '42'], colors: ['Camel'] }),
+  P('sandale-femme', 'sandales', 180, { sizes: ['36', '37', '38'] }),
+  P('parfum-homme-bois', 'parfums', 390, { name: { fr: 'Parfum homme boisé', ar: 'عطر رجالي', en: 'Woody men perfume' } }),
+  P('parfum-femme-rose', 'parfums', 360, { name: { fr: 'Parfum femme rose', ar: 'عطر نسائي', en: 'Rose women perfume' } }),
+  P('montre-acier', 'montres', 520, { name: { fr: 'Montre homme acier', ar: 'ساعة', en: 'Steel men watch' } }),
+  P('collier-dore', 'bijoux', 149, { colors: ['Doré'] }),
+  P('brouillon', 'sacs', 100, { isActive: false }),
+];
+
+class FakeProvider implements AiProvider {
+  readonly name = 'fake'; readonly model = 'fake';
+  calls: ChatMessage[][] = [];
+  constructor(private readonly answer: (msgs: ChatMessage[]) => unknown) {}
+  async generate(messages: ChatMessage[]) { this.calls.push(messages); return parseAiReply(this.answer(messages)); }
+}
+
+const quota = (n = 100) => {
+  let left = n, exhausted = false;
+  return { async consume() { if (exhausted || left <= 0) return false; left--; return true; }, async exhaust() { exhausted = true; }, async remaining() { return exhausted ? 0 : left; }, get exhausted() { return exhausted; } };
+};
+const deps = (provider: AiProvider | null = null, q = quota()): AssistantDeps => ({
+  products: async () => catalog.filter(p => p.isActive),
+  categories: async () => [
+    { id: 'sacs', name: { fr: 'Sacs', ar: 'الحقائب', en: 'Bags' } },
+    { id: 'sandales', name: { fr: 'Sandales', ar: 'الصنادل', en: 'Sandals' } },
+    { id: 'parfums', name: { fr: 'Parfums', ar: 'العطور', en: 'Fragrances' } },
+    { id: 'montres', name: { fr: 'Montres', ar: 'الساعات', en: 'Watches' } },
+    { id: 'bijoux', name: { fr: 'Bijoux', ar: 'المجوهرات', en: 'Jewelry' } },
+    { id: 'ceintures-luxe', name: { fr: 'Ceintures de luxe', ar: 'أحزمة فاخرة', en: 'Luxury belts' } },
+  ],
+  provider, quota: q,
+});
+const ask = (message: string, extra: Record<string, unknown> = {}) => {
+  const req = parseAssistantRequest({ message, uiLanguage: 'fr', history: [], state: { productIds: [] }, context: { cart: [] }, ...extra });
+  assert.ok(req, 'request parses: ' + message);
+  return req!;
+};
+
+// ---- Language detection ----
+assert.equal(detectLanguage('بغيت ساك كحل بأقل من 300 درهم', 'fr'), 'ar');
+assert.equal(detectLanguage('Bghit chi sac noir b 250dh', 'fr'), 'darija_latin');
+assert.equal(detectLanguage('Je cherche un parfum pour homme.', 'en'), 'fr');
+assert.equal(detectLanguage('Show me your best handbags under 400 MAD.', 'fr'), 'en');
+assert.equal(normalize('صندالة مقاس ٤٢'), 'صنداله مقاس 42');
+
+// ---- Intent parsing (examples from the specification) ----
+{
+  const p = parseMessage('بغيت ساك كحل بأقل من 300 درهم');
+  assert.deepEqual(p.filters.categories, ['sacs']); assert.deepEqual(p.filters.colors, ['noir']); assert.equal(p.filters.maxPrice, 300);
+}
+{
+  const p = parseMessage('Bghit chi sac noir b 250dh');
+  assert.deepEqual(p.filters.categories, ['sacs']); assert.deepEqual(p.filters.colors, ['noir']); assert.equal(p.filters.maxPrice, 250);
+}
+{
+  const p = parseMessage('عندكم شي صندالة مقاس 42؟');
+  assert.deepEqual(p.filters.categories, ['sandales']); assert.equal(p.filters.size, '42'); assert.equal(p.filters.maxPrice, undefined);
+}
+{
+  const p = parseMessage('Je cherche un parfum pour homme.');
+  assert.deepEqual(p.filters.categories, ['parfums']); assert.equal(p.filters.gender, 'men');
+}
+{
+  const p = parseMessage('Show me your best handbags under 400 MAD.');
+  assert.deepEqual(p.filters.categories, ['sacs']); assert.equal(p.filters.maxPrice, 400); assert.equal(p.best, true);
+}
+{
+  const p = parseMessage('شنو عندكم مناسب كهدية لمراتي؟');
+  assert.equal(p.filters.gift, true); assert.equal(p.filters.gender, 'women'); assert.equal(p.topic, 'search');
+}
+assert.equal(parseMessage('بغيت نشوف شي حاجة بحال هاد الموديل').topic, 'similar');
+assert.equal(parseMessage('Something cheaper').refinement, true);
+assert.equal(parseMessage('Infos sur cet article').topic, 'product_question');
+assert.equal(parseMessage('wach had sac kayn b lon kahwi?').topic, 'search');
+assert.deepEqual(parseMessage('Do you have it in brown?').filters.colors, ['marron']);
+assert.equal(parseMessage('black or white bag').filters.colors?.includes('dore'), false);
+assert.equal(parseMessage('Quels sont les frais de livraison ?').topic, 'delivery');
+assert.deepEqual(parseMessage('ceintures de luxe', [{ id: 'ceintures-luxe', names: ['ceintures de luxe'] }]).filters.categories?.includes('ceintures-luxe'), true);
+
+// ---- Navigation & cart commands (examples from the specification) ----
+{
+  const p = parseMessage('وريني الصاكوات ديال العيالات');
+  assert.deepEqual(p.filters.categories, ['sacs']); assert.equal(p.filters.gender, 'women'); assert.equal(p.open, true);
+}
+{ const p = parseMessage('قلب ليا على شي صباط فيه 42'); assert.deepEqual(p.filters.categories, ['chaussures']); assert.equal(p.filters.size, '42'); }
+{ const p = parseMessage('وريني جميع المنتجات أقل من 200 درهم'); assert.equal(p.filters.maxPrice, 200); assert.equal(p.allProducts, true); assert.equal(p.filters.categories, undefined); }
+assert.equal(parseMessage('زيد ليا هاد المنتج فالسلة').topic, 'cart_add');
+assert.equal(parseMessage('حل ليا السلة').topic, 'cart');
+assert.equal(parseMessage('بغيت نكمل الكوموند').topic, 'checkout');
+assert.equal(parseMessage('فين وصلات الطلبية ديالي؟').topic, 'tracking');
+assert.equal(parseMessage('رجعني للصفحة الرئيسية').topic, 'home');
+{ const p = parseMessage('Montre-moi les nouveautés.'); assert.equal(p.filters.newOnly, true); assert.equal(p.filters.categories, undefined); assert.equal(p.open, true); }
+assert.equal(parseMessage('Compare ces deux produits.').topic, 'compare');
+assert.equal(parseMessage('حيد هاد المنتج من السلة').topic, 'cart_remove');
+{ const p = parseMessage('mets la quantité à 2 dans le panier'); assert.equal(p.topic, 'cart_update'); assert.equal(p.quantity, 2); }
+assert.equal(parseMessage('kifach nkhalas?').topic, 'payment');
+assert.deepEqual(parseMessage('je cherche une montre').filters.categories, ['montres']);
+assert.equal(parseMessage('avec quoi porter ce sac ?').topic, 'outfit');
+
+(async () => {
+  // ---- Catalog fallback (no AI provider) ----
+  {
+    const r = await handleAssistant(ask('بغيت ساك كحل بأقل من 300 درهم'), deps(null));
+    assert.equal(r.mode, 'catalog'); assert.equal(r.aiAvailable, false); assert.equal(r.language, 'ar');
+    assert.deepEqual(r.products.map(p => p.id).sort(), ['sac-bandouliere-noir', 'sac-cabas-noir', 'sac-mini-noir']);
+    assert.ok(r.products.every(p => p.stockStatus !== 'out_of_stock'), 'out-of-stock never recommended');
+    const any = r.products[0] as any;
+    assert.equal(any.supplier, undefined); assert.equal(any.sourceUrl, undefined);
+    assert.equal(r.products.find(p => p.id === 'sac-bandouliere-noir')!.discountPercent, 23);
+  }
+  {
+    const r = await handleAssistant(ask('عندكم شي صندالة مقاس 42؟'), deps(null));
+    assert.deepEqual(r.products.map(p => p.id), ['sandale-cuir']);
+  }
+  {
+    const r = await handleAssistant(ask('sandales taille 45'), deps(null));
+    assert.ok(r.products.length > 0, 'alternatives when size unavailable');
+    assert.match(r.reply, /taille/);
+  }
+  {
+    const r = await handleAssistant(ask('Je cherche un parfum pour homme.'), deps(null));
+    assert.deepEqual(r.products.map(p => p.id), ['parfum-homme-bois']);
+  }
+  {
+    // Conversation context: black bags → cheaper → in brown
+    const first = await handleAssistant(ask('Show me black bags'), deps(null));
+    assert.ok(first.products.length >= 2);
+    const shownState = { filters: first.state.filters, productIds: ['sac-cabas-noir'] };
+    const cheaper = await handleAssistant(ask('Something cheaper', { state: shownState }), deps(null));
+    const minPrice = 280;
+    const none = await handleAssistant(ask('moins cher', { state: { filters: first.state.filters, productIds: ['sac-mini-noir'] } }), deps(null));
+    assert.ok(none.products.every(p => p.price < 120), 'never suggests pricier items for a cheaper request');
+    assert.ok(cheaper.products.length > 0 && cheaper.products.every(p => p.price < minPrice && p.category === 'sacs'), 'cheaper keeps category');
+    const brown = await handleAssistant(ask('Do you have it in brown?', { state: first.state }), deps(null));
+    assert.ok(brown.products.length > 0 && brown.products.every(p => p.category === 'sacs' && (p.colors || []).includes('Marron')));
+  }
+  {
+    const r = await handleAssistant(ask('bghit nchouf chi haja b7al hada', { context: { productId: 'sac-cabas-noir', cart: [] } }), deps(null));
+    assert.ok(r.products.length && r.products.every(p => p.category === 'sacs' && p.id !== 'sac-cabas-noir'));
+  }
+  {
+    const r = await handleAssistant(ask('mon panier', { context: { cart: [{ productId: 'sac-beige', quantity: 1, price: 300 }, { productId: 'sac-noir-rupture', quantity: 1 }] } }), deps(null));
+    assert.match(r.reply, /350 MAD/); assert.match(r.reply, /Livraison : 35 DH/); assert.match(r.reply, /sac noir rupture|plus disponible/);
+  }
+  {
+    const r = await handleAssistant(ask('comparer', { state: { productIds: ['sac-cabas-noir', 'sac-beige'] } }), deps(null));
+    assert.match(r.reply, /280 MAD/); assert.match(r.reply, /350 MAD/);
+  }
+  {
+    const r = await handleAssistant(ask('livraison ?'), deps(null));
+    assert.match(r.reply, /35 DH/); assert.equal(r.products.length, 0);
+  }
+
+  // ---- AI path: ids are validated against live candidates ----
+  {
+    const provider = new FakeProvider(() => ({ response: JSON.stringify({ reply: 'Voici deux sacs noirs : sac-cabas-noir.', productIds: ['sac-cabas-noir', 'invented-id', 'brouillon'], quickReplies: ['Moins cher'] }) }));
+    const r = await handleAssistant(ask('sac noir'), deps(provider));
+    assert.equal(r.mode, 'ai'); assert.equal(r.reply, 'Voici deux sacs noirs : Sac cabas noir.', 'leaked ids replaced by names');
+    assert.equal(r.products[0].id, 'sac-cabas-noir');
+    assert.ok(!r.products.some(p => p.id === 'invented-id' || p.id === 'brouillon'), 'invented / draft ids dropped');
+    const prompt = provider.calls[0].map(m => m.content).join('\n');
+    assert.ok(!prompt.includes('montre-acier'), 'only candidates are sent, not the whole catalog');
+    assert.ok(!prompt.includes('SECRET-SUPPLIER'));
+  }
+  {
+    const provider = new FakeProvider(() => ({ reply: 'Hahoma sac noir بـ 280 DH', productIds: ['sac-cabas-noir'] }));
+    const r = await handleAssistant(ask('Bghit chi sac noir'), deps(provider));
+    assert.equal(r.reply, 'Hahoma sac noir b 280 DH');
+  }
+  {
+    const q = quota();
+    const provider: AiProvider = { name: 'x', model: 'x', async generate() { throw new AiProviderError('429 neurons exhausted', 'quota'); } };
+    const r = await handleAssistant(ask('sac noir'), deps(provider, q));
+    assert.equal(r.mode, 'catalog'); assert.equal(q.exhausted, true); assert.ok(r.products.length > 0);
+  }
+  {
+    const provider = new FakeProvider(() => 'not json at all');
+    const r = await handleAssistant(ask('sac noir'), deps(provider));
+    assert.equal(r.mode, 'catalog', 'invalid model output falls back');
+  }
+  {
+    const provider = new FakeProvider(() => ({ reply: 'x', productIds: [] }));
+    const r = await handleAssistant(ask('sac noir'), deps(provider, quota(0)));
+    assert.equal(r.mode, 'catalog'); assert.equal(provider.calls.length, 0, 'daily budget respected');
+  }
+  // Commands produce allowlisted actions and never call the AI model.
+  {
+    const provider = new FakeProvider(() => ({ reply: 'x', productIds: [] }));
+    const d = deps(provider);
+    const nav = await handleAssistant(ask('وريني الصاكوات ديال العيالات'), d);
+    assert.deepEqual(nav.actions[0], { type: 'navigate', target: 'category', categoryId: 'sacs', minPrice: undefined, maxPrice: undefined, auto: true });
+    const price = await handleAssistant(ask('وريني جميع المنتجات أقل من 200 درهم'), deps(null));
+    assert.equal((price.actions[0] as any).target, 'catalog'); assert.equal((price.actions[0] as any).maxPrice, 200);
+    assert.ok(price.products.every(p => p.price <= 200));
+    const add = await handleAssistant(ask('زيد ليا هاد المنتج فالسلة', { context: { productId: 'sandale-cuir', cart: [] } }), d);
+    assert.equal(add.mode, 'store'); assert.equal(add.actions[0].type, 'cart_add'); assert.equal((add.actions[0] as any).product.id, 'sandale-cuir');
+    const addOut = await handleAssistant(ask('ajoute ce produit au panier', { context: { productId: 'sac-noir-rupture', cart: [] } }), d);
+    assert.equal(addOut.actions.length, 0); assert.ok(addOut.products.length > 0, 'alternatives for an unavailable product');
+    const cart = [{ productId: 'sac-beige', quantity: 1, price: 350 }];
+    const rm = await handleAssistant(ask('حيد هاد المنتج من السلة', { context: { cart } }), d);
+    assert.equal(rm.actions[0].type, 'cart_remove');
+    const up = await handleAssistant(ask('mets la quantité à 3 dans le panier', { context: { cart } }), d);
+    assert.deepEqual([(up.actions[0] as any).quantity, (up.actions[0] as any).previousQuantity], [3, 1]);
+    const co = await handleAssistant(ask('بغيت نكمل الكوموند', { context: { cart } }), d);
+    assert.equal((co.actions[0] as any).target, 'checkout');
+    const coEmpty = await handleAssistant(ask('bghit nkemel commande'), d);
+    assert.equal(coEmpty.actions.length, 0);
+    const tr = await handleAssistant(ask('فين وصلات الطلبية ديالي؟'), d);
+    assert.equal((tr.actions[0] as any).target, 'tracking'); assert.ok(!/GB-[A-Z0-9]{6}/.test(tr.reply));
+    const home = await handleAssistant(ask('رجعني للصفحة الرئيسية'), d);
+    assert.equal((home.actions[0] as any).target, 'home');
+    assert.equal(provider.calls.length, 1, 'only the product search used the AI; commands never spend AI quota');
+  }
+  assert.equal(parseAssistantRequest({ message: '' }), null);
+  assert.equal(parseAssistantRequest({ message: 'x'.repeat(501) }), null);
+
+  // ---- Worker route (mock D1, no AI binding) ----
+  const products = catalog.filter(p => p.isActive);
+  const db: any = { prepare(sql: string) { return { bind() { return this; },
+    async all() { if (sql.includes('FROM category_overrides')) return { results: [] }; if (sql.includes('FROM products')) return { results: products.map(p => ({ id: p.id, data_json: JSON.stringify(p) })) }; return { results: [] }; },
+    async run() { return { success: true, meta: { changes: 0 } }; }, async first() { return null; } }; } };
+  const env: any = { DB: db, CHECKOUT_RATE_LIMITER: { limit: async () => ({ success: true }) }, ADMIN_RATE_LIMITER: { limit: async () => ({ success: true }) } };
+  const res = await worker.fetch(new Request('https://x.test/api/assistant', { method: 'POST', body: JSON.stringify({ message: 'Bghit chi sac noir b 250dh', uiLanguage: 'fr' }) }), env);
+  assert.equal(res.status, 200);
+  const data: any = await res.json();
+  assert.equal(data.mode, 'catalog'); assert.equal(data.language, 'darija_latin');
+  assert.deepEqual(data.products.map((p: any) => p.id).sort(), ['sac-bandouliere-noir', 'sac-mini-noir']);
+  const status: any = await (await worker.fetch(new Request('https://x.test/api/assistant/status'), env)).json();
+  assert.deepEqual(status, { ai: false, mode: 'catalog', provider: null });
+  const limited = await worker.fetch(new Request('https://x.test/api/assistant', { method: 'POST', body: '{"message":"hi"}' }),
+    { ...env, CHECKOUT_RATE_LIMITER: { limit: async () => ({ success: false }) } });
+  assert.equal(limited.status, 429);
+  console.log('assistant tests passed');
+})().catch(err => { console.error(err); process.exit(1); });

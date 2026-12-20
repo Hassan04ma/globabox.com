@@ -18,6 +18,7 @@ import { useWishlist } from './utils/wishlist';
 import ProductCard from './components/ProductCard';
 import TrustBadges from './components/TrustBadges';
 import CartDrawer from './components/CartDrawer';
+import GlobaAssistant, { type NavAction } from './components/GlobaAssistant';
 import OrderSuccessModal from './components/OrderSuccessModal';
 import DeliveryBanner from './components/DeliveryBanner';
 
@@ -669,6 +670,41 @@ export default function App() {
     setIsCartOpen(true);
   };
 
+  // GLOBA AI navigation: allowlisted targets only, executed with the store's own state setters.
+  const handleAssistantNavigate = (action: NavAction) => {
+    const resetListing = () => {
+      setInfoPage(null); setShowWishlist(false); setSelectedProduct(null);
+      setSelectedSubcategory(''); setSearchTerm(''); setFilterType('all'); setMinPrice(''); setMaxPrice('');
+    };
+    const toCatalog = () => window.requestAnimationFrame(() => window.requestAnimationFrame(handleScrollToCatalog));
+    switch (action.target) {
+      case 'home':
+        resetListing(); setSelectedCategory(''); window.history.pushState(null, '', '/');
+        window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+      case 'category':
+        if (!action.categoryId || !categories.some(c => c.id === action.categoryId) && !isPublicStoreCategory(action.categoryId)) break;
+        resetListing(); setSelectedCategory(action.categoryId);
+        if (typeof action.minPrice === 'number') setMinPrice(action.minPrice);
+        if (typeof action.maxPrice === 'number') setMaxPrice(action.maxPrice);
+        toCatalog(); break;
+      case 'catalog':
+        resetListing(); setSelectedCategory('');
+        if (typeof action.minPrice === 'number') setMinPrice(action.minPrice);
+        if (typeof action.maxPrice === 'number') setMaxPrice(action.maxPrice);
+        toCatalog(); break;
+      case 'new':
+        resetListing(); setSelectedCategory(''); setFilterType('newarrivals'); toCatalog(); break;
+      case 'cart':
+      case 'checkout':
+        setSelectedProduct(null); setIsCartOpen(true); break;
+      case 'tracking':
+        setSelectedProduct(null); setIsTrackingOpen(true); break;
+      case 'returns':
+        setSelectedProduct(null); setInfoPage('returns'); window.history.pushState(null, '', '?page=returns');
+        window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+    }
+  };
+
   // Unified WhatsApp order and lead savior backend proxy
   const handleWhatsAppOrderSubmit = async ({
     items = [],
@@ -1247,6 +1283,23 @@ Merci de confirmer la disponibilité et la livraison.`;
         >
           <WhatsAppIcon className="h-7 w-7" />
         </a>
+      )}
+
+      {/* GLOBA AI shopping assistant (uses the existing cart, product modal and checkout). */}
+      {!isAdminOpen && (
+        <GlobaAssistant
+          language={language}
+          products={products}
+          selectedProduct={selectedProduct}
+          cart={cart}
+          hidden={isCartOpen || isSuccessModalOpen || isTrackingOpen}
+          onAddToCart={handleAddToCart}
+          onInstantCheckout={handleInstantCheckout}
+          onOpenProduct={(product) => setSelectedProduct(product)}
+          onUpdateQuantity={handleUpdateQuantity}
+          onRemoveFromCart={handleRemoveFromCart}
+          onNavigate={handleAssistantNavigate}
+        />
       )}
 
       {/* Small, unobtrusive return-to-top action after the user scrolls down. */}
