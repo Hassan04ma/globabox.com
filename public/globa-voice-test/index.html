@@ -1,0 +1,29 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex"><title>GLOBA voice test (preview only)</title>
+<style>body{font:14px system-ui;margin:20px;color:#333}td,th{border:1px solid #ccc;padding:4px 8px;vertical-align:top}table{border-collapse:collapse}button{font-size:15px;padding:8px 14px;margin:4px}</style>
+<h1>GLOBA — test transcription réelle (aperçu uniquement)</h1>
+<button id="files">1. Fichiers → Whisper</button><button id="mic">2. Micro simulé → MediaRecorder → Whisper → GLOBA</button><button id="status">Statut</button>
+<pre id="st"></pre><table id="t"><tr><th>Test</th><th>HTTP</th><th>ms</th><th>Résultat</th></tr></table>
+<script>
+const T=document.getElementById('t');
+const row=(a,b,c,d)=>{const r=T.insertRow();[a,b,c,d].forEach(x=>{const c=r.insertCell();c.textContent=x;});};
+async function stt(blob,lang){const t=performance.now();const r=await fetch('/api/assistant/transcribe'+(lang?'?lang='+lang:''),{method:'POST',body:blob,headers:{'Content-Type':blob.type.split(';')[0]||'audio/webm'}});const j=await r.json().catch(()=>({}));return [r.status,Math.round(performance.now()-t),j];}
+document.getElementById('status').onclick=async()=>{document.getElementById('st').textContent=JSON.stringify(await (await fetch('/api/assistant/status')).json());};
+document.getElementById('files').onclick=async()=>{
+  for(const [f,type,lang] of [['fr.webm','audio/webm',''],['fr.m4a','audio/mp4',''],['en.webm','audio/webm',''],['en.m4a','audio/mp4','en'],['ar.webm','audio/webm','ar'],['ar.m4a','audio/mp4',''],['ar.webm','audio/webm','']]){
+    const b=new Blob([await (await fetch(f)).arrayBuffer()],{type});const [s,ms,j]=await stt(b,lang);row(`${f} lang=${lang||'auto'}`,s,ms,JSON.stringify(j));}
+  const silence=new Blob([new Uint8Array(5000)],{type:'audio/webm'});const [s,ms,j]=await stt(silence,'');row('octets nuls (pas audio)',s,ms,JSON.stringify(j));
+};
+document.getElementById('mic').onclick=async()=>{
+  for(const [f,lang] of [['mic-fr.ogg',''],['mic-ar.ogg','ar']]){
+    const ac=new AudioContext();await ac.resume();
+    const buf=await ac.decodeAudioData(await (await fetch(f)).arrayBuffer());
+    const dest=ac.createMediaStreamDestination();const src=ac.createBufferSource();src.buffer=buf;src.connect(dest);
+    const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    const rec=new MediaRecorder(dest.stream,{mimeType:mime,audioBitsPerSecond:48000});const ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+    const done=new Promise(r=>rec.onstop=r);rec.start(250);src.start();await new Promise(r=>setTimeout(r,Math.min(buf.duration,6)*1000));rec.stop();await done;ac.close();
+    const blob=new Blob(ch,{type:rec.mimeType});const [s,ms,j]=await stt(blob,lang);row(`micro simulé ${f} (${rec.mimeType}, ${blob.size} o)`,s,ms,JSON.stringify(j));
+    if(j.text){const t=performance.now();const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:j.text,uiLanguage:'fr'})});const a=await r.json();
+      row('  → GLOBA',r.status,Math.round(performance.now()-t),`[${a.mode}/${a.language}] ${a.reply} | produits: ${(a.products||[]).map(p=>p.name.fr+' '+p.price+' MAD').join(', ')}`);}
+  }
+};
+</script></html>
