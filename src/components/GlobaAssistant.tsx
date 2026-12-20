@@ -37,7 +37,7 @@ interface ChatState { filters?: Record<string, unknown>; productIds: string[] }
 interface Msg {
   id: string; role: 'user' | 'assistant'; text: string; time: number;
   products?: AssistantProduct[]; shown?: number; mode?: 'ai' | 'catalog' | 'store' | 'error' | 'welcome';
-  quick?: string[]; handoff?: boolean; dir?: 'rtl' | 'ltr'; lang?: string;
+  quick?: string[]; handoff?: boolean; dir?: 'rtl' | 'ltr'; lang?: string; speech?: string;
   actions?: Action[]; actionStatus?: ActionStatus; via?: 'voice' | 'text' | 'call';
   /** Voice message: the clip itself stays in memory only (never sent to storage). */
   audio?: { url?: string; duration: number; bars: number[]; status: 'transcribing' | 'done' | 'error'; error?: string };
@@ -62,10 +62,10 @@ interface Props {
 const UI = {
   fr: {
     title: 'GLOBA AI', subtitle: 'Votre assistante shopping', open: 'Ouvrir GLOBA, votre assistante shopping', character: 'GLOBA, assistante shopping GLOBABOX',
-    bubble: 'Bonjour, je suis GLOBA,\nvotre assistante personnelle.\nComment puis-je vous aider ?', dismiss: 'Fermer le message',
+    bubble: 'Bonjour et bienvenue chez Globabox.\nJe suis Globa, votre assistante personnelle.\nComment puis-je vous aider aujourd’hui ?', dismiss: 'Fermer le message',
     online: 'IA en ligne', catalog: 'Mode catalogue', offline: 'Hors ligne', checking: 'Connexion…',
-    welcome: 'Bonjour, je suis GLOBA, votre assistante shopping. Dites-moi ce que vous cherchez — un style, une couleur, une taille ou un budget — ou demandez-moi d’ouvrir une page, votre panier ou le suivi de commande.',
-    welcomeProduct: 'Bonjour, je suis GLOBA. Je vois que vous regardez « {name} ». Une question sur cet article, ou envie d’alternatives ?',
+    welcome: 'Bonjour et bienvenue chez Globabox. Je suis Globa, votre assistante personnelle. Comment puis-je vous aider aujourd’hui ? Dites-moi ce que vous cherchez — un style, une couleur, une taille ou un budget — ou demandez-moi d’ouvrir une page, votre panier ou le suivi de commande.',
+    welcomeProduct: 'Bonjour, je suis Globa, votre assistante personnelle. Je vois que vous regardez « {name} ». Une question sur cet article, ou envie d’alternatives ?',
     placeholder: 'Écrivez votre message…', send: 'Envoyer', newChat: 'Nouvelle conversation', minimize: 'Réduire', close: 'Fermer',
     details: 'Détails', add: 'Ajouter', buy: 'Acheter', more: 'Voir plus', chooseSize: 'Choisissez une taille', chooseColor: 'Choisissez une couleur',
     size: 'Taille', color: 'Couleur', qty: 'Quantité', inStock: 'Disponible', limited: 'Stock limité', out: 'Indisponible',
@@ -89,10 +89,10 @@ const UI = {
   },
   ar: {
     title: 'GLOBA AI', subtitle: 'المساعدة الذكية ديالك', open: 'حل GLOBA، المساعدة الذكية ديالك', character: 'GLOBA، المساعدة الذكية ديال GLOBABOX',
-    bubble: 'مرحبا بيك فـ GLOBABOX 🤎\nأنا GLOBA، المساعدة الذكية ديالك.\nشنو نقدر نعاونك اليوم؟', dismiss: 'سد الرسالة',
+    bubble: 'السلام عليكم، مرحبا بيك فگلوبا بوكس.\nأنا گلوبا، المساعدة الذكية ديالك.\nكيفاش نقدر نعاونك اليوم؟', dismiss: 'سد الرسالة',
     online: 'متصلة', catalog: 'وضع الكتالوج', offline: 'غير متصلة', checking: 'كتتصل…',
-    welcome: 'مرحبا بيك فـ GLOBABOX 🤎 أنا GLOBA، المساعدة الذكية ديالك. قولي شنو كتقلب عليه — ستيل، لون، مقاس ولا ميزانية — ولا طلب مني نحل ليك شي صفحة، السلة ولا تتبع الطلب.',
-    welcomeProduct: 'السلام، أنا GLOBA. كنشوف بلي كتطلع على «{name}». عندك شي سؤال على هاد المنتج ولا بغيتي بدائل؟',
+    welcome: 'السلام عليكم، مرحبا بيك فگلوبا بوكس. أنا گلوبا، المساعدة الذكية ديالك. كيفاش نقدر نعاونك اليوم؟ قولي شنو كتقلب عليه — ستيل، لون، مقاس ولا ميزانية — ولا طلب مني نحل ليك شي صفحة، السلة ولا تتبع الطلب.',
+    welcomeProduct: 'السلام عليكم، أنا گلوبا، المساعدة الذكية ديالك. كنشوف بلي كتطلع على «{name}». عندك شي سؤال على هاد المنتج ولا بغيتي بدائل؟',
     placeholder: 'كتب الرسالة ديالك…', send: 'صيفط', newChat: 'محادثة جديدة', minimize: 'صغر', close: 'سد',
     details: 'التفاصيل', add: 'زيد للسلة', buy: 'شري دابا', more: 'شوف كثر', chooseSize: 'ختار المقاس', chooseColor: 'ختار اللون',
     size: 'المقاس', color: 'اللون', qty: 'الكمية', inStock: 'متوفر', limited: 'كمية محدودة', out: 'غير متوفر',
@@ -116,10 +116,10 @@ const UI = {
   },
   en: {
     title: 'GLOBA AI', subtitle: 'Your shopping assistant', open: 'Open GLOBA, your shopping assistant', character: 'GLOBA, GLOBABOX shopping assistant',
-    bubble: 'Hello, I’m GLOBA,\nyour personal shopping assistant.\nHow can I help you today?', dismiss: 'Dismiss message',
+    bubble: 'Hello and welcome to Globabox.\nI’m Globa, your personal assistant.\nHow can I help you today?', dismiss: 'Dismiss message',
     online: 'AI online', catalog: 'Catalog mode', offline: 'Offline', checking: 'Connecting…',
-    welcome: 'Hello, I’m GLOBA, your personal shopping assistant. Tell me what you’re looking for — a style, colour, size or budget — or ask me to open a page, your cart or order tracking.',
-    welcomeProduct: 'Hello, I’m GLOBA. I see you’re looking at “{name}”. Any question about it, or would you like alternatives?',
+    welcome: 'Hello and welcome to Globabox. I’m Globa, your personal assistant. How can I help you today? Tell me what you’re looking for — a style, colour, size or budget — or ask me to open a page, your cart or order tracking.',
+    welcomeProduct: 'Hello, I’m Globa, your personal assistant. I see you’re looking at “{name}”. Any question about it, or would you like alternatives?',
     placeholder: 'Type your message…', send: 'Send', newChat: 'New conversation', minimize: 'Minimize', close: 'Close',
     details: 'Details', add: 'Add to cart', buy: 'Buy now', more: 'Show more', chooseSize: 'Choose a size', chooseColor: 'Choose a colour',
     size: 'Size', color: 'Colour', qty: 'Quantity', inStock: 'In stock', limited: 'Limited stock', out: 'Out of stock',
@@ -147,16 +147,17 @@ const STORAGE_KEY = 'globa_ai_session_v2';
 const BUBBLE_KEY = 'globa_ai_welcome_seen';
 const MIC_KEY = 'globa_mic_notice_v2';
 const CALL_GREETING: Record<Language, string> = {
-  fr: 'Bonjour, c’est GLOBA. Je vous écoute, dites-moi ce que vous cherchez.',
-  ar: 'السلام، أنا GLOBA. كنسمعك، قول ليا شنو كتقلب عليه.',
-  en: 'Hi, this is GLOBA. I’m listening — tell me what you’re looking for.',
+  fr: 'Bonjour et bienvenue chez Globabox. Je suis Globa, votre assistante personnelle. Comment puis-je vous aider aujourd’hui ?',
+  ar: 'السلام عليكم، مرحبا بيك فگلوبا بوكس. أنا گلوبا، المساعدة الذكية ديالك. كيفاش نقدر نعاونك اليوم؟',
+  en: 'Hello and welcome to Globabox. I’m Globa, your personal assistant. How can I help you today?',
 };
 const NAV_TARGETS: NavTarget[] = ['home', 'cart', 'checkout', 'tracking', 'returns', 'category', 'catalog', 'new', 'product'];
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const isArabicText = (t: string) => /[\u0600-\u06FF]/.test(t);
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u065F]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+// Darija — in Arabic script or in Latin letters — is always spoken by the Moroccan Arabic voice.
 const voiceLangFor = (replyLang?: string, ui: Language = 'fr'): VoiceLang =>
-  replyLang === 'ar' ? 'ar-MA' : replyLang === 'en' ? 'en-US' : replyLang === 'fr' || replyLang === 'darija_latin' ? 'fr-FR'
+  replyLang === 'ar' || replyLang === 'darija_latin' ? 'ar-MA' : replyLang === 'en' ? 'en-US' : replyLang === 'fr' ? 'fr-FR'
     : ui === 'ar' ? 'ar-MA' : ui === 'en' ? 'en-US' : 'fr-FR';
 
 function useIsMobile() {
@@ -321,8 +322,11 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
   const [sttOk, setSttOk] = useState(true);
   const [callOpen, setCallOpen] = useState(false);
   const [callCompact, setCallCompact] = useState(false);
-  // Whisper's automatic detection can mistake Darija for another language: Arabic UI → Arabic hint by default.
-  const [callLang, setCallLang] = useState<CallLang>(() => (language === 'ar' ? 'ar' : 'auto'));
+  // The spoken language is detected from the customer's voice, independently of the interface language
+  // (the server re-transcribes as Arabic when Whisper mis-detects Darija). The customer can still force one.
+  const [callLang, setCallLang] = useState<CallLang>('auto');
+  /** Language of the conversation so far: kept until the customer clearly switches. */
+  const convLangRef = useRef<string | null>(null);
   const [callError, setCallError] = useState('');
   const clips = useRef(new Map<string, Clip>());
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -514,6 +518,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           message: text, uiLanguage: language, history, state: stateRef.current,
+          ...(convLangRef.current ? { conversationLanguage: convLangRef.current } : {}),
           context: {
             productId: selectedProduct?.id,
             cart: cart.map(i => ({ productId: i.product.id, quantity: i.quantity, price: i.product.price, selectedSize: i.selectedSize, selectedColor: i.selectedColor })),
@@ -521,7 +526,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
         }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      const data: { mode?: string; reply?: string; language?: string; products?: AssistantProduct[]; quickReplies?: string[]; handoff?: boolean; state?: ChatState; actions?: Action[] } = await res.json();
+      const data: { mode?: string; reply?: string; language?: string; speech?: string; products?: AssistantProduct[]; quickReplies?: string[]; handoff?: boolean; state?: ChatState; actions?: Action[] } = await res.json();
       if (data.mode === 'ai') setStatus('ai'); else if (data.mode === 'catalog') setStatus('catalog');
       setState(data.state || { productIds: [] });
       // Only allowlisted action types and navigation targets are ever executed.
@@ -533,15 +538,16 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
         mode: data.mode === 'ai' ? 'ai' : data.mode === 'store' ? 'store' : 'catalog',
         products: Array.isArray(data.products) ? data.products : [], shown: 3,
         quick: Array.isArray(data.quickReplies) ? data.quickReplies.slice(0, 3) : [], handoff: !!data.handoff,
-        dir: data.language === 'ar' ? 'rtl' : 'ltr', lang: data.language, actions: allowed, actionStatus: hasConfirm ? 'pending' : undefined,
+        dir: data.language === 'ar' ? 'rtl' : 'ltr', lang: data.language, actions: allowed,
+        ...(typeof data.speech === 'string' && data.speech.trim() ? { speech: data.speech.trim() } : {}), actionStatus: hasConfirm ? 'pending' : undefined,
       };
       setMessages(prev => [...prev, reply]);
-      if (data.language) setVoiceLang(voiceLangFor(data.language, language));
+      if (data.language) { convLangRef.current = data.language; setVoiceLang(voiceLangFor(data.language, language)); }
       if ((reply.products?.length || 0) > 0) pulse('recommending');
       // Navigation commands (never cart changes) run immediately through the allowlisted handlers.
       for (const a of allowed) if (a.type === 'navigate' && a.auto) runNav(a);
-      if (speakReply) voice.speak(reply.text, voiceLangFor(data.language, language));
-      return { text: reply.text, lang: data.language };
+      if (speakReply) voice.speak(reply.speech || reply.text, voiceLangFor(data.language, language));
+      return { text: reply.text, lang: data.language, speech: reply.speech };
     } catch (err) {
       if ((err as Error)?.name === 'AbortError' && abortRef.current !== ctrl) return null;
       setStatus(prev => prev === 'checking' ? 'offline' : prev);
@@ -615,7 +621,12 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
     speak: (text, lang) => voice.speakAsync(text, voiceLangFor(lang, language), { force: true }),
     stopSpeaking: voice.stopSpeaking,
     unlockSpeech: voice.unlock,
-    greeting: () => { const l: Language = callLangRef.current === 'auto' ? language : callLangRef.current; return { text: CALL_GREETING[l], lang: l }; },
+    greeting: () => {
+      const conv = convLangRef.current;
+      const fromConv: Language | null = conv === 'ar' || conv === 'darija_latin' ? 'ar' : conv === 'fr' || conv === 'en' ? conv : null;
+      const l: Language = callLangRef.current === 'auto' ? (fromConv || language) : callLangRef.current;
+      return { text: CALL_GREETING[l], lang: l };
+    },
   });
   const callActiveRef = useRef(false); callActiveRef.current = call.active;
 
@@ -820,7 +831,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
                     voice.speaking && speakingId === m.id
                       ? <button type="button" onClick={() => { voice.stopSpeaking(); setSpeakingId(null); }} title={t.stopSpeak}
                           className="inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-medium text-[#8F6F3C] hover:bg-[#F7F3ED]"><Square size={10} fill="currentColor" aria-hidden="true" />{t.stopSpeak}</button>
-                      : <button type="button" onClick={() => { setSpeakingId(m.id); voice.speak(m.text, voiceLangFor(m.lang, language), { force: true }); }} title={t.listen}
+                      : <button type="button" onClick={() => { setSpeakingId(m.id); voice.speak(m.speech || m.text, voiceLangFor(m.lang, language), { force: true }); }} title={t.listen}
                           className="inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-medium text-[#8F6F3C] hover:bg-[#F7F3ED]"><Volume2 size={12} aria-hidden="true" />{t.listen}</button>
                   )}
                 </div>

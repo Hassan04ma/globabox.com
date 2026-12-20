@@ -99,10 +99,10 @@ export const T: Record<string, Dict> = {
     darija_latin: 'Mer7ba! Chno kat9leb 3lih: sac, sbat, parfum, montre, bijoux…? T9der tzid lbudget.',
   },
   greeting: {
-    fr: 'Bonjour ! Je suis GLOBA, votre assistant shopping GLOBABOX. Que puis-je vous aider à trouver aujourd’hui ?',
-    en: 'Hello! I’m GLOBA, your GLOBABOX shopping assistant. What can I help you find today?',
-    ar: 'السلام! أنا GLOBA، المساعد ديالك فالتسوق مع GLOBABOX. شنو نقدر نعاونك تلقى اليوم؟',
-    darija_latin: 'Salam! Ana GLOBA, l’assistant shopping dyal GLOBABOX. Chno n9der n3awnk tl9a lyoum?',
+    fr: 'Bonjour et bienvenue chez Globabox. Je suis Globa, votre assistante personnelle. Comment puis-je vous aider aujourd’hui ?',
+    en: 'Hello and welcome to Globabox. I’m Globa, your personal assistant. How can I help you today?',
+    ar: 'السلام عليكم، مرحبا بيك فگلوبا بوكس. أنا گلوبا، المساعدة الذكية ديالك. كيفاش نقدر نعاونك اليوم؟',
+    darija_latin: 'Salam 3alikoum, mer7ba bik f Globabox. Ana Globa, lmousa3ida dyalk. Kifach n9der n3awnk lyoum?',
   },
   delivery: {
     fr: 'Nous livrons partout au Maroc. La livraison coûte 35 DH pour une commande inférieure à 500 DH et elle est offerte à partir de 500 DH. La disponibilité pour votre adresse et le délai estimé vous sont confirmés avant l’expédition.',

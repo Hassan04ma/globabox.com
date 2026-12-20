@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeForSpeech, darijaLatinToArabic } from '../../globaSpeech';
 
 /**
  * GLOBA's spoken voice.
@@ -46,14 +47,12 @@ export function pickVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang): Spee
   return [...pool].sort((a, b) => score(b) - score(a))[0];
 }
 
-/** Text prepared for speech: no emojis, URLs, markdown bullets or product ids. */
-export function speakableText(text: string): string {
-  return text
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/[•*_#]/g, ' ')
-    .replace(/\bMAD\b/g, 'dirhams').replace(/\bDH\b/g, 'dirhams')
-    .replace(/\s+/g, ' ').trim();
+/** Text prepared for speech: same rules as the server voice (brand names, no URLs/emojis, prices, sizes). */
+export function speakableText(text: string, lang: VoiceLang = 'fr-FR'): string {
+  let t = String(text || '');
+  // Darija in Latin letters is read by the Moroccan voice: convert it to Arabic script first.
+  if (lang === 'ar-MA' && !/[\u0600-\u06FF]/.test(t) && /[a-z]/i.test(t)) t = darijaLatinToArabic(t);
+  return normalizeForSpeech(t, lang === 'ar-MA' ? 'ar' : lang === 'en-US' ? 'en' : 'fr');
 }
 
 function chunks(text: string): string[] {
@@ -257,7 +256,7 @@ export function useGlobaVoice() {
   /** Speaks and resolves when finished ('done'), stopped ('interrupted') or impossible ('unavailable'). */
   const speakAsync = useCallback(async (text: string, lang: VoiceLang, opts: { force?: boolean } = {}): Promise<SpeakResult> => {
     if (muted && !opts.force) return 'unavailable';
-    const clean = speakableText(text);
+    const clean = speakableText(text, lang);
     if (!clean) return 'unavailable';
     // Stop whatever was playing, then take a new turn id.
     fetchCtrl.current?.abort();

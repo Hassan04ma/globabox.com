@@ -54,6 +54,25 @@ export function cleanTranscript(text: string): string {
   return t.slice(0, 500);
 }
 
+/**
+ * Vocabulary hints for Whisper (initial_prompt). They bias recognition towards Moroccan Darija,
+ * Moroccan French and the store's words without forcing a language: mixed Darija/French stays possible.
+ */
+export const STT_PROMPTS: Record<'ar' | 'fr' | 'en' | 'auto', string> = {
+  ar: 'السلام عليكم، بغيت شي صاك كحل. شحال الثمن؟ واش كاين المقاس 40؟ عافاك، زيدو فالسلة. گلوبا بوكس.',
+  fr: 'Bonjour, je cherche un sac noir et un parfum pour homme. C’est combien ? Vous avez la taille 40 ? Globabox.',
+  en: 'Hello, I am looking for a black bag and a men’s perfume. How much is it? Do you have size 40? Globabox.',
+  auto: 'السلام، بغيت شي صاك كحل، شحال الثمن؟ Bonjour, je cherche un parfum, c’est combien ? Globabox.',
+};
+const SUPPORTED_SPOKEN = new Set(['ar', 'fr', 'en']);
+
+/** Whisper sometimes returns its own prompt on silence: never send that back as the customer's words. */
+export function isPromptEcho(text: string, prompt: string): boolean {
+  const t = norm(text), p = norm(prompt);
+  // Only long chunks of the prompt count: a real short request may share a few words with it.
+  return !!t && t.length >= Math.max(12, p.length * 0.5) && p.includes(t);
+}
+
 function toBase64(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -77,12 +96,39 @@ export async function transcribeRequest(request: Request, env: SttEnv, lang: str
 
   const language = lang && /^(ar|fr|en)$/.test(lang) ? lang : undefined;
   const model = env.ASSISTANT_STT_MODEL && /^@cf\/[a-z0-9._/-]+$/i.test(env.ASSISTANT_STT_MODEL) ? env.ASSISTANT_STT_MODEL : DEFAULT_STT_MODEL;
-  try {
-    const out: any = await env.AI!.run(model, { audio: toBase64(buf), task: 'transcribe', vad_filter: true, ...(language ? { language } : {}) });
-    const info = out?.transcription_info || {};
+  const audio = toBase64(buf);
+  let usePrompt = true;
+  const run = async (lng: string | undefined) => {
+    const prompt = STT_PROMPTS[(lng as 'ar' | 'fr' | 'en') || 'auto'];
+    const input = { audio, task: 'transcribe', vad_filter: true, ...(lng ? { language: lng } : {}), ...(usePrompt ? { initial_prompt: prompt } : {}) };
+    try { return { out: await env.AI!.run(model, input) as any, prompt }; }
+    catch (e) {
+      // A model version without initial_prompt support: retry once without the hint.
+      if (usePrompt && /initial_prompt|schema|unexpected|additional prop|5006|oneOf|not met/i.test(e instanceof Error ? e.message : String(e))) {
+        usePrompt = false;
+        const { initial_prompt: _drop, ...plain } = input as Record<string, unknown>;
+        return { out: await env.AI!.run(model, plain) as any, prompt: '' };
+      }
+      throw e;
+    }
+  };
+  const read = (r: { out: any; prompt: string }) => {
+    const info = r.out?.transcription_info || {};
     const speech = typeof info.duration_after_vad === 'number' ? info.duration_after_vad : null;
-    const text = speech === 0 ? '' : cleanTranscript(String(out?.text || ''));
-    return { status: 200, data: { text, empty: !text, language: typeof info.language === 'string' ? info.language : language ?? null, duration: typeof info.duration === 'number' ? Math.round(info.duration * 10) / 10 : null } };
+    let text = speech === 0 ? '' : cleanTranscript(String(r.out?.text || ''));
+    if (text && r.prompt && isPromptEcho(text, r.prompt)) text = '';
+    return { text, info, detected: typeof info.language === 'string' ? info.language : null };
+  };
+  try {
+    let res = read(await run(language));
+    // Auto mode: Moroccan Darija is often mis-detected (Persian, Urdu, Portuguese, Spanish…).
+    // Anything outside Arabic/French/English is transcribed again as Arabic, once.
+    if (!language && res.detected && !SUPPORTED_SPOKEN.has(res.detected)) {
+      const again = read(await run('ar'));
+      if (again.text) res = { ...again, detected: 'ar' };
+    }
+    const { text, info } = res;
+    return { status: 200, data: { text, empty: !text, language: res.detected ?? language ?? null, duration: typeof info.duration === 'number' ? Math.round(info.duration * 10) / 10 : null } };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (/neuron|quota|limit|4006|capacity/i.test(msg)) { try { await quota.exhaust(); } catch { /* */ } return { status: 429, data: { error: 'stt_quota' } }; }

@@ -68,3 +68,12 @@ Changer de fournisseur (ex. Gemini via un secret serveur) = ajouter une classe `
 - La navigation s'exécute directement via les fonctions existantes de l'App. Toute modification du panier exige une confirmation explicite (bouton, ou « oui / واخا » dit ou écrit). La commande elle-même reste validée par le client dans le formulaire existant.
 - Suivi de commande : ouvre le module sécurisé existant (référence + téléphone). Aucune donnée de commande n'est affichée dans la discussion.
 - Commandes et informations boutique (livraison, paiement, retours) utilisent des textes fixes vérifiés, sans appel IA.
+
+## Voix multilingue (darija, arabe, français)
+
+- Langue du client détectée sur son message (texte ou transcription), **indépendamment de la langue du site**. La langue de la conversation est conservée (`conversationLanguage`) tant que le client ne change pas clairement de langue (un « oui », « ok » ou une taille ne la change pas). Les mots darija pèsent plus que les mots français : « bghit un sac noir » reste de la darija.
+- Darija en lettres latines (`darija_latin`) : affichée telle quelle, mais **lue par la voix marocaine Mouna** à partir d'une version en écriture arabe (champ `speech` produit par le modèle, texte fixe arabe en mode catalogue, sinon translittération de secours). Avant, elle était lue par la voix française.
+- Transcription Whisper : détection automatique par défaut (plus d'indice arabe forcé par l'interface), `initial_prompt` de vocabulaire darija/français/boutique, nouvelle transcription en arabe si Whisper détecte une autre langue (persan, ourdou…), prompt renvoyé sur un silence ignoré.
+- Prononciation (`src/globaSpeech.ts`, partagé serveur + navigateur) : arabe گلوبا / گلوبا بوكس, français/anglais Globa / Globabox (jamais en majuscules épelées) ; aucune URL, aucun domaine (globabox.com) ni e-mail lu ; prix « 1 299,00 MAD » → « 1299 dirhams » / « درهم » ; « -20% » ; tailles S/M/XL lues en arabe par la voix arabe ; pauses aux retours à la ligne et après chaque phrase (SSML `<break>`).
+- Salutations officielles (bulle, accueil, appel, réponse « salam ») : « السلام عليكم، مرحبا بيك فگلوبا بوكس. أنا گلوبا، المساعدة الذكية ديالك. كيفاش نقدر نعاونك اليوم؟ » / « Bonjour et bienvenue chez Globabox. Je suis Globa, votre assistante personnelle. Comment puis-je vous aider aujourd’hui ? ».
+- À vérifier à l'oreille en production : la lecture de « گ » par `ar-MA-MounaNeural` (si elle la lit mal, remplacer l'orthographe dans `BRAND_SPOKEN`).

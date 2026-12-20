@@ -72,8 +72,17 @@ const DARIJA_LATIN = ['bghit', 'bghina', 'baghi', 'bghiti', 'chi', 'wach', 'wech
 const FRENCH = ['je', 'cherche', 'un', 'une', 'pour', 'des', 'le', 'la', 'les', 'vous', 'avez', 'bonjour', 'est', 'moins', 'avec', 'du', 'de', 'mon', 'ma', 'mes', 'quel', 'quelle', 'combien', 'merci', 'voudrais', 'veux', 'montre', 'montrez', 'autre', 'pas', 'cher', 'taille', 'couleur', 'livraison', 'salut', 'oui', 'non', 'et', 'ou', 'en', 'sur'];
 const ENGLISH = ['i', 'want', 'show', 'me', 'your', 'do', 'you', 'have', 'under', 'looking', 'for', 'the', 'a', 'an', 'is', 'what', 'which', 'with', 'my', 'best', 'cheaper', 'something', 'please', 'hello', 'hi', 'thanks', 'need', 'size', 'color', 'colour', 'any', 'how', 'much', 'it', 'in', 'yes', 'no', 'and', 'or', 'can', 'delivery'];
 
-/** Detects the customer's reply language from the message, falling back to the UI language. */
-export function detectLanguage(message: string, uiLanguage: string): ReplyLanguage {
+/** Darija words that are also common French/English words: weak evidence on their own. */
+const DARIJA_AMBIGUOUS = new Set(['fin', 'hit', 'ila', 'lah', 'chal']);
+
+/**
+ * Detects the customer's language from the message itself — never from the website's interface language
+ * when the message gives a signal. When the message is ambiguous (a number, "ok", a product name), the
+ * language already used in the conversation is kept; the interface language is only the last resort.
+ * Darija markers weigh more than French words, because Moroccans mix French words into Darija
+ * ("bghit un sac noir" is Darija, not French).
+ */
+export function detectLanguage(message: string, uiLanguage: string, previous?: ReplyLanguage | null): ReplyLanguage {
   const raw = String(message || '');
   const arabicChars = (raw.match(/[\u0600-\u06FF]/g) || []).length;
   const latinChars = (raw.match(/[a-zA-Z]/g) || []).length;
@@ -81,14 +90,21 @@ export function detectLanguage(message: string, uiLanguage: string): ReplyLangua
   const tokens = normalize(raw).split(' ').filter(Boolean);
   let dar = 0, fr = 0, en = 0;
   for (const t of tokens) {
-    if (DARIJA_LATIN.includes(t) || /[a-z][379][a-z]|^[379][a-z]{2,}/.test(t)) dar++;
+    if (DARIJA_LATIN.includes(t) || /[a-z][379][a-z]|^[379][a-z]{2,}/.test(t)) dar += DARIJA_AMBIGUOUS.has(t) ? 0.34 : 1;
     if (FRENCH.includes(t)) fr++;
     if (ENGLISH.includes(t)) en++;
   }
-  if (dar > 0 && dar >= Math.max(fr, en) * 0.75) return 'darija_latin';
+  if (dar >= 1 && dar * 3 >= Math.max(fr, en)) return 'darija_latin';
+  // One or two words ("oui", "merci", "ok", a size) do not switch the conversation's language.
+  if (previous && tokens.length <= 2) return previous;
   if (fr > en) return 'fr';
   if (en > fr) return 'en';
-  if (fr && en) return uiLanguage === 'en' ? 'en' : 'fr';
+  if (fr && en) return previous === 'en' || (!previous && uiLanguage === 'en') ? 'en' : 'fr';
+  // No clear signal: keep the conversation's language.
+  if (previous) return previous;
   if (uiLanguage === 'ar') return arabicChars ? 'ar' : (latinChars ? 'fr' : 'ar');
   return uiLanguage === 'en' ? 'en' : 'fr';
 }
+
+const REPLY_LANGS: readonly ReplyLanguage[] = ['fr', 'en', 'ar', 'darija_latin'];
+export const isReplyLanguage = (v: unknown): v is ReplyLanguage => typeof v === 'string' && (REPLY_LANGS as readonly string[]).includes(v);
