@@ -3,10 +3,10 @@ import {
   ArrowUpRight, BarChart3, ChevronRight,
   ClipboardList, Command, ExternalLink, LayoutDashboard, Users,
   LogOut, Menu, Package, Plus, Search, Store,
-  Tags, Truck, Images, Star } from 'lucide-react';
+  Tags, Truck, Images, Star, PhoneCall, ShieldCheck, History } from 'lucide-react';
 import '../adminPlatform.css';
 
-type AdminTab='dashboard'|'orders'|'customers'|'products'|'categories'|'reviews'|'storefront'|'marketing';
+type AdminTab='dashboard'|'orders'|'confirmation'|'customers'|'products'|'categories'|'reviews'|'storefront'|'marketing'|'team'|'activity';
 interface Props{
  language:'ar'|'fr'|'en';
  activeTab:AdminTab; onTabChange:(tab:AdminTab)=>void;
@@ -16,18 +16,26 @@ interface Props{
  onNewProduct:()=>void; onPrepareProduct:()=>void;
  onPendingOrders:()=>void;onRefreshOrders:()=>void;isRefreshing:boolean;
  children:ReactNode;
+ /** Permissions of the signed-in employee: only permitted sections are shown (the server enforces them too). */
+ permissions:string[]; userName:string;
 }
 const navigation=[
- {id:'dashboard' as const,label:'Vue d’ensemble',description:'Activité et indicateurs',icon:LayoutDashboard,group:'VOTRE BOUTIQUE'},
- {id:'orders' as const,label:'Commandes',description:'Suivi et traitement',icon:ClipboardList,group:'VENTES'},
- {id:'customers' as const,label:'Clients',description:'Historique et fidélité',icon:Users,group:'VENTES'},
- {id:'products' as const,label:'Produits',description:'Catalogue et inventaire',icon:Package,group:'VENTES'},
- {id:'categories' as const,label:'Collections',description:'Rayons et catégories',icon:Tags,group:'VENTES'},
- {id:'reviews' as const,label:'Avis clients',description:'Modération et page d’accueil',icon:Star,group:'VENTES'},
- {id:'storefront' as const,label:'Vitrine',description:'Slider et réseaux sociaux',icon:Images,group:'CROISSANCE'},
- {id:'marketing' as const,label:'Marketing',description:'Pixels et acquisition',icon:BarChart3,group:'CROISSANCE'}
+ {id:'dashboard' as const,label:'Tableau de bord',description:'Activité et indicateurs',icon:LayoutDashboard,g:0,perm:'dashboard.view'},
+ {id:'orders' as const,label:'Commandes',description:'Suivi et traitement',icon:ClipboardList,g:1,perm:'orders.view'},
+ {id:'confirmation' as const,label:'Confirmation',description:'Appels et validation',icon:PhoneCall,g:1,perm:'confirmation.view'},
+ {id:'customers' as const,label:'Clients',description:'Historique et fidélité',icon:Users,g:1,perm:'customers.view'},
+ {id:'products' as const,label:'Produits',description:'Catalogue et inventaire',icon:Package,g:2,perm:'products.view'},
+ {id:'categories' as const,label:'Catégories',description:'Rayons et catégories',icon:Tags,g:2,perm:'categories.view'},
+ {id:'reviews' as const,label:'Avis clients',description:'Modération et page d’accueil',icon:Star,g:2,perm:'reviews.view'},
+ {id:'storefront' as const,label:'Vitrine',description:'Slider et réseaux sociaux',icon:Images,g:3,perm:'storefront.view'},
+ {id:'marketing' as const,label:'Marketing',description:'Pixels et acquisition',icon:BarChart3,g:3,perm:'marketing.view'},
+ {id:'team' as const,label:'Équipe et permissions',description:'Comptes, rôles, accès',icon:ShieldCheck,g:4,perm:'staff.view'},
+ {id:'activity' as const,label:'Journal d’activité',description:'Qui a fait quoi',icon:History,g:4,perm:'audit.view'}
 ];
 const subtitles:Record<AdminTab,string>={
+ confirmation:'Appelez les clients, confirmez les commandes et suivez les rappels',
+ team:'Invitez l’équipe, attribuez les rôles et contrôlez les accès',
+ activity:'Actions sensibles : qui, quoi, quand',
  dashboard:'Vue globale de votre activité commerciale',
  orders:'Consultez, confirmez et suivez les commandes clients',
  customers:'Retrouvez les clients à partir de leurs commandes et de leur historique',
@@ -39,28 +47,31 @@ const subtitles:Record<AdminTab,string>={
 };
 export default function AdminWorkspaceLayout({
  language,activeTab,onTabChange,onClose,onLogout,ordersCount,pendingOrders,productsCount,
- categoriesCount,customersCount,databaseReady,showProductAction,onNewProduct,onPendingOrders,children
+ categoriesCount,customersCount,databaseReady,showProductAction,onNewProduct,onPendingOrders,children,permissions,userName
 }:Props){
  const copy=language==='ar'?{
- groups:['متجرك','المبيعات','النمو'],
- labels:{dashboard:'نظرة عامة',orders:'الطلبات',customers:'العملاء',products:'المنتجات',categories:'التصنيفات',reviews:'آراء الزبناء',storefront:'واجهة المتجر',marketing:'التسويق'},
- descriptions:{reviews:'المراجعة والصفحة الرئيسية',dashboard:'نشاط المتجر والمؤشرات',orders:'تتبع ومعالجة الطلبات',customers:'سجل العملاء والوفاء',products:'الكتالوج والمخزون',categories:'الأقسام والتصنيفات',storefront:'الشرائح والشبكات الاجتماعية',marketing:'القياس والإعلانات'},
- subtitles:{reviews:'راجع آراء الزبناء واختار اللي غادي يبانو فالرئيسية',dashboard:'نظرة شاملة على نشاطك التجاري',orders:'راجع طلبات العملاء وأكدها وتابع توصيلها',customers:'بيانات العملاء المستخرجة من الطلبات',products:'أدر المنتجات والأسعار والتوفر',categories:'نظم أقسام المتجر وتصفحه',storefront:'شرائح الصفحة الرئيسية وروابط الشبكات الرسمية',marketing:'إعداد أدوات القياس والإعلانات'},
+ groups:['متجرك','المبيعات','الكتالوج','النمو','الإدارة'],
+ labels:{confirmation:'التأكيد',team:'الفريق والصلاحيات',activity:'سجل النشاط',dashboard:'نظرة عامة',orders:'الطلبات',customers:'العملاء',products:'المنتجات',categories:'التصنيفات',reviews:'آراء الزبناء',storefront:'واجهة المتجر',marketing:'التسويق'},
+ descriptions:{confirmation:'المكالمات والتأكيد',team:'الحسابات والأدوار',activity:'شكون دار شنو',reviews:'المراجعة والصفحة الرئيسية',dashboard:'نشاط المتجر والمؤشرات',orders:'تتبع ومعالجة الطلبات',customers:'سجل العملاء والوفاء',products:'الكتالوج والمخزون',categories:'الأقسام والتصنيفات',storefront:'الشرائح والشبكات الاجتماعية',marketing:'القياس والإعلانات'},
+ subtitles:{confirmation:'عيط للزبناء، أكد الطلبات وتابع إعادة الاتصال',team:'زيد أعضاء الفريق، حدد الأدوار وراقب الدخول',activity:'سجل العمليات الحساسة: الشخص، العملية، الوقت',reviews:'راجع آراء الزبناء واختار اللي غادي يبانو فالرئيسية',dashboard:'نظرة شاملة على نشاطك التجاري',orders:'راجع طلبات العملاء وأكدها وتابع توصيلها',customers:'بيانات العملاء المستخرجة من الطلبات',products:'أدر المنتجات والأسعار والتوفر',categories:'نظم أقسام المتجر وتصفحه',storefront:'شرائح الصفحة الرئيسية وروابط الشبكات الرسمية',marketing:'إعداد أدوات القياس والإعلانات'},
  store:'متجري',admin:'إدارة المتجر',quick:'بحث سريع في الأقسام…',quickTitle:'التنقل السريع',noResults:'لا توجد نتائج',db:['قاعدة البيانات متصلة','يجب التحقق من قاعدة البيانات','لم يتم التحقق من القاعدة'],view:'عرض المتجر',newProduct:'منتج جديد',toProcess:'طلبات قيد المعالجة',secure:'جلسة آمنة',administrator:'المسؤول',logout:'تسجيل الخروج',shipping:'التوصيل اليدوي',nonePending:'لا توجد طلبات تنتظر المعالجة',attention:'طلب يحتاج إلى متابعة',openOrders:'فتح الطلبات',merchant:'مساحة التاجر',menu:'فتح القائمة',closeMenu:'إغلاق القائمة'
 }:language==='en'?{
- groups:['YOUR STORE','SALES','GROWTH'],
- labels:{dashboard:'Overview',orders:'Orders',customers:'Customers',products:'Products',categories:'Collections',reviews:'Reviews',storefront:'Storefront',marketing:'Marketing'},
- descriptions:{reviews:'Moderation and homepage',dashboard:'Store activity and metrics',orders:'Track and process orders',customers:'Customer history and loyalty',products:'Catalog and inventory',categories:'Store departments and navigation',storefront:'Slider and social links',marketing:'Analytics and advertising'},
- subtitles:{reviews:'Moderate customer reviews and choose the homepage ones',dashboard:'A complete view of your store activity',orders:'Review, confirm and track customer orders',customers:'Customer records derived from orders',products:'Manage product listings, prices and availability',categories:'Organize your store departments',storefront:'Homepage slides and official social links',marketing:'Configure analytics and advertising tools'},
+ groups:['YOUR STORE','SALES','CATALOGUE','GROWTH','ADMINISTRATION'],
+ labels:{confirmation:'Confirmation',team:'Team & permissions',activity:'Activity log',dashboard:'Overview',orders:'Orders',customers:'Customers',products:'Products',categories:'Collections',reviews:'Reviews',storefront:'Storefront',marketing:'Marketing'},
+ descriptions:{confirmation:'Calls and validation',team:'Accounts, roles, access',activity:'Who did what',reviews:'Moderation and homepage',dashboard:'Store activity and metrics',orders:'Track and process orders',customers:'Customer history and loyalty',products:'Catalog and inventory',categories:'Store departments and navigation',storefront:'Slider and social links',marketing:'Analytics and advertising'},
+ subtitles:{confirmation:'Call customers, confirm orders and follow callbacks',team:'Invite staff, assign roles and control access',activity:'Sensitive actions: who, what, when',reviews:'Moderate customer reviews and choose the homepage ones',dashboard:'A complete view of your store activity',orders:'Review, confirm and track customer orders',customers:'Customer records derived from orders',products:'Manage product listings, prices and availability',categories:'Organize your store departments',storefront:'Homepage slides and official social links',marketing:'Configure analytics and advertising tools'},
  store:'My store',admin:'STORE ADMIN',quick:'Search sections…',quickTitle:'QUICK NAVIGATION',noResults:'No results found',db:['Database connected','Database needs checking','Database not verified'],view:'View store',newProduct:'New product',toProcess:'Orders to process',secure:'Secure session',administrator:'Administrator',logout:'Log out',shipping:'Manual shipping',nonePending:'No orders need attention.',attention:'order(s) need attention.',openOrders:'Open orders',merchant:'Merchant workspace',menu:'Open menu',closeMenu:'Close menu'
 }:{
- groups:['VOTRE BOUTIQUE','VENTES','CROISSANCE'],
- labels:{dashboard:'Vue d’ensemble',orders:'Commandes',customers:'Clients',products:'Produits',categories:'Collections',reviews:'Avis clients',storefront:'Vitrine',marketing:'Marketing'},
- descriptions:{reviews:'Modération et page d’accueil',dashboard:'Activité et indicateurs',orders:'Suivi et traitement',customers:'Historique et fidélité',products:'Catalogue et inventaire',categories:'Rayons et catégories',storefront:'Slider et réseaux sociaux',marketing:'Pixels et acquisition'},
- subtitles:{reviews:'Modérez les avis clients et choisissez ceux de la page d’accueil',dashboard:'Vue globale de votre activité commerciale',orders:'Consultez, confirmez et suivez les commandes clients',customers:'Retrouvez les clients à partir de leurs commandes et de leur historique',products:'Gérez vos fiches, vos prix et vos disponibilités',categories:'Organisez les rayons et la navigation de la boutique',storefront:'Diapositives de la page d’accueil et liens sociaux officiels',marketing:'Configurez les outils de mesure et de publicité'},
+ groups:['VOTRE BOUTIQUE','VENTES','CATALOGUE','CROISSANCE','ADMINISTRATION'],
+ labels:{confirmation:'Confirmation',team:'Équipe et permissions',activity:'Journal d’activité',dashboard:'Tableau de bord',orders:'Commandes',customers:'Clients',products:'Produits',categories:'Catégories',reviews:'Avis clients',storefront:'Vitrine',marketing:'Marketing'},
+ descriptions:{confirmation:'Appels et validation',team:'Comptes, rôles, accès',activity:'Qui a fait quoi',reviews:'Modération et page d’accueil',dashboard:'Activité et indicateurs',orders:'Suivi et traitement',customers:'Historique et fidélité',products:'Catalogue et inventaire',categories:'Rayons et catégories',storefront:'Slider et réseaux sociaux',marketing:'Pixels et acquisition'},
+ subtitles:{confirmation:'Appelez les clients, confirmez les commandes et suivez les rappels',team:'Invitez l’équipe, attribuez les rôles et contrôlez les accès',activity:'Actions sensibles : qui, quoi, quand',reviews:'Modérez les avis clients et choisissez ceux de la page d’accueil',dashboard:'Vue globale de votre activité commerciale',orders:'Consultez, confirmez et suivez les commandes clients',customers:'Retrouvez les clients à partir de leurs commandes et de leur historique',products:'Gérez vos fiches, vos prix et vos disponibilités',categories:'Organisez les rayons et la navigation de la boutique',storefront:'Diapositives de la page d’accueil et liens sociaux officiels',marketing:'Configurez les outils de mesure et de publicité'},
  store:'Ma boutique',admin:'COMMERCE ADMIN',quick:'Rechercher une section…',quickTitle:'NAVIGATION RAPIDE',noResults:'Aucun résultat.',db:['Base connectée','Base à vérifier','Base non vérifiée'],view:'Voir la boutique',newProduct:'Nouveau produit',toProcess:'À traiter',secure:'Session sécurisée',administrator:'Administrateur',logout:'Déconnexion',shipping:'Expédition manuelle',nonePending:'Aucune commande à traiter.',attention:'commande(s) nécessitent votre attention.',openOrders:'Ouvrir les commandes',merchant:'Espace marchand',menu:'Ouvrir le menu',closeMenu:'Fermer le menu'
 };
- const localizedNavigation=navigation.map(item=>({...item,label:copy.labels[item.id],description:copy.descriptions[item.id],group:item.group===navigation[0].group?copy.groups[0]:item.group===navigation[1].group?copy.groups[1]:copy.groups[2]}));
+ const allowed=new Set(permissions);
+ const localizedNavigation=navigation.filter(item=>allowed.has(item.perm)).map(item=>({...item,label:copy.labels[item.id],description:copy.descriptions[item.id],group:copy.groups[item.g]}));
+ // A section the employee may not open is never shown; fall back to the first permitted one.
+ useEffect(()=>{ if(localizedNavigation.length && !localizedNavigation.some(item=>item.id===activeTab)) onTabChange(localizedNavigation[0].id); },[permissions.join(','),activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
  const localizedSubtitles=copy.subtitles;
  const [mobileOpen,setMobileOpen]=useState(false);
  const [query,setQuery]=useState('');
@@ -101,7 +112,7 @@ export default function AdminWorkspaceLayout({
     </div>
    </div>
    <nav aria-label={copy.quickTitle} className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
-    {copy.groups.map(group=><section key={group} className="mb-5">
+    {copy.groups.filter(group=>localizedNavigation.some(item=>item.group===group)).map(group=><section key={group} className="mb-5">
      <p className="mb-2 px-3 text-[9px] font-extrabold tracking-[.16em] text-[#9c8b7c]">{group}</p>
      <div className="space-y-1">{localizedNavigation.filter(item=>item.group===group).map(item=>{
       const Icon=item.icon,active=activeTab===item.id,n=count(item.id);
@@ -120,7 +131,7 @@ export default function AdminWorkspaceLayout({
    <div className="shrink-0 border-t border-[#efe8de] p-3">
     <div className="flex items-center gap-3 rounded-lg px-2 py-1">
      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F3ED] text-[11px] font-black text-[#59483B]">GB</span>
-     <span className="min-w-0 flex-1"><span className="block text-[11px] font-bold text-[#59483B]">{copy.administrator}</span><span className="mt-0.5 block text-[10px] text-[#9c8b7c]">{copy.secure}</span></span>
+     <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold text-[#59483B]">{userName||copy.administrator}</span><span className="mt-0.5 block text-[10px] text-[#9c8b7c]">{copy.secure}</span></span>
      <button type="button" onClick={onLogout} aria-label={copy.logout} title={copy.logout} className="rounded-lg p-2 text-[#7d6c5e] hover:bg-[#F7F3ED] hover:text-[#59483B]"><LogOut size={17}/></button>
     </div>
    </div>

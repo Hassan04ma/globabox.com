@@ -23,6 +23,7 @@ interface Props {
  importProductsFromExcel:(e:ChangeEvent<HTMLInputElement>)=>void;
  downloadProductsExcelTemplate:()=>void;
  uploadProductPhotos:(files:FileList|null)=>Promise<void>;
+ canSeeCosts?:boolean; canEditCosts?:boolean;
 }
 export default function AdminProductsWorkspace(p:Props){
  const {language,adminProducts,categories,filteredProductsList,selectedProductIds,productQuery,setProductQuery,
@@ -30,7 +31,7 @@ export default function AdminProductsWorkspace(p:Props){
  setEditingProduct,setIsAddingProduct,mediaUploading,tagsInput,setTagsInput,handleSaveProduct,
  handleStartAddProduct,handleStartEditProduct,handleDeleteProduct,handleBulkPublishProducts,
  handleBulkDeleteProducts,clearProductSelection,toggleSelectAllVisibleProducts,toggleProductSelection,
- exportProductsToJSON,exportProductsToCSV,exportProductsToExcel,importProductsFromJSON,importProductsFromCSV,importProductsFromExcel,downloadProductsExcelTemplate,uploadProductPhotos}=p;
+ exportProductsToJSON,exportProductsToCSV,exportProductsToExcel,importProductsFromJSON,importProductsFromCSV,importProductsFromExcel,downloadProductsExcelTemplate,uploadProductPhotos,canSeeCosts=false,canEditCosts=false}=p;
  const [videoBusy,setVideoBusy]=useState(false);
  const mediaTitle={fr:'Photos et vidéos du produit',ar:'صور وفيديوهات المنتج',en:'Product photos and videos'}[language];
  return (
@@ -144,6 +145,17 @@ export default function AdminProductsWorkspace(p:Props){
               </label>
             </div>
             <p className="mt-3 text-xs text-slate-500">La livraison est calculée au passage de commande (35 DH en dessous de 500 DH).</p>
+            {/* Purchase price: shown only to employees with the product_costs permission (also enforced by the server). */}
+            {canSeeCosts && <div className="mt-4 grid gap-4 rounded-xl border border-dashed border-[#d9c9ad] bg-[#fbf8f3] p-3 sm:grid-cols-2">
+              <label className="text-xs font-bold text-[#59483B]">Prix d’achat (DH) — confidentiel
+                <input type="number" min="0" step="0.01" disabled={!canEditCosts} value={productForm.purchasePrice ?? ''}
+                  onChange={e=>setProductForm({...productForm,purchasePrice:e.target.value===''?undefined:Number(e.target.value)})}
+                  className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] disabled:bg-slate-50"/>
+              </label>
+              <p className="self-end text-xs text-[#59483B]">{Number(productForm.purchasePrice)>0 && Number(productForm.price)>0
+                ? <>Marge brute : <strong>{(Number(productForm.price)-Number(productForm.purchasePrice)).toFixed(2)} DH</strong> ({Math.round((1-Number(productForm.purchasePrice)/Number(productForm.price))*100)} %)</>
+                : 'Renseignez le prix d’achat pour voir la marge.'}</p>
+            </div>}
           </section>
           <section className="rounded-2xl border border-[#e8dfd1] bg-white p-5 shadow-sm sm:p-6">
             <h4 className="mb-4 text-base font-black text-[#59483B]">Tags et mots-clés</h4>

@@ -7,10 +7,10 @@ import OrderReviewForms from './OrderReviewForms';
 import { listMyOrders, removeMyOrder, findMyOrder, type MyOrder } from '../utils/myOrders';
 
 interface Props {isOpen:boolean;onClose:()=>void;language:Language;}
-type Stage='pending'|'no_answer'|'confirmed'|'processing'|'picked_up'|'shipped'|'out_for_delivery'|'delivered'|'returned'|'cancelled';
+type Stage='pending'|'no_answer'|'confirmed'|'processing'|'picked_up'|'shipped'|'out_for_delivery'|'delivered'|'returned'|'cancelled'|'delivery_failed'|'refused'|'exchanged';
 interface TrackingResult {reference:string;status:Stage;date:string|null;total:number|null;itemCount:number;source:'store';courierTrackingAvailable:boolean;carrier?:string;trackingNumber?:string;reviewableItems?:Array<{productId:string;name:string}>;}
 
-const stages:Exclude<Stage,'cancelled'>[]=['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned'];
+const stages:Stage[]=['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned'];
 const labels={
  fr:{
   title:'Suivi de commande',intro:'Retrouvez les informations de votre commande GLOBABOX.',
@@ -25,7 +25,7 @@ const labels={
   noCourier:'Ce statut est mis à jour par GLOBABOX. Le suivi GPS du transporteur n’est pas disponible ici.',
   contact:'Besoin d’aide ?',whatsapp:'Nous écrire sur WhatsApp',call:'Appeler',again:'Nouvelle recherche',
   privacy:'Vos coordonnées et votre adresse ne sont pas affichées.',
-  pending:'En attente',no_answer:'Client injoignable',confirmed:'Confirmée',processing:'En préparation',picked_up:'Pris en charge par le transporteur',shipped:'Expédiée',out_for_delivery:'En cours de livraison',delivered:'Livrée',returned:'Retournée',cancelled:'Annulée',
+  pending:'En attente',no_answer:'Client injoignable',confirmed:'Confirmée',processing:'En préparation',picked_up:'Pris en charge par le transporteur',shipped:'Expédiée',out_for_delivery:'En cours de livraison',delivered:'Livrée',returned:'Retournée',cancelled:'Annulée',delivery_failed:'Échec de livraison — nous vous recontactons',refused:'Colis refusé',exchanged:'Échangée',
   dateUnknown:'Date indisponible'
  },
  ar:{
@@ -41,7 +41,7 @@ const labels={
   noCourier:'هاد الحالة كيتحكم فيها فريق GLOBABOX، وماشي تتبع مباشر GPS ديال شركة التوصيل.',
   contact:'محتاج مساعدة؟',whatsapp:'تواصل عبر واتساب',call:'اتصل بنا',again:'بحث جديد',
   privacy:'ما كنظهروش العنوان والمعلومات الشخصية ديالك.',
-  pending:'في انتظار التأكيد',no_answer:'لم يتم الرد على الهاتف',confirmed:'تم التأكيد',processing:'قيد التجهيز',picked_up:'تسلّمتها شركة الشحن',shipped:'تم الشحن',out_for_delivery:'خرجت للتوصيل',delivered:'تم التسليم',returned:'تم إرجاع الطلبية',cancelled:'ملغاة',
+  pending:'في انتظار التأكيد',no_answer:'لم يتم الرد على الهاتف',confirmed:'تم التأكيد',processing:'قيد التجهيز',picked_up:'تسلّمتها شركة الشحن',shipped:'تم الشحن',out_for_delivery:'خرجت للتوصيل',delivered:'تم التسليم',returned:'تم إرجاع الطلبية',cancelled:'ملغاة',delivery_failed:'ما قدرناش نوصلو — غادي نتاصلو بيك',refused:'الطرد مرفوض',exchanged:'تبدلات',
   dateUnknown:'التاريخ غير متوفر'
  },
  en:{
@@ -57,7 +57,7 @@ const labels={
   noCourier:'This status is updated by GLOBABOX. Live courier GPS tracking is not available here.',
   contact:'Need help?',whatsapp:'Message us on WhatsApp',call:'Call support',again:'New search',
   privacy:'Your address and private contact details are not shown.',
-  pending:'Pending',no_answer:'No answer by phone',confirmed:'Confirmed',processing:'Preparing',picked_up:'Received by courier',shipped:'Shipped',out_for_delivery:'Out for delivery',delivered:'Delivered',returned:'Returned',cancelled:'Cancelled',
+  pending:'Pending',no_answer:'No answer by phone',confirmed:'Confirmed',processing:'Preparing',picked_up:'Received by courier',shipped:'Shipped',out_for_delivery:'Out for delivery',delivered:'Delivered',returned:'Returned',cancelled:'Cancelled',delivery_failed:'Delivery failed — we will contact you',refused:'Parcel refused',exchanged:'Exchanged',
   dateUnknown:'Date unavailable'
  }
 } as const;
@@ -116,6 +116,7 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
  if(!isOpen)return null;
  const stage=result?.status;
  const index=stage&&stage!=='cancelled'?stages.indexOf(stage):-1;
+ const issue=stage==='delivery_failed'||stage==='refused';
  return <div role="presentation" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#2b221b]/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
    <div role="dialog" aria-modal="true" aria-label={t.title} dir={rtl?'rtl':'ltr'}
     className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
@@ -175,7 +176,8 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
           </div>
           <span className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#59483B]">{t[result.status]}</span>
         </div>
-        {stage==='cancelled'?<div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700"><XCircle size={21}/>{t.cancelled}</div>
+        {stage==='cancelled'||issue?<div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700"><XCircle size={21}/>{t[stage as Stage]}</div>
+        :stage==='exchanged'?<div className="flex items-center gap-3 rounded-xl border border-[#d5e5d2] bg-[#f3f8f2] p-4 text-sm font-semibold text-[#3f5a3b]"><PackageCheck size={21}/>{t.exchanged}</div>
         :<ol className="grid gap-2 sm:grid-cols-5" aria-label={t.current}>
           {stages.map((key,i)=>{
             const Icon=icons[key],completed=i<=index;

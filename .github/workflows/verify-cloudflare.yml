@@ -24,4 +24,5 @@ jobs:
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: bash scripts/test-local-video.sh
       - run: bash scripts/test-local-reviews.sh
+      - run: bash scripts/test-local-staff.sh
       - run: npx wrangler deploy --dry-run

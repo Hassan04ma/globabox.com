@@ -4,7 +4,8 @@ import { MAX_VIDEO_BYTES, sanitizeProductVideos, sniffVideo, uploadedVideoKey, V
 import { STORE_DEPARTMENTS, isPublicStoreCategory, HIDDEN_LEGACY_CATEGORIES } from '../src/storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
-import { isAdmin, handleAdminAuth } from './auth';
+import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Principal } from './staff';
+import { handleOrderWorkflow, filterOrdersFor, canSeeOrder, checkStatusChange, logOrderEvent } from './orderWorkflow';
 import { quoteOrder } from './orderQuote';
 import { assistantResponse, assistantStatus } from './assistant';
 import { transcribeRequest, MAX_AUDIO_BYTES } from './assistant/stt';
@@ -22,6 +23,10 @@ const readBody = async (request: Request) => {
   } catch { return null; }
 };
 const publicProduct = (p: any) => p && p.isActive !== false;
+/** Internal sourcing and cost data never leave the admin API. */
+const INTERNAL_PRODUCT_FIELDS = ['supplier','sourceUrl','purchasePrice','needsSupplierVerification','imageRightsConfirmed','readyToPublish','adminDeletedAt','internalNotes','visibilityChanged'];
+const publicProductView = (p: any) => { const out = {...p}; for (const k of INTERNAL_PRODUCT_FIELDS) delete out[k]; return out; };
+const withoutCosts = (p: any) => { const { purchasePrice: _c, ...rest } = p || {}; return rest; };
 // AMEEX /Delivery/Cities returns {type:"success",cities:{"63":{id:63,name:"Agadir"},...}}.
 // Verify every entry before using its ID. No raw response or credentials are exposed.
 function ameexCities(raw: unknown): Array<{id:number;name:string}> | null {
@@ -101,9 +106,9 @@ async function categoryList(db:D1Database, includeInactive=false):Promise<Catego
   return includeInactive?all:all.filter(cat=>cat.isActive && mainIds.has(cat.id));
 }
 
-const auth = isAdmin;
 async function importAuthorized(request: Request, env: Env): Promise<boolean> {
-  if (await auth(request, env)) return true;
+  const g = await requirePermission(request, env as any, 'products.create');
+  if (g.ok) return true;
   const key = request.headers.get('x-admin-api-key');
   if (!key || !env.ADMIN_API_KEY || env.ADMIN_API_KEY.length < 32 || key.length !== env.ADMIN_API_KEY.length) return false;
   const encoder = new TextEncoder();
@@ -277,9 +282,18 @@ export default {
         note: 'A working D1 connection is not proof that a real checkout order was persisted. Do not cut over until verified.'
       }, databaseReady && adminConfigured ? 200 : 503);
     }
-    const authResponse = await handleAdminAuth(request, env);
+    // Every admin endpoint checks a specific permission on the server (cloudflare/staff.ts).
+    let principal: Principal | null = null;
+    const guard = async (...perms: string[]) => { const g = await requirePermission(request, env as any, ...perms); if (g.ok) principal = g.principal; return g; };
+    const authResponse = await handleAuthRoutes(request, env as any);
     if (authResponse) return authResponse;
     if (!env.DB) return json({ error: 'Database binding missing' }, 503);
+    {
+      const staffRes = await handleStaffRoutes(request, env as any, url);
+      if (staffRes) return staffRes;
+      const wfRes = await handleOrderWorkflow(request, env as any, url);
+      if (wfRes) return wfRes;
+    }
     try {
       // Serve uploaded product imagery from a small D1-backed media store.
       // Large-scale catalogs should migrate media to Cloudflare R2.
@@ -300,11 +314,11 @@ export default {
         return serveVideo(request, env.MEDIA_BUCKET, 'products/videos/' + videoMatch[1]);
       }
       if (path === '/api/admin/video-storage' && method === 'GET') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('products.view'); if (!g.ok) return g.response; }
         return json({uploads: !!env.MEDIA_BUCKET, maxBytes: MAX_VIDEO_BYTES, types: VIDEO_MIME_TYPES, maxVideos: 5});
       }
       if (path === '/api/admin/videos' && method === 'POST') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('products.create','products.edit'); if (!g.ok) return g.response; }
         if (!env.MEDIA_BUCKET) return json({error:'video_storage_not_configured'},503);
         const mime = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
         if (!(VIDEO_MIME_TYPES as readonly string[]).includes(mime)) return json({error:'video_type',allowed:VIDEO_MIME_TYPES},415);
@@ -321,7 +335,7 @@ export default {
         return json({url:'/api/product-video/'+name,absoluteUrl:new URL('/api/product-video/'+name,request.url).href,id:name.split('.')[0],mimeType:mime,size:bytes.length},201);
       }
       if (path === '/api/admin/media' && method === 'POST') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('products.create','products.edit','categories.create','categories.edit','storefront.edit'); if (!g.ok) return g.response; }
         const mime = request.headers.get('content-type') || '';
         if (!['image/webp','image/jpeg','image/png'].includes(mime))
           return json({error:'JPG, PNG or WebP required'},415);
@@ -343,7 +357,7 @@ export default {
         return json({url:new URL('/api/product-media/'+id,request.url).href,id},201);
       }
       if (path === '/api/admin/ameex-sandbox-status' && method === 'GET') {
-        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('settings.edit'); if (!g.ok) return g.response; }
         // Read-only integration probe. Never create parcels or contact production APIs.
         const configured = !!(env.AMEEX_API_ID && env.AMEEX_API_KEY_TEST?.startsWith('test_'));
         return json({
@@ -356,7 +370,7 @@ export default {
         });
       }
       if (path === '/api/admin/ameex-sandbox-cities' && method === 'GET') {
-        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('settings.edit'); if (!g.ok) return g.response; }
         if (!env.AMEEX_API_ID || !env.AMEEX_API_KEY_TEST?.startsWith('test_'))
           return json({error:'AMEEX sandbox test credentials not configured'},503);
         try {
@@ -386,7 +400,7 @@ export default {
         }
       }
       if (path === '/api/admin/ameex-sandbox-parcel' && method === 'POST') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('settings.edit'); if (!g.ok) return g.response; }
         if (!env.AMEEX_API_ID || !env.AMEEX_API_KEY_TEST?.startsWith('test_'))
           return json({error:'Test credentials missing'},503);
         // Never consume customer orders or create a production shipment.
@@ -432,7 +446,7 @@ export default {
         }
       }
       if (path === '/api/admin/checkout-diagnostic' && method === 'POST') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('settings.edit'); if (!g.ok) return g.response; }
         // Read real production product and shipping rules, without ever making
         // the Draft product public or enabling customer orders.
         const result = await env.DB.prepare('SELECT data_json FROM products WHERE id=?')
@@ -485,7 +499,7 @@ export default {
         }
       }
       if (path === '/api/admin/verify-d1-write' && method === 'POST') {
-        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('settings.edit'); if (!g.ok) return g.response; }
         // A disposable synthetic record tests the real remote orders table,
         // without collecting customer details or enabling public checkout.
         const id = 'd1_probe_' + crypto.randomUUID();
@@ -518,8 +532,8 @@ export default {
       // Stored as one JSON document in store_settings; defaults apply until the owner saves.
       if ((path === '/api/storefront-settings' && method === 'GET') ||
           (path === '/api/admin/storefront-settings' && (method === 'GET' || method === 'PUT'))) {
-        if (path.startsWith('/api/admin/') && !await auth(request,env))
-          return json({error:'Unauthorized'},401);
+        if (path.startsWith('/api/admin/')) { const g = await guard(method === 'PUT' ? 'storefront.edit' : 'storefront.view'); if (!g.ok) return g.response; }
+
         await env.DB.prepare('CREATE TABLE IF NOT EXISTS store_settings (key TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
         if (method === 'GET') {
           const found=await env.DB.prepare("SELECT data_json FROM store_settings WHERE key='storefront' LIMIT 1")
@@ -545,8 +559,8 @@ export default {
           (method === 'GET' || method === 'PUT')) {
         if (method === 'PUT' && path !== '/api/admin/tracking-config')
           return json({error:'Not found'},404);
-        if (path.startsWith('/api/admin/') && !await auth(request,env))
-          return json({error:'Unauthorized'},401);
+        if (path.startsWith('/api/admin/')) { const g = await guard(method === 'PUT' ? 'marketing.edit' : 'marketing.view'); if (!g.ok) return g.response; }
+
         await env.DB.prepare('CREATE TABLE IF NOT EXISTS store_settings (key TEXT PRIMARY KEY, data_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
         if (method === 'GET') {
           const found=await env.DB.prepare("SELECT data_json FROM store_settings WHERE key='tracking-config' LIMIT 1")
@@ -571,11 +585,11 @@ export default {
         return json(categories);
       }
       if (path === '/api/admin/categories' && method === 'GET') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('categories.view'); if (!g.ok) return g.response; }
         return json(await categoryList(env.DB,true));
       }
       if (path === '/api/admin/categories' && method === 'POST') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('categories.create'); if (!g.ok) return g.response; }
         const payload=await readBody(request);
         const category=parseCategoryPayload(payload);
         if(!category) return json({error:'Catégorie invalide: nom, ID et image HTTPS requis'},400);
@@ -587,7 +601,7 @@ export default {
       }
       const categoryMatch=path.match(/^\/api\/admin\/categories\/([a-z0-9_-]+)$/);
       if (categoryMatch && method === 'PUT') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('categories.edit'); if (!g.ok) return g.response; }
         const id=categoryMatch[1];
         const all=await categoryList(env.DB,true);
         const existing=all.find(cat=>cat.id===id);
@@ -606,7 +620,7 @@ export default {
           .bind(id,JSON.stringify(category),category.isActive?1:0).run();
         return saved.success ? json({success:true,category}) : json({error:'Mise à jour non confirmée'},503);
       }
-      if (path === '/api/products' && method === 'GET') return json(await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'));
+      if (path === '/api/products' && method === 'GET') return json((await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')).map(publicProductView));
       // GLOBA AI shopping assistant: reads the same live, published catalog as GET /api/products.
       if (path === '/api/assistant/status' && method === 'GET') return json(await assistantStatus(env));
       // GLOBA's spoken voice (server TTS; the provider key never leaves the Worker).
@@ -629,10 +643,12 @@ export default {
         return json(result.data, result.status);
       }
       if (path === '/api/admin/products' && method === 'GET') {
-        if (!await auth(request, env)) return json({ error: 'Unauthorized' }, 401);
+        const g = await guard('products.view'); if (!g.ok) return g.response;
         // The authenticated admin catalogue must include unpublished drafts.
         // Never mix bundled demo products into the real merchant inventory.
-        return json(await listProducts(env.DB, true, false));
+        const list = await listProducts(env.DB, true, false);
+        // Purchase prices are hidden from staff without the product_costs.view permission.
+        return json(g.principal.permissions.has('product_costs.view') ? list : list.map(withoutCosts));
       }
       // Public self-service tracking requires two independent order identifiers.
       // Never expose raw order JSON, address, telephone, name or full order listings.
@@ -657,8 +673,11 @@ export default {
         // The same response is used for both an unknown reference and a phone mismatch.
         if(!order || normalisePhone(String(order.phoneNumber || ''))!==phone)
           return json({error:'Order not found. Verify your reference and telephone.'},404);
-        const status = ['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','cancelled'].includes(order.status)
-          ? order.status : 'pending';
+        // Customer-facing status: internal call-centre steps (assignment, callbacks…) are shown as "pending".
+        const PUBLIC_STATUS: Record<string,string> = {pending:'pending',assigned:'pending',awaiting_confirmation:'pending',callback_scheduled:'pending',no_answer:'no_answer',
+          confirmed:'confirmed',processing:'processing',ready_for_pickup:'processing',picked_up:'picked_up',shipped:'shipped',in_transit:'shipped',
+          out_for_delivery:'out_for_delivery',delivered:'delivered',delivery_failed:'delivery_failed',returned:'returned',refused:'refused',exchanged:'exchanged',cancelled:'cancelled'};
+        const status = PUBLIC_STATUS[order.status] || 'pending';
         return json({success:true,tracking:{
           reference, status,
           date:typeof order.date==='string' ? order.date : null,
@@ -675,9 +694,10 @@ export default {
         }});
       }
       if (path === '/api/orders' && method === 'GET') {
-        if (!await auth(request, env)) return json({ error: 'Unauthorized' }, 401);
+        const g = await guard('orders.view'); if (!g.ok) return g.response;
         const rows = await env.DB.prepare("SELECT data_json FROM orders WHERE COALESCE(json_extract(data_json, '$.adminDeletedAt'), '') = '' ORDER BY created_at DESC").all<{ data_json: string }>();
-        return json(rows.results.map(row => JSON.parse(row.data_json)));
+        // Agents without "see all orders" only receive the new-orders queue and their own orders.
+        return json(filterOrdersFor(g.principal, rows.results.map(row => JSON.parse(row.data_json))));
       }
       if (path === '/api/orders' && method === 'POST') {
         // Fail closed until the operator verifies real products, fulfillment
@@ -693,7 +713,7 @@ export default {
       }
       const orderMatch = path.match(/^\/api\/orders\/([^/]+)$/);
       if (orderMatch && ['PUT','DELETE'].includes(method)) {
-        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        { const g = await guard(...(method === 'DELETE' ? ['orders.delete'] : ['orders.edit'])); if (!g.ok) return g.response; }
         const id = decodeURIComponent(orderMatch[1]);
         let resolvedId = id;
         let existing = await env.DB.prepare('SELECT data_json FROM orders WHERE id=?').bind(id).first<{data_json:string}>();
@@ -721,14 +741,20 @@ export default {
           ).bind(JSON.stringify(hiddenOrder), resolvedId).run();
           if (!write.success || write.meta?.changes !== 1)
             return json({error:'D1 did not confirm order archive'},503);
+          await audit(env.DB, request, principal!, 'order.archived', 'order', oldOrder.reference || resolvedId);
           return json({success:true, archived:true, orderId:resolvedId});
         }
         const update = await readBody(request);
-        const allowed = ['pending','no_answer','confirmed','processing','picked_up','shipped','out_for_delivery','delivered','returned','cancelled'];
         if (!update || typeof update!=='object' || Array.isArray(update)) return json({error:'Invalid order update'},400);
-        if (update.status!==undefined && !allowed.includes(update.status)) return json({error:'Invalid order status'},400);
         if (update.status===undefined && update.shipping===undefined) return json({error:'Nothing to update'},400);
         const oldOrder=JSON.parse(existing.data_json);
+        // Staff only change orders they are allowed to see (their own or the unassigned queue).
+        if (!canSeeOrder(principal!, oldOrder)) return json({error:'Forbidden'},403);
+        let statusCheck: ReturnType<typeof checkStatusChange> | null = null;
+        if (update.status!==undefined) {
+          statusCheck = checkStatusChange(oldOrder, update.status, update);
+          if (!statusCheck.ok) return json({error:(statusCheck as any).error},400);
+        }
         const status=update.status===undefined ? oldOrder.status : update.status;
         const nextShipping={...oldOrder.shipping};
         if(update.shipping!==undefined){
@@ -745,16 +771,25 @@ export default {
           for(const [key,value] of Object.entries(shipping))nextShipping[key]=String(value).trim();
           nextShipping.updatedAt=new Date().toISOString();
         }
-        const order={...oldOrder,status,
+        const order:any={...oldOrder,status,
           ...(update.shipping===undefined?{}:{shipping:nextShipping}),
+          ...((statusCheck as any)?.cancelReason ? {cancelReason:(statusCheck as any).cancelReason, cancelledAt:new Date().toISOString()} : {}),
+          ...(status!==oldOrder.status ? {statusChangedAt:new Date().toISOString()} : {}),
+          ...(status==='confirmed' && oldOrder.status!=='confirmed' ? {confirmedAt:new Date().toISOString(), confirmedBy:principal!.username} : {}),
           updatedAt:new Date().toISOString()};
+        if (status!=='callback_scheduled') delete order.callbackAt;
         const write=await env.DB.prepare('UPDATE orders SET status=?,data_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
           .bind(status,JSON.stringify(order),resolvedId).run();
         if(!write.success || write.meta?.changes!==1)return json({error:'D1 did not confirm update'},503);
+        if (status!==oldOrder.status) {
+          await logOrderEvent(env.DB, resolvedId, principal!, 'status', {from:oldOrder.status, to:status, note:(statusCheck as any)?.note, data:(statusCheck as any)?.cancelReason ? {cancelReason:(statusCheck as any).cancelReason} : undefined});
+          await audit(env.DB, request, principal!, 'order.status', 'order', oldOrder.reference || resolvedId, {status:oldOrder.status}, {status, ...((statusCheck as any)?.cancelReason ? {cancelReason:(statusCheck as any).cancelReason} : {})});
+        }
+        if (update.shipping!==undefined) await logOrderEvent(env.DB, resolvedId, principal!, 'shipping', {data:{carrier:nextShipping.carrier, trackingNumber:nextShipping.trackingNumber}});
         return json({success:true,order});
       }
       if (path === '/api/orders-clear' && method === 'DELETE') {
-        if (!await auth(request,env)) return json({error:'Unauthorized'},401);
+        { const g = await guard('orders.delete'); if (!g.ok) return g.response; }
         return json({error:'Bulk deletion disabled for safety'},403);
       }
       if (path === '/api/import-products' && method === 'POST') {
@@ -798,15 +833,24 @@ export default {
       if (photoMatch && method === 'POST') return uploadReviewPhoto(request, env.DB, photoMatch[1], json);
       const adminReviewMatch = path.match(/^\/api\/admin\/reviews(?:\/(rev_[A-Za-z0-9-]{1,60}))?$/);
       if (adminReviewMatch) {
-        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        { const g = await guard(...(method === 'GET' ? ['reviews.view'] : method === 'DELETE' ? ['reviews.delete'] : ['reviews.approve'])); if (!g.ok) return g.response; }
         if (!adminReviewMatch[1] && method === 'GET') return adminListReviews(env.DB, url, json);
-        if (adminReviewMatch[1] && method === 'PATCH') return adminUpdateReview(env.DB, adminReviewMatch[1], await readBody(request), json);
-        if (adminReviewMatch[1] && method === 'DELETE') return adminDeleteReview(env.DB, adminReviewMatch[1], json);
+        if (adminReviewMatch[1] && method === 'PATCH') {
+          const body = await readBody(request);
+          const res = await adminUpdateReview(env.DB, adminReviewMatch[1], body, json);
+          if (res.ok) await audit(env.DB, request, principal!, 'review.moderated', 'review', adminReviewMatch[1], undefined, {status: body?.status, featured: body?.featured});
+          return res;
+        }
+        if (adminReviewMatch[1] && method === 'DELETE') {
+          const res = await adminDeleteReview(env.DB, adminReviewMatch[1], json);
+          if (res.ok) await audit(env.DB, request, principal!, 'review.deleted', 'review', adminReviewMatch[1]);
+          return res;
+        }
         return json({error:'Not found'},404);
       }
       const productMatch = path.match(/^\/api\/products\/([^/]+)$/);
       if ((path === '/api/products' && method === 'POST') || (productMatch && ['PUT','DELETE'].includes(method))) {
-        if (!await auth(request, env)) return json({error:'Unauthorized'},401);
+        { const g = await guard(...(method === 'POST' ? ['products.create'] : method === 'DELETE' ? ['products.delete'] : ['products.edit'])); if (!g.ok) return g.response; }
         const payload = method === 'DELETE' ? null : await readBody(request);
         const id = productMatch?.[1] || (typeof payload?.id === 'string' ? payload.id.trim() : '');
         if (!id || id.length > 100 || !/^[a-zA-Z0-9_-]+$/.test(id)) return json({error:'Invalid product ID'},400);
@@ -826,7 +870,8 @@ export default {
               .bind(id,null,null,oldProduct.category || '',oldProduct.name?.fr || id,
                 oldProduct.price,oldProduct.image || '',0,JSON.stringify(hidden)).run();
           }
-          return json({success:true,product:hidden});
+          await audit(env.DB, request, principal!, 'product.deleted', 'product', id);
+          return json({success:true,product:withoutCosts(hidden)});
         }
         const p = payload;
         if (!p || typeof p.name?.fr !== 'string' || !Number.isFinite(p.price) || p.price <= 0) return json({error:'Invalid product'},400);
@@ -863,6 +908,17 @@ export default {
         // Only validated video metadata is stored; the files stay in R2 or at their HTTPS source.
         const videos = sanitizeProductVideos(p.videos, url.host);
         const row: any = { ...cleanPayload, id, isActive: active };
+        // Purchase price: only staff with product_costs.edit can set it; otherwise the stored value is kept.
+        const storedBefore = previous ? JSON.parse(previous.data_json) : null;
+        if (principal!.permissions.has('product_costs.edit')) {
+          const cost = Number(p.purchasePrice);
+          if (p.purchasePrice === undefined || p.purchasePrice === null || p.purchasePrice === '') delete row.purchasePrice;
+          else if (!Number.isFinite(cost) || cost < 0 || cost > 1_000_000) return json({error:'Invalid purchase price'},400);
+          else row.purchasePrice = Math.round(cost * 100) / 100;
+        } else {
+          delete row.purchasePrice;
+          if (storedBefore?.purchasePrice !== undefined) row.purchasePrice = storedBefore.purchasePrice;
+        }
         if (videos.length) row.videos = videos; else delete row.videos;
         await env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
           .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,p.price,p.image || '',row.isActive ? 1 : 0,JSON.stringify(row)).run();
@@ -885,7 +941,10 @@ export default {
             for (const v of videos) { const k = uploadedVideoKey(v.url); if (k) await env.DB.prepare('UPDATE media_objects SET product_id=? WHERE key=?').bind(id,'products/videos/'+k).run(); }
           } catch (e) { console.error('[GLOBABOX] video link failed', e); }
         }
-        return json({success:true,product:row});
+        await audit(env.DB, request, principal!, method === 'POST' ? 'product.created' : 'product.updated', 'product', id,
+          storedBefore ? {price:storedBefore.price, isActive:storedBefore.isActive, stockStatus:storedBefore.stockStatus} : undefined,
+          {price:row.price, isActive:row.isActive, stockStatus:row.stockStatus});
+        return json({success:true,product:principal!.permissions.has('product_costs.view') ? row : withoutCosts(row)});
       }
       return json({error:'Not found'},404);
     } catch (err) {
