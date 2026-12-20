@@ -2,6 +2,7 @@
 import { handleAssistant, parseAssistantRequest, type AssistantDeps, type AssistantQuota } from './handler';
 import { WorkersAiProvider, DEFAULT_WORKERS_AI_MODEL, type AiProvider } from './provider';
 import type { CategoryInfo } from './catalog';
+import { sttAvailable, sttQuota } from './stt';
 
 export interface AssistantEnv {
   DB: D1Database;
@@ -30,8 +31,9 @@ export function providerFromEnv(env: AssistantEnv): AiProvider | null {
   return new WorkersAiProvider(env.AI, model);
 }
 
-export function d1Quota(db: D1Database, limit: number): AssistantQuota {
-  const day = () => new Date().toISOString().slice(0, 10);
+/** Daily counter in D1. `prefix` separates independent counters ("" = text AI, "stt:" = speech-to-text). */
+export function d1Quota(db: D1Database, limit: number, prefix = ''): AssistantQuota {
+  const day = () => prefix + new Date().toISOString().slice(0, 10);
   let ready: Promise<unknown> | null = null;
   const ensure = () => ready ??= db.prepare('CREATE TABLE IF NOT EXISTS assistant_usage (day TEXT PRIMARY KEY, ai_calls INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
   return {
@@ -61,7 +63,9 @@ export async function assistantStatus(env: AssistantEnv) {
   let remaining = 0;
   if (provider) { try { remaining = await d1Quota(env.DB, dailyLimit(env)).remaining(); } catch { remaining = 0; } }
   const ai = !!provider && remaining > 0;
-  return { ai, mode: ai ? 'ai' : 'catalog', provider: provider?.name ?? null };
+  let stt = false;
+  if (sttAvailable(env)) { try { stt = await sttQuota(env).remaining() > 0; } catch { stt = false; } }
+  return { ai, mode: ai ? 'ai' : 'catalog', provider: provider?.name ?? null, stt };
 }
 
 export async function assistantResponse(

@@ -6,6 +6,7 @@
   "vars": {
     "STORE_ACCEPTING_ORDERS": "true",
     "ASSISTANT_AI_DAILY_LIMIT": "120",
+    "ASSISTANT_STT_DAILY_LIMIT": "100",
     "STORE_DEMO_CATALOG": "false"
   },
   "assets": {
