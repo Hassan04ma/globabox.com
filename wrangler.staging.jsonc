@@ -30,6 +30,9 @@
     "vars": {
       "ADMIN_USERNAME": "admin"
     },
+    "ai": {
+      "binding": "AI"
+    },
     "d1_databases": [
       {
         "binding": "DB",
