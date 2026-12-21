@@ -1,4 +1,4 @@
-import { Banknote, Boxes, Truck } from 'lucide-react';
+import { Banknote, BarChart3, Boxes, Truck } from 'lucide-react';
 
 /** ERP sections added to the admin navigation. `perm` = any of these permissions shows the item (also enforced by the API). */
 export const ERP_NAV = [
@@ -11,4 +11,7 @@ export const ERP_NAV = [
   { id: 'inventory', label: 'Stock et fournisseurs', description: 'Quantités, achats, fournisseurs', icon: Boxes, g: 2, perm: ['inventory.view', 'suppliers.view'],
     labels: { fr: 'Stock et fournisseurs', ar: 'الستوك والموردين', en: 'Inventory & suppliers' }, descriptions: { fr: 'Quantités, achats, fournisseurs', ar: 'الكميات، المشتريات، الموردين', en: 'Quantities, purchasing, suppliers' },
     subtitles: { fr: 'Stock réel par produit, réservations des commandes, bons de commande et fournisseurs', ar: 'الستوك الحقيقي، الحجز ديال الطلبيات، طلبات الشراء والموردين', en: 'Real stock per product, order reservations, purchase orders and suppliers' } },
+  { id: 'reports', label: 'Statistiques', description: 'Rapports et performances', icon: BarChart3, g: 0, perm: ['reports.view'],
+    labels: { fr: 'Statistiques', ar: 'الإحصائيات', en: 'Reports' }, descriptions: { fr: 'Rapports et performances', ar: 'التقارير والأداء', en: 'Reports and performance' },
+    subtitles: { fr: 'Ventes, entonnoir, produits, villes, équipe de confirmation et transporteurs, comparés à la période précédente', ar: 'المبيعات، المنتجات، المدن، فريق التأكيد وشركات التوصيل', en: 'Sales, funnel, products, cities, confirmation team and carriers vs. previous period' } },
 ] as Array<{ id: string; label: string; description: string; icon: any; g: number; perm: string[]; labels: Record<string, string>; descriptions: Record<string, string>; subtitles: Record<string, string> }>;

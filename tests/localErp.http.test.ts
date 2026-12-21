@@ -263,4 +263,22 @@ const track = async (reference: string, phone: string) => ((await (await f('/api
   console.log('phase 5 CRM: ok');
 }
 
+// ================= PHASE 6: statistics & reporting =================
+{
+  assert.equal((await CONF.get('/api/admin/reports/overview')).status, 403, 'confirmation agent has no reports');
+  const rep: any = await ACC.json('/api/admin/reports/overview');
+  assert.ok(rep.kpis.orders >= 8 && rep.kpis.delivered >= 3, JSON.stringify(rep.kpis));
+  assert.equal(rep.kpis.deliveryRate, Math.round(rep.kpis.delivered / (rep.kpis.delivered + rep.kpis.returned) * 1000) / 10);
+  assert.ok(rep.byProduct.some((p: any) => p.key === 'erp-shoe' && p.delivered >= 2), 'product breakdown');
+  assert.ok(rep.byCity.some((c: any) => c.key === 'Agadir'), 'city breakdown');
+  assert.ok(rep.byCategory.some((c: any) => c.key === 'sacs'), 'category breakdown');
+  assert.equal(rep.daily.length, 30); assert.equal(rep.heat.length, 7);
+  assert.equal(rep.heat.flat().reduce((a: number, b: number) => a + b, 0), rep.daily.reduce((a: number, d: any) => a + d.orders, 0), 'heatmap = daily total');
+  assert.ok(rep.agents.some((a: any) => a.confirmed > 0), 'team performance from events');
+  assert.ok('previous' in rep && typeof rep.previous.orders === 'number');
+  const csvP = await (await ACC.get('/api/admin/reports/export?type=products')).text(); assert.ok(csvP.includes('erp-shoe'));
+  assert.equal((await SUP.get('/api/admin/reports/export?type=cities')).status, 403);
+  console.log('phase 6 reports: ok');
+}
+
 console.log('ERP local test: all assertions passed');
