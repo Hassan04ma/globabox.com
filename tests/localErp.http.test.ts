@@ -186,4 +186,56 @@ const track = async (reference: string, phone: string) => ((await (await f('/api
   console.log('phase 3 finance: ok');
 }
 
+// ================= PHASE 4: inventory & suppliers =================
+{
+  assert.equal((await CONF.get('/api/admin/inventory')).status, 403, 'confirmation agent has no inventory access');
+  let inv: any = await WH.json('/api/admin/inventory');
+  const bag0 = inv.items.find((i: any) => i.productId === 'erp-bag');
+  assert.ok(bag0 && !bag0.tracked && bag0.onHand === null, 'existing products are untouched until tracking is enabled');
+  // Supplier (owner) — warehouse manager can only read suppliers
+  assert.equal((await WH.send('/api/admin/suppliers', 'POST', { name: 'X' })).status, 403);
+  let r = await O.send('/api/admin/suppliers', 'POST', { name: 'Atelier Casa', phone: '0600000000', city: 'Casablanca', leadDays: 4, website: 'javascript:alert(1)' });
+  assert.equal(r.status, 201); const sup: any = await r.json();
+  const sups: any = await WH.json('/api/admin/suppliers'); assert.equal(sups.suppliers[0].website, '', 'unsafe URL dropped');
+  // Enable tracking with storefront sync and stock it via a purchase order
+  assert.equal((await WH.send('/api/admin/inventory/erp-bag', 'PUT', { reorderLevel: 1, location: 'A1', supplierId: sup.id, syncStorefront: true, sku: 'BAG-01' })).status, 200);
+  r = await O.send('/api/admin/purchase-orders', 'POST', { supplierId: sup.id, status: 'ordered', items: [{ productId: 'erp-bag', quantity: 3, unitCost: 120 }] });
+  assert.equal(r.status, 201); const po: any = await r.json(); assert.match(po.reference, /^BC-\d{4}-\d{4}$/);
+  assert.equal((await O.send(`/api/admin/purchase-orders/${po.id}/receive`, 'POST', { lines: [{ productId: 'erp-bag', quantity: 4 }] })).status, 400, 'cannot receive more than ordered');
+  r = await O.send(`/api/admin/purchase-orders/${po.id}/receive`, 'POST', { lines: [{ productId: 'erp-bag', quantity: 2 }], recordExpense: true });
+  let rec: any = await r.json(); assert.equal(rec.status, 'partially_received'); assert.ok(rec.expenseId, 'stock purchase expense recorded');
+  rec = await (await O.send(`/api/admin/purchase-orders/${po.id}/receive`, 'POST', {})).json(); assert.equal(rec.status, 'received');
+  assert.equal((await O.send(`/api/admin/purchase-orders/${po.id}/receive`, 'POST', {})).status, 409, 'closed PO');
+  const bag = () => WH.json('/api/admin/inventory').then((d: any) => d.items.find((i: any) => i.productId === 'erp-bag'));
+  let b: any = await bag(); assert.equal(b.onHand, 3); assert.equal(b.available, 3); assert.equal(b.sku, 'BAG-01');
+  // Order lifecycle: reserve → ship out → return, each once
+  const o1 = await order('Stock Un', '0611000001', 'erp-bag', 2);
+  await setStatus(o1.id, 'confirmed'); b = await bag(); assert.equal(b.reserved, 2); assert.equal(b.available, 1); assert.equal(b.alert, 'low');
+  await setStatus(o1.id, 'processing'); b = await bag(); assert.equal(b.reserved, 2, 'no double reservation');
+  await setStatus(o1.id, 'shipped'); b = await bag(); assert.equal(b.onHand, 1); assert.equal(b.reserved, 0);
+  await setStatus(o1.id, 'in_transit'); b = await bag(); assert.equal(b.onHand, 1, 'no double ship-out');
+  await setStatus(o1.id, 'returned'); b = await bag(); assert.equal(b.onHand, 3, 'returned parcel restocked');
+  // Cancellation releases the reservation
+  const o2 = await order('Stock Deux', '0611000002', 'erp-bag', 3);
+  await setStatus(o2.id, 'confirmed'); b = await bag(); assert.equal(b.available, 0); assert.equal(b.alert, 'out');
+  const pub: any = await (await f('/api/products')).json();
+  const pubBag = (pub.products || pub).find((p: any) => p.id === 'erp-bag'); assert.equal(pubBag?.stockStatus, 'out_of_stock', 'storefront synced');
+  await setStatus(o2.id, 'cancelled', { cancelReason: 'customer_cancelled' }); b = await bag(); assert.equal(b.reserved, 0); assert.equal(b.available, 3);
+  // Untracked product orders don't touch inventory
+  const o3 = await order('Stock Trois', '0611000003', 'erp-shoe', 1); await setStatus(o3.id, 'confirmed');
+  assert.equal((await bag()).onHand, 3);
+  // Manual adjustments
+  assert.equal((await WH.send('/api/admin/inventory/erp-bag/adjust', 'POST', { mode: 'remove', quantity: 9, reason: 'damaged' })).status, 409, 'no negative stock');
+  assert.equal((await WH.send('/api/admin/inventory/erp-bag/adjust', 'POST', { mode: 'remove', quantity: 1, reason: 'other' })).status, 400, 'note required for other');
+  assert.equal((await WH.send('/api/admin/inventory/erp-bag/adjust', 'POST', { mode: 'set', quantity: 5, reason: 'count' })).status, 200);
+  assert.equal((await bag()).onHand, 5);
+  assert.equal((await WH.send('/api/admin/inventory/erp-bag', 'PUT', { tracked: false })).status, 409, 'cannot untrack with stock');
+  const mv: any = await WH.json('/api/admin/inventory/movements?productId=erp-bag');
+  assert.deepEqual([...new Set(mv.movements.map((m: any) => m.type))].sort(), ['adjustment', 'purchase_receipt', 'release', 'reserve', 'return_in', 'ship_out']);
+  const csvText = await (await WH.get('/api/admin/inventory/export')).text(); assert.ok(csvText.includes('BAG-01'));
+  const audit: any = await O.json('/api/admin/audit?limit=300');
+  for (const a of ['supplier.created', 'inventory.tracked', 'inventory.adjusted', 'purchase_order.received']) assert.ok(JSON.stringify(audit).includes(a), a + ' audited');
+  console.log('phase 4 inventory: ok');
+}
+
 console.log('ERP local test: all assertions passed');

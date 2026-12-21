@@ -7,6 +7,7 @@ import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/tracking
 import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Principal } from './staff';
 import { handleShipping, publicShipment } from './erp/shipping';
 import { handleFinance } from './erp/finance';
+import { handleInventory } from './erp/inventory';
 import { handleOrderWorkflow, filterOrdersFor, canSeeOrder, checkStatusChange, logOrderEvent } from './orderWorkflow';
 import { quoteOrder } from './orderQuote';
 import { assistantResponse, assistantStatus } from './assistant';
@@ -299,6 +300,8 @@ export default {
       if (shipRes) return shipRes;
       const finRes = await handleFinance(request, env as any, url);
       if (finRes) return finRes;
+      const invRes = await handleInventory(request, env as any, url);
+      if (invRes) return invRes;
     }
     try {
       // Serve uploaded product imagery from a small D1-backed media store.

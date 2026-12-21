@@ -1,4 +1,4 @@
-import { Banknote, Truck } from 'lucide-react';
+import { Banknote, Boxes, Truck } from 'lucide-react';
 
 /** ERP sections added to the admin navigation. `perm` = any of these permissions shows the item (also enforced by the API). */
 export const ERP_NAV = [
@@ -8,4 +8,7 @@ export const ERP_NAV = [
   { id: 'finance', label: 'Finances et COD', description: 'Profits, dépenses, encaissements', icon: Banknote, g: 3, perm: ['finance.view', 'cod.view'],
     labels: { fr: 'Finances et COD', ar: 'المالية والدفع عند الاستلام', en: 'Finance & COD' }, descriptions: { fr: 'Profits, dépenses, encaissements', ar: 'الأرباح، المصاريف، التحصيل', en: 'Profit, expenses, collections' },
     subtitles: { fr: 'Chiffre d’affaires, coûts, bénéfices, dépenses et argent encaissé par les transporteurs', ar: 'المبيعات، التكاليف، الأرباح والفلوس اللي عند شركات التوصيل', en: 'Revenue, costs, profit, expenses and cash held by carriers' } },
+  { id: 'inventory', label: 'Stock et fournisseurs', description: 'Quantités, achats, fournisseurs', icon: Boxes, g: 2, perm: ['inventory.view', 'suppliers.view'],
+    labels: { fr: 'Stock et fournisseurs', ar: 'الستوك والموردين', en: 'Inventory & suppliers' }, descriptions: { fr: 'Quantités, achats, fournisseurs', ar: 'الكميات، المشتريات، الموردين', en: 'Quantities, purchasing, suppliers' },
+    subtitles: { fr: 'Stock réel par produit, réservations des commandes, bons de commande et fournisseurs', ar: 'الستوك الحقيقي، الحجز ديال الطلبيات، طلبات الشراء والموردين', en: 'Real stock per product, order reservations, purchase orders and suppliers' } },
 ] as Array<{ id: string; label: string; description: string; icon: any; g: number; perm: string[]; labels: Record<string, string>; descriptions: Record<string, string>; subtitles: Record<string, string> }>;
