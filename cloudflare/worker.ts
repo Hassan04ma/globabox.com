@@ -6,6 +6,10 @@ import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
 import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Principal } from './staff';
 import { handleShipping, publicShipment } from './erp/shipping';
+import { handleFinance } from './erp/finance';
+import { handleInventory } from './erp/inventory';
+import { handleCrm } from './erp/crm';
+import { handleReports } from './erp/reports';
 import { handleOrderWorkflow, filterOrdersFor, canSeeOrder, checkStatusChange, logOrderEvent } from './orderWorkflow';
 import { quoteOrder } from './orderQuote';
 import { assistantResponse, assistantStatus } from './assistant';
@@ -296,6 +300,14 @@ export default {
       if (wfRes) return wfRes;
       const shipRes = await handleShipping(request, env as any, url);
       if (shipRes) return shipRes;
+      const finRes = await handleFinance(request, env as any, url);
+      if (finRes) return finRes;
+      const invRes = await handleInventory(request, env as any, url);
+      if (invRes) return invRes;
+      const crmRes = await handleCrm(request, env as any, url);
+      if (crmRes) return crmRes;
+      const repRes = await handleReports(request, env as any, url);
+      if (repRes) return repRes;
     }
     try {
       // Serve uploaded product imagery from a small D1-backed media store.

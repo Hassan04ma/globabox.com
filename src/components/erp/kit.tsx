@@ -61,7 +61,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
   const cls = kind === 'error' ? 'bg-red-50 text-red-800' : kind === 'ok' ? 'bg-[#f3f8f2] text-[#3f5a3b]' : kind === 'warn' ? 'bg-amber-50 text-amber-900' : 'bg-[#F7F3ED] text-[#59483B]';
   return <p role={kind === 'error' ? 'alert' : 'status'} className={`rounded-xl px-3 py-2.5 text-xs leading-5 ${cls}`}>{children}</p>;
 }
-export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'ok' | 'warn' | 'bad' | 'gold'; children: ReactNode }) {
+export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'ok' | 'warn' | 'bad' | 'gold'; children: ReactNode; key?: string }) {
   const cls = { neutral: 'bg-slate-100 text-slate-600', ok: 'bg-[#eef6ec] text-[#3f5a3b]', warn: 'bg-amber-50 text-amber-800', bad: 'bg-red-50 text-red-700', gold: 'bg-[#F7F3ED] text-[#7f6334]' }[tone];
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${cls}`}>{children}</span>;
 }
@@ -78,7 +78,7 @@ export function Table({ head, children, empty, minWidth = 760 }: { head: ReactNo
   </div>;
 }
 export const Td = ({ children, className = '' }: { children?: ReactNode; className?: string }) => <td className={`border-t border-[#f2ece2] p-3 align-top ${className}`}>{children}</td>;
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string; tone?: 'ok' | 'bad' }) {
+export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string; tone?: 'ok' | 'bad'; key?: string }) {
   return <div className="rounded-2xl border border-[#e8dfd1] bg-white p-4">
     <p className="text-[11px] font-bold uppercase tracking-wide text-[#7f6334]">{label}</p>
     <p className={`mt-1 text-xl font-black ${tone === 'bad' ? 'text-red-700' : tone === 'ok' ? 'text-[#3f5a3b]' : 'text-[#59483B]'}`}>{value}</p>
