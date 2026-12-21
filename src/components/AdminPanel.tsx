@@ -1654,7 +1654,7 @@ export default function AdminPanel({
           />
         )}
 
-        {activeTab === 'customers' && <AdminCustomersWorkspace orders={orders} language={language} />}
+        {activeTab === 'customers' && !me && <AdminCustomersWorkspace orders={orders} language={language} />}
 
         {activeTab === 'storefront' && <AdminStorefrontWorkspace language={language} />}
 

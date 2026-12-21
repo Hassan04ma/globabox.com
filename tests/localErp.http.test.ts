@@ -238,4 +238,29 @@ const track = async (reference: string, phone: string) => ((await (await f('/api
   console.log('phase 4 inventory: ok');
 }
 
+// ================= PHASE 5: customers & CRM =================
+{
+  // Same customer with different phone formats is merged
+  const a1 = await order('Salma CRM', '06 22 33 44 55', 'erp-shoe', 1); await setStatus(a1.id, 'confirmed'); await setStatus(a1.id, 'shipped'); await setStatus(a1.id, 'delivered');
+  const a2 = await order('Salma CRM', '+212622334455', 'erp-shoe', 1); await setStatus(a2.id, 'confirmed'); await setStatus(a2.id, 'shipped'); await setStatus(a2.id, 'delivered');
+  const r1 = await order('Retour CRM', '0633445566', 'erp-shoe', 1); await setStatus(r1.id, 'confirmed'); await setStatus(r1.id, 'shipped'); await setStatus(r1.id, 'refused');
+  const r2 = await order('Retour CRM', '0633445566', 'erp-shoe', 1); await setStatus(r2.id, 'confirmed'); await setStatus(r2.id, 'shipped'); await setStatus(r2.id, 'returned');
+  assert.equal((await TRK.get('/api/admin/crm/customers')).status, 403, 'tracking agent has no CRM');
+  const list: any = await SUP.json('/api/admin/crm/customers?q=salma');
+  assert.equal(list.customers.length, 1); const salma = list.customers[0];
+  assert.equal(salma.phone, '0622334455'); assert.equal(salma.delivered, 2); assert.ok(salma.segments.includes('repeat'));
+  const risky: any = await SUP.json('/api/admin/crm/customers?segment=risky');
+  assert.ok(risky.customers.some((c: any) => c.phone === '0633445566'), 'high-return customer flagged');
+  assert.equal((await SUP.send('/api/admin/crm/customers/0633445566', 'PUT', { blocked: true })).status, 400, 'block reason required');
+  assert.equal((await SUP.send('/api/admin/crm/customers/0633445566', 'PUT', { blocked: true, blockReason: 'Refus répétés', tags: ['à surveiller', '<script>'] })).status, 200);
+  assert.equal((await SUP.send('/api/admin/crm/customers/0633445566/notes', 'POST', { body: 'Client injoignable deux fois' })).status, 201);
+  const det: any = await SUP.json('/api/admin/crm/customers/0633445566');
+  assert.equal(det.orders.length, 2); assert.equal(det.notes.length, 1); assert.deepEqual(det.customer.tags, ['à surveiller'], 'unsafe tag dropped'); assert.ok(det.customer.segments.includes('blocked'));
+  const look: any = await CONF.json('/api/admin/crm/lookup?phone=%2B212633445566'); assert.equal(look.customer.blocked, true, 'confirmation agent sees risk');
+  assert.equal((await SUP.get('/api/admin/crm/export')).status, 403, 'support agent cannot export'); assert.ok((await (await O.get('/api/admin/crm/export')).text()).includes('0622334455'));
+  const audit: any = await O.json('/api/admin/audit?limit=300');
+  for (const a of ['crm.customer_blocked', 'crm.note_added', 'crm.exported']) assert.ok(JSON.stringify(audit).includes(a), a + ' audited');
+  console.log('phase 5 CRM: ok');
+}
+
 console.log('ERP local test: all assertions passed');

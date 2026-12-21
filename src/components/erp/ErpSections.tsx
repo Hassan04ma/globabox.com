@@ -5,10 +5,12 @@ import type { Lang, Me } from './kit';
 const ShippingWorkspace = lazy(() => import('./ShippingWorkspace'));
 const FinanceWorkspace = lazy(() => import('./FinanceWorkspace'));
 const InventoryWorkspace = lazy(() => import('./InventoryWorkspace'));
+const CrmWorkspace = lazy(() => import('./CrmWorkspace'));
 const SECTIONS: Record<string, LazyExoticComponent<ComponentType<{ language: Lang; me: Me }>>> = {
   shipping: ShippingWorkspace,
   finance: FinanceWorkspace,
   inventory: InventoryWorkspace,
+  customers: CrmWorkspace,
 };
 /** Renders the ERP workspace for the active tab (lazy-loaded so the main admin bundle stays small). */
 export default function ErpSections({ tab, language, me }: { tab: string; language: Lang; me: Me }) {

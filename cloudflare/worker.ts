@@ -8,6 +8,7 @@ import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Pri
 import { handleShipping, publicShipment } from './erp/shipping';
 import { handleFinance } from './erp/finance';
 import { handleInventory } from './erp/inventory';
+import { handleCrm } from './erp/crm';
 import { handleOrderWorkflow, filterOrdersFor, canSeeOrder, checkStatusChange, logOrderEvent } from './orderWorkflow';
 import { quoteOrder } from './orderQuote';
 import { assistantResponse, assistantStatus } from './assistant';
@@ -302,6 +303,8 @@ export default {
       if (finRes) return finRes;
       const invRes = await handleInventory(request, env as any, url);
       if (invRes) return invRes;
+      const crmRes = await handleCrm(request, env as any, url);
+      if (crmRes) return crmRes;
     }
     try {
       // Serve uploaded product imagery from a small D1-backed media store.
