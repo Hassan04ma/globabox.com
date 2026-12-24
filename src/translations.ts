@@ -7,19 +7,19 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Globabox"
   },
   tagline: {
-    fr: "Premium Store Maroc",
-    ar: "متجر جلوبابوكس المميز بالمغرب",
-    en: "Morocco Premium Store"
+    fr: "Mode & accessoires pour elle et lui",
+    ar: "أناقة واختيارات مميزة للنساء والرجال",
+    en: "Style for her & him"
   },
   heroTitle: {
-    fr: "Équipez vos aventures avec les meilleurs produits outdoor",
-    ar: "جهّز مغامراتك بأفضل المنتجات البرية والخارجية",
-    en: "Equip Your Adventures With The Best Outdoor Products"
+    fr: "L’élégance au quotidien, pour elle et lui",
+    ar: "اكتشف الأناقة والإكسسوارات للنساء والرجال",
+    en: "Discover fashion and accessories for her & him"
   },
   heroSubtitle: {
-    fr: "Camping, randonnée, pêche, chasse, voyage et accessoires — qualité premium, prix adaptés et livraison express partout au Maroc.",
-    ar: "التخييم، المشي لمسافات طويلة، الصيد، السفر والإكسسوارات — جودة ممتازة، أسعار مناسبة وتوصيل سريع لكافة أنحاء المغرب.",
-    en: "Camping, hiking, fishing, hunting, travel & accessories — premium quality, tailored prices, and express shipping across Morocco."
+    fr: "Sacs, chaussures, sandales, foulards et accessoires soigneusement sélectionnés au Maroc.",
+    ar: "حقائب وأحذية وصنادل وأوشحة وإكسسوارات مختارة للنساء والرجال، مع التوصيل داخل المغرب.",
+    en: "Bags, shoes, sandals, scarves and accessories for her and him, delivered across Morocco."
   },
   btnDiscover: {
     fr: "Découvrir la boutique",
@@ -67,9 +67,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Order with absolute peace of mind. Pay only when you receive your order."
   },
   expressDeliveryBadge: {
-    fr: "Livraison 24h/48h",
-    ar: "توصيل سريع 24/48 ساعة",
-    en: "Express Delivery 24h/48h"
+    fr: "Livraison partout au Maroc",
+    ar: "التوصيل في أنحاء المغرب",
+    en: "Morocco-wide Delivery"
   },
   expressDeliveryDesc: {
     fr: "Livraison rapide dans toutes les villes du Maroc directement chez vous.",
@@ -82,7 +82,7 @@ export const TRANSLATIONS: TranslationDict = {
     en: "WhatsApp Support"
   },
   customerSupportDesc: {
-    fr: "Une équipe dédiée disponible 7j/7 pour répondre à vos questions au 0649264408.",
+    fr: "Une équipe dédiée disponible 7j/7 pour répondre à vos questions sur WhatsApp au 0714170976.",
     ar: "فريق مخصص ومتعاون متاح طيلة أيام الأسبوع للإجابة على استفساراتكم.",
     en: "Dedicated support team available 7 days a week for any inquiries."
   },
@@ -97,9 +97,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Flexible return or replacement within 7 days if you are not fully satisfied."
   },
   categoryTitle: {
-    fr: "Explorer par Catégorie",
-    ar: "تصفح حسب الفئات",
-    en: "Browse by Category"
+    fr: "Explorer la collection",
+    ar: "تصفح تشكيلتنا",
+    en: "Explore the collection"
   },
   bestSellersTitle: {
     fr: "Meilleures Ventes & Nouveautés",
@@ -107,14 +107,14 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Best Sellers & New Arrivals"
   },
   allProductsTitle: {
-    fr: "Tous nos équipements outdoor",
-    ar: "كل منتجاتنا للرحلات والمغامرات",
-    en: "All Outdoor Gear"
+    fr: "La sélection GLOBABOX",
+    ar: "تشكيلة GLOBABOX",
+    en: "Explore the GLOBABOX edit"
   },
   searchPlaceholder: {
-    fr: "Rechercher un produit (tente, sac de couchage, réchaud...)",
-    ar: "ابحث عن منتج (خيمة، كيس نوم، موقد...)",
-    en: "Search for a product (tent, sleeping bag, stove...)"
+    fr: "Rechercher un produit ou une catégorie...",
+    ar: "ابحث عن منتج أو قسم...",
+    en: "Search products or categories..."
   },
   allCategoriesLabel: {
     fr: "Toutes les catégories",
@@ -337,9 +337,9 @@ export const TRANSLATIONS: TranslationDict = {
     en: "Back to top"
   },
   bannerPromoFr: {
-    fr: "OFFRES PACK BIVOUAC : Économisez jusqu'à 450 DH sur l'équipement complet ! Livraison Gratuite.",
-    ar: "عرض الباقة المتكاملة: وفر حتى 450 درهم على كافة أغراض التخييم! التوصيل بالمجان.",
-    en: "PACK ADVANTAGE: Save up to 450 DH on complete outdoor bundles! Free Shipping."
+    fr: "Livraison offerte dès 500 DH d'achat · Paiement à la livraison",
+    ar: "التوصيل مجاني ابتداءً من 500 درهم · الدفع عند الاستلام",
+    en: "Free delivery from 500 DH · Cash on delivery"
   },
   trust_cod_title: {
     fr: "Paiement à la livraison",
@@ -437,13 +437,13 @@ export const TRANSLATIONS: TranslationDict = {
     en: "100% Secure COD"
   },
   trust_ordered_today: {
-    fr: "Commandé aujourd'hui, expédié demain ! Reçu en 24h-48h Maroc.",
-    ar: "اطلب اليوم واستلم غداً! توصيل سريع خلال 24-48 ساعة في المغرب.",
-    en: "Ordered today, shipped tomorrow! Delivered in 24h-48h Morocco."
+    fr: "Livraison et disponibilité à confirmer à la commande.",
+    ar: "يتم تأكيد التوصيل والتوفر عند الطلب.",
+    en: "Delivery and availability confirmed when ordering."
   },
   social_proof_count: {
-    fr: "14 personnes ont commandé cet article aujourd'hui",
-    ar: "قام 14 عميلاً بطلب هذا المنتج اليوم",
-    en: "14 people ordered this item today"
+    fr: "Découvrez nos produits disponibles",
+    ar: "اكتشف المنتجات المتوفرة لدينا",
+    en: "Explore our available products"
   }
 };

@@ -1,26 +1,36 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { MessageSquare, Phone, ArrowUp, ShoppingBag, ShieldCheck, Check, ShoppingCart, Home, LayoutGrid, MapPin, Truck, RefreshCw, HelpCircle, FileText, Lock, Star, Flame, Compass, BadgeCheck } from 'lucide-react';
 import { Language, CartItem, CheckoutForm, Order, Product } from './types';
-import { PRODUCTS, CATEGORIES, ORDER_SUPPORT_NUMBER, WA_LINK, DISPLAY_PHONE, WHATSAPP_NUMBER, WHATSAPP_LINK } from './data';
+import { CATEGORIES, WHATSAPP_LINK, buildWhatsAppUrl } from './data';
 import { TRANSLATIONS } from './translations';
 
 // Subcomponents
 import Header from './components/Header';
-import Hero from './components/Hero';
-import CategoryGrid from './components/CategoryGrid';
+import HomeBannerSlider from './components/HomeBannerSlider';
+import StoreSidebar from './components/StoreSidebar';
+import StoreInfoPage from './components/StoreInfoPage';
+import CookieConsent from './components/CookieConsent';
+import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategories';
+import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, CATEGORY_IMAGE_FOCUS, departmentImage, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
+import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings, type StorefrontSettings } from './storefrontSettings';
+import { useWishlist } from './utils/wishlist';
+import { applyPageMeta, buildPageMeta } from './seo';
+
 import ProductCard from './components/ProductCard';
 import TrustBadges from './components/TrustBadges';
 import CartDrawer from './components/CartDrawer';
+import GlobaAssistant, { type NavAction } from './components/GlobaAssistant';
 import OrderSuccessModal from './components/OrderSuccessModal';
-import DeliveryBanner from './components/DeliveryBanner';
-import PremiumSupportWidget from './components/PremiumSupportWidget';
+
 import WhatsAppIcon from './components/WhatsAppIcon';
+import { saveMyOrder } from './utils/myOrders';
+import StoreFooter from './components/StoreFooter';
+import HomeReviewsCarousel from './components/HomeReviewsCarousel';
 
 // Lazy loaded modal components for performance optimization
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal'));
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const LegalPagesModal = lazy(() => import('./components/LegalPagesModal'));
-const ExitIntentModal = lazy(() => import('./components/ExitIntentModal'));
 const OrderTrackingModal = lazy(() => import('./components/OrderTrackingModal'));
 
 // Marketing tracking and pixels
@@ -35,19 +45,17 @@ import {
 import { saveOrderToBackend } from './utils/orderApi';
 
 // Conversion optimization sections
-import BestSellersSection from './components/BestSellersSection';
-import NewArrivalsSection from './components/NewArrivalsSection';
-import PromoOffersSection from './components/PromoOffersSection';
-import PromoCampSection from './components/PromoCampSection';
-import EconomicPacksSection from './components/EconomicPacksSection';
-import Under99Section from './components/Under99Section';
-import FreeDeliverySection from './components/FreeDeliverySection';
-import WhyChooseGlobabox from './components/WhyChooseGlobabox';
 import CustomerReviews from './components/CustomerReviews';
 import FAQSection from './components/FAQSection';
-import FinalWhatsAppCTA from './components/FinalWhatsAppCTA';
-import FloatingPersuasionWidget from './components/FloatingPersuasionWidget';
-import ProductFilters from './components/ProductFilters';
+import CampaignFilm from './components/CampaignFilm';
+import Showcase3D from './components/Showcase3D';
+import CategoryMarquee from './components/CategoryMarquee';
+import StoreLocation from './components/StoreLocation';
+import { squareSrc, squareSrcSet } from './utils/responsiveImage';
+import CatalogFilters from './components/CatalogFilters';
+import { emptyFilters, matchProduct, type CatalogFilterState } from './variants/filters';
+import { colorLabelOf, expandCards, productForVariant, resolveByLabels, sizeLabelOf, variantById, variantsOf } from './variants/model';
+import { lineKey, maxQtyOf, refreshLine, whatsappLine } from './variants/cart';
 
 // Helper to normalize text: lowercase, remove accents, and normalize Arabic
 function normalizeText(str: string): string {
@@ -140,6 +148,11 @@ function getSearchableText(product: any, categories: any[] = []): string {
   if (product.description_ar) texts.push(String(product.description_ar));
   if (product.description_en) texts.push(String(product.description_en));
 
+  // Public merchandizing labels, SKU and tags are also searchable.
+  if (product.sku) texts.push(String(product.sku));
+  if (product.subcategory) texts.push(String(product.subcategory));
+  if (Array.isArray(product.tags)) texts.push(...product.tags.map(String));
+
   // 6. Features (nested features object, arrays & flat properties)
   if (product.features) {
     if (typeof product.features === 'object' && !Array.isArray(product.features)) {
@@ -198,29 +211,82 @@ function getSearchableText(product: any, categories: any[] = []): string {
 
 export default function App() {
   // Main states
-  const [language, setLanguage] = useState<Language>('fr');
+  // Restore the language selector and remember the customer's choice.
+  const [language, setLanguage] = useState<Language>(() => {
+    try {
+      const savedLanguage = localStorage.getItem('globabox_language');
+      if (savedLanguage === 'fr' || savedLanguage === 'ar' || savedLanguage === 'en') {
+        return savedLanguage;
+      }
+    } catch (error) {
+      console.warn('[GLOBABOX LANGUAGE] Could not read saved language:', error);
+    }
+    return 'fr';
+  });
   const [searchTerm, setSearchTerm] = useState('');
+  // Search analytics use the term once typing pauses: one page view per search, not one per keystroke.
+  const [searchedTerm, setSearchedTerm] = useState('');
+  useEffect(() => { const t = window.setTimeout(() => setSearchedTerm(searchTerm.trim()), 900); return () => window.clearTimeout(t); }, [searchTerm]);
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedSubcategory, setSelectedSubcategory] = useState(() => new URLSearchParams(window.location.search).get('subcategory') || '');
+  const [infoPage, setInfoPage] = useState<string|null>(() => new URLSearchParams(window.location.search).get('page'));
   const [filterType, setFilterType] = useState<'all' | 'bestsellers' | 'newarrivals'>('all');
   const [sortOption, setSortOption] = useState<'newest' | 'price_low_high' | 'price_high_low'>('newest');
   const [minPrice, setMinPrice] = useState<number | ''>('');
   const [maxPrice, setMaxPrice] = useState<number | ''>('');
+  const [filters, setFilters] = useState<CatalogFilterState>(emptyFilters);
+  // Un filtre de pointure n'a pas de sens dans un autre rayon : on repart à zéro au changement de rayon.
+  useEffect(() => { setFilters(emptyFilters()); }, [selectedCategory]);
+
+  // Persist the selected language and keep document-level accessibility direction in sync.
+  useEffect(() => {
+    try {
+      localStorage.setItem('globabox_language', language);
+    } catch (error) {
+      console.warn('[GLOBABOX LANGUAGE] Could not save language preference:', error);
+    }
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }, [language]);
+
+  // Reset a child filter whenever the parent department is cleared (e.g. header All Products).
+  useEffect(() => {
+    if (!selectedCategory && selectedSubcategory) setSelectedSubcategory('');
+  }, [selectedCategory, selectedSubcategory]);
 
   // Persistent data states
-  const [products, setProducts] = useState<any[]>(() => {
-    const saved = localStorage.getItem('globabox_products_v1');
-    return saved ? JSON.parse(saved) : PRODUCTS;
-  });
+  const [products, setProducts] = useState<any[]>([]);
+  const [productsLoaded, setProductsLoaded] = useState(false);
 
-  const [categories, setCategories] = useState<any[]>(() => {
-    const saved = localStorage.getItem('globabox_categories_v1');
-    return saved ? JSON.parse(saved) : CATEGORIES;
-  });
+  // Live category metadata is served by D1; keep bundled defaults only as a network fallback.
+  const [categories, setCategories] = useState<any[]>(CATEGORIES);
 
-  const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = localStorage.getItem('globabox_orders');
-    return saved ? JSON.parse(saved) : [];
-  });
+  useEffect(() => {
+    fetch('/api/categories', {cache:'no-store'})
+      .then(async response => {
+        if (!response.ok) throw new Error('Categories HTTP ' + response.status);
+        return response.json();
+      })
+      .then(data => { if (Array.isArray(data)) setCategories(data); })
+      .catch(error => console.warn('[GLOBABOX CATEGORIES] Using bundled fallback:',error));
+  }, []);
+
+  // Homepage slider and verified social links, managed from the admin ("Vitrine").
+  const [storefront, setStorefront] = useState<StorefrontSettings>(DEFAULT_STOREFRONT_SETTINGS);
+  useEffect(() => {
+    fetch('/api/storefront-settings', {cache:'no-store'})
+      .then(response => { if (!response.ok) throw new Error('Storefront HTTP ' + response.status); return response.json(); })
+      .then((data: { settings?: unknown }) => { const valid = validateStorefrontSettings(data?.settings); if (valid) setStorefront(valid); })
+      .catch(error => console.warn('[GLOBABOX STOREFRONT] Using bundled defaults:', error));
+  }, []);
+
+  // Per-browser wishlist (product ids only).
+  const wishlist = useWishlist();
+  const [showWishlist, setShowWishlist] = useState(false);
+  useEffect(() => { if (selectedCategory || searchTerm) setShowWishlist(false); }, [selectedCategory, searchTerm]);
+
+  // Admin-only order state: never hydrate customers' private orders from browser storage.
+  const [orders, setOrders] = useState<Order[]>([]);
 
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isOrdersApiConfigured, setIsOrdersApiConfigured] = useState<boolean>(false);
@@ -228,7 +294,12 @@ export default function App() {
   // Cart & checkout states
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [selectedProduct, setSelectedProductState] = useState<any>(null);
+  // Option affichée sur la fiche ouverte (couleur choisie sur la carte, lien partagé, clic du client).
+  const [choice, setChoice] = useState<{ variantId?: string; colorId?: string }>({});
+  const openProduct = (product: any, start: { variantId?: string; colorId?: string } = {}) => { setChoice(start); setSelectedProductState(product ? products.find(p => p.id === product.id) || product : null); };
+  const setSelectedProduct = (product: any) => openProduct(product);
+  const seenProduct = selectedProduct && choice.variantId ? productForVariant(selectedProduct as Product, choice.variantId) : selectedProduct;
 
   // Success screen state
   const [orderSuccessData, setOrderSuccessData] = useState<{
@@ -289,69 +360,62 @@ export default function App() {
       virtualPage = `/products/${selectedProduct.id}`;
     } else if (selectedCategory) {
       virtualPage = `/categories/${selectedCategory}`;
-    } else if (searchTerm) {
-      virtualPage = `/search?q=${encodeURIComponent(searchTerm)}`;
+    } else if (searchedTerm) {
+      virtualPage = `/search?q=${encodeURIComponent(searchedTerm)}`;
     }
     triggerPageView(virtualPage);
-  }, [isAdminOpen, selectedProduct?.id, selectedCategory, searchTerm]);
+  }, [isAdminOpen, selectedProduct?.id, selectedCategory, searchedTerm]);
 
-  // Track product views (ViewContent)
+  // Track product views (ViewContent), then each option the customer looks at.
+  const trackedOf = (p: Product) => ({ id: p.id, name: p.name[language] || p.name['fr'], price: p.price, category: p.category, ...(p.variantId ? { variantId: p.variantId, variantLabel: p.variantOptions?.map(o => o.value.fr).join(' / ') } : {}) });
   useEffect(() => {
     if (selectedProduct) {
       triggerViewContent({
-        id: selectedProduct.id,
-        name: selectedProduct.name[language] || selectedProduct.name['fr'],
-        price: selectedProduct.price,
-        category: selectedProduct.category
+        ...trackedOf(seenProduct),
+        group: !!variantsOf(selectedProduct)
       });
     }
-  }, [selectedProduct?.id]);
+  }, [selectedProduct?.id, choice.variantId]);
 
-  // Parse initial clean URL search queries for category or product sharing on mount
+  // Parse initial URL state once for admin access; product/category sharing waits for catalog data.
   useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.get('admin') === 'true') setIsAdminOpen(true);
+  }, []);
+
+  // Shared links (?product=, ?category=) are applied once, as soon as the catalogue is loaded.
+  // Until then the URL is left untouched, otherwise the product id would be lost before it can be opened.
+  const initialLinkHandled = useRef(false);
+  const [initialLinkReady, setInitialLinkReady] = useState(false);
+  useEffect(() => {
+    if (initialLinkHandled.current || !productsLoaded) return;
+    initialLinkHandled.current = true;
     const searchParams = new URLSearchParams(window.location.search);
     const initialProduct = searchParams.get('product');
     const initialCategory = searchParams.get('category');
-    if (searchParams.get('admin') === 'true') {
-      setIsAdminOpen(true);
-    }
-
+    const initialSubcategory = searchParams.get('subcategory');
+    if(initialSubcategory) setSelectedSubcategory(initialSubcategory);
     if (initialProduct) {
       const found = products.find(p => p.id === initialProduct);
-      if (found) {
-        setSelectedProduct(found);
-      }
+      if (found) openProduct(found, { variantId: searchParams.get('variant') || undefined, colorId: searchParams.get('color') || undefined });
+      else if (initialCategory) setSelectedCategory(initialCategory);
     } else if (initialCategory) {
       setSelectedCategory(initialCategory);
     }
-  }, [products]);
+    setInitialLinkReady(true);
+  }, [products, productsLoaded]);
 
-  // Load orders list from our Express backend as the source of truth for permanent storage
+  // Load non-sensitive storefront configuration only; order data belongs to the authenticated admin session.
   useEffect(() => {
-    // Fetch orders from backend
-    fetch('/api/orders')
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to retrieve orders from server');
-        return res.json();
-      })
-      .then(serverOrders => {
-        if (Array.isArray(serverOrders)) {
-          setOrders(serverOrders);
-          localStorage.setItem('globabox_orders', JSON.stringify(serverOrders));
-        }
-      })
-      .catch(err => {
-        console.warn('[GLOBABOX BACKEND] Could not load orders from server, using local cache:', err);
-      });
-
     // Fetch config status
     fetch('/api/config')
       .then(res => {
         if (!res.ok) throw new Error('Config route not OK');
         return res.json();
       })
-      .then(config => {
-        setIsOrdersApiConfigured(!!config.isConfigured);
+      .then((config: unknown) => {
+        const configured = !!(config && typeof config === 'object' && 'isConfigured' in config && config.isConfigured);
+        setIsOrdersApiConfigured(configured);
       })
       .catch(err => {
         console.warn('[GLOBABOX CONFIG] Failed to load server config info:', err);
@@ -375,151 +439,52 @@ export default function App() {
       })
       .catch(err => {
         console.warn('[GLOBABOX CATALOG SYNC] Could not load products from API, staying with initial client fallback:', err);
-      });
+      })
+      .finally(() => setProductsLoaded(true));
   }, []);
 
   // Update dynamic clean URL route params without full page reload
   useEffect(() => {
-    const searchParams = new URLSearchParams();
+    if (!initialLinkReady) return;
+    const searchParams = new URLSearchParams(window.location.search);
+    searchParams.delete('category');
+    searchParams.delete('subcategory');
+    searchParams.delete('product');
+    searchParams.delete('variant');
+    searchParams.delete('color');
     if (selectedProduct) {
       searchParams.set('product', selectedProduct.id);
+      if (choice.variantId) searchParams.set('variant', choice.variantId);
+      else if (choice.colorId) searchParams.set('color', choice.colorId);
     } else if (selectedCategory) {
       searchParams.set('category', selectedCategory);
+      if (selectedSubcategory) searchParams.set('subcategory', selectedSubcategory);
     }
     
     const query = searchParams.toString();
     const newRelativePathQuery = window.location.pathname + (query ? `?${query}` : '');
     window.history.replaceState(null, '', newRelativePathQuery);
-  }, [selectedProduct, selectedCategory]);
+  }, [selectedProduct, choice, selectedCategory, selectedSubcategory, initialLinkReady]);
 
-  // Log search input changes
+  // Keep full policy pages shareable and responsive to browser back/forward.
   useEffect(() => {
-    console.log(`[SEARCH INPUT] value changed: "${searchTerm}"`);
-  }, [searchTerm]);
-
-  // Handle SEO metadata (Dynamic Titles and Custom Meta descriptions per category/product)
-  useEffect(() => {
-    const categoryMetaDescriptions: Record<string, Record<Language, string>> = {
-      camping: {
-        fr: "Equipements de camping Globabox Maroc. Tentes, sacs d'expédition et matériel de bivouac professionnel au Maroc. Commandez maintenant avec paiement à la livraison.",
-        ar: "مستلزمات التخييم من جلوبابوكس المغرب. خيام، حقائب نوم ومعدات كشتات احترافية بالمغرب مع خدمة الدفع عند الاستلام.",
-        en: "Outdoor camping gear by Globabox Morocco. Best quality tents, sleeping bags, and survival backpacks in Morocco. Order with Cash on Delivery."
-      },
-      tentes: {
-        fr: "Tentes imperméables haut de gamme chez Globabox Maroc. Idéal pour le camping de groupe, la randonnée en dôme et les bivouacs extrêmes.",
-        ar: "أفضل خامات الخيام المقاومة للمطر والرياح بالمغرب من جلوبابوكس. مخصصة للتخييم العائلي والرحلات الطويلة.",
-        en: "Premium waterproof tents at Globabox Morocco. Perfect for group camping, dome treks, and extreme night bivouacs."
-      },
-      sacs_de_couchage: {
-        fr: "Sacs de couchage et matelas de bivouac pour des nuits au chaud de -5°C à 15°C. Produits de confiance chez Globabox Maroc.",
-        ar: "أكياس نوم دافئة ومقاومة للبرد القارس من جلوبابوكس المغرب. استمتع بنوم مريح في الهواء الطلق.",
-        en: "Keep warm with sleeping bags and camping mats, rated for -5°C to 15°C from Globabox Morocco."
-      },
-      casquettes: {
-        fr: "Sélection de casquettes robustes anti-UV de style tactique ou décontracté chez Globabox Maroc. Livraison express.",
-        ar: "تشكيلة قبعات متينة واقية من الشمس وأنيقة من جلوبابوكس المغرب. شحن وتوصيل سريع وعاجل.",
-        en: "Shop high durability anti-UV sun caps and tactical headwear at Globabox Morocco."
-      },
-      chaussures: {
-        fr: "Chaussures de randonnée antidérapantes, étanches et robustes pour tous vos treks. Par Globabox Maroc.",
-        ar: "أحذية تسلق ومشي جبلية مانعة للانزلاق ومقاومة للماء من جلوبابوكس المغرب.",
-        en: "Waterproof, slip-resistant trail hiking shoes for secure grip. Curated by Globabox Morocco."
-      },
-      rechauds: {
-        fr: "Réchauds à gaz compacts, vaisselle de camping et ustensiles de cuisine d'extérieur chez Globabox.",
-        ar: "مواقد غاز محمولة وأواني طبخ ذكية للتخييم والرحلات من جلوبابوكس المغرب.",
-        en: "Compact camping stoves, portable gas cookers, and thermal outdoor cookware by Globabox."
-      },
-      tables_chaises: {
-        fr: "Tables pliantes et chaises de camping ultra-légères en aluminium. Robustesse garantie chez Globabox Maroc.",
-        ar: "طاولات قابلة للطي وكراسي تخييم خفيفة ومريحة من الألمنيوم من جلوبابوكس.",
-        en: "Heavy-duty aluminum folding tables and lightweight camping chairs by Globabox Morocco."
-      },
-      chasse: {
-        fr: "Matériel professionnel de chasse et d'observation de la nature au Maroc chez Globabox. Jumelles, sacs de camouflage.",
-        ar: "معدات صيد بري احترافية وأدوات مراقبة الطبيعة بالمغرب. مناظير وألبسة تمويه من جلوبابوكس.",
-        en: "Professional hunting accessories, waterproof binoculars, and camouflage items by Globabox Morocco."
-      },
-      peche: {
-        fr: "Equipement de pêche de précision au Maroc chez Globabox. Cannes, moulinets et appâts certifiés.",
-        ar: "لوازم صيد سمك دقيقة وعالية الجود بالمغرب من جلوبابوكس. قصبات ومحركات صيد معتمدة.",
-        en: "High precision fishing gear in Morocco by Globabox. Rods, reels, and premium lures."
-      },
-      accessoires: {
-        fr: "Accessoires indispensables d'outdoor, lampes torches solaires et outils multifonctions par Globabox Maroc.",
-        ar: "أكسسوارات رحلات يعتمد عليها، مصابيح طاقة شمسية ومعدات حتمية متنوعة من جلوبابوكس.",
-        en: "Essential multipurpose survival tools, compasses, and solar LED torches from Globabox Morocco."
-      },
-      maison: {
-        fr: "Ameublement et luminaires d'extérieur pour équiper votre jardin ou votre terrasse au Maroc, par Globabox.",
-        ar: "أثاث خارجي مريح وإضاءات مميزة للحديقة والشرفات بالمغرب من جلوبابوكس.",
-        en: "Comfortable outdoor furniture, hammocks, and decor lights for your house terrace by Globabox."
-      },
-      sport_loisirs: {
-        fr: "Equipement sportif, fitness d'extérieur et loisirs de plein air de qualité supérieure chez Globabox Maroc.",
-        ar: "أجهزة رياضية وترفيهية وأدوات كشتة للأنشطة البدنية المفتوحة بالمغرب من جلوبابوكس.",
-        en: "Premium active outdoor fitness sports gear and health leisure accessories by Globabox Morocco."
-      }
+    const syncLocation = () => {
+      const query = new URLSearchParams(window.location.search);
+      setInfoPage(query.get('page'));
+      setSelectedCategory(query.get('category') || '');
+      setSelectedSubcategory(query.get('subcategory') || '');
     };
+    window.addEventListener('popstate', syncLocation);
+    return () => window.removeEventListener('popstate', syncLocation);
+  }, []);
 
-    let titleText = language === "ar" 
-      ? "جلوبابوكس | متجر مستلزمات التخييم، الكشتات والأنشطة الخارجية بالمغرب" 
-      : "Globabox | Boutique Matériel Camping, Bivouac & Outdoor Maroc";
-    
-    let metaDesc = language === "ar"
-      ? "جلوبابوكس هي الماركة المفضلة لمعدات المغامرات والتخييم، الصيد والرحلات بالمغرب. توصيل مجاني ودفع كاش آمن عند الاستلام."
-      : "Globabox est la marque d'équipement d'extérieur préférée au Maroc pour le camping, la randonnée, la pêche et la chasse. Livraison gratuite et paiement de confiance à la livraison.";
 
-    if (selectedProduct) {
-      if (selectedProduct.id === "tente-dome-camping-2-3-personnes") {
-        titleText = "Tente Dôme Camping 2-3 Personnes | Globabox Maroc";
-        metaDesc = "Commandez la tente dôme camping 2-3 personnes chez Globabox Maroc. Montage rapide, design pratique, idéale pour camping, pêche et voyage. Prix 400 DH au lieu de 499 DH avec paiement à la livraison.";
-      } else {
-        const prodName = selectedProduct.name[language] || selectedProduct.name['fr'];
-        titleText = `${prodName} | ${language === "ar" ? "جلوبابوكس المغرب" : "Globabox Maroc"}`;
-        
-        const prodDesc = selectedProduct.description[language] || selectedProduct.description['fr'];
-        metaDesc = language === "ar"
-          ? `${prodDesc.substring(0, 150)}... اطلب الآن على جلوبابوكس مع الدفع الآمن عند الاستلام وتأكيد فوري لطلبيتك.`
-          : `${prodDesc.substring(0, 150)}... Commandez sur Globabox avec paiement à la livraison sécurisé et confirmation instantanée.`;
-      }
-    } else if (selectedCategory) {
-      const categoryTranslations: Record<string, string> = {
-        camping: language === "ar" ? "التخييم وباقاته" : language === "en" ? "Camping Essentials" : "Matériel de Camping",
-        tentes: language === "ar" ? "الخيام المبرومة" : language === "en" ? "Professional Tents" : "Tentes & Abris",
-        sacs_de_couchage: language === "ar" ? "أكياس نوم السفر" : language === "en" ? "Thermal Sleeping Bags" : "Sacs de Couchage",
-        casquettes: language === "ar" ? "قبعات رياضية" : language === "en" ? "Outdoor Headwear" : "Casquettes & Chapeaux",
-        chaussures: language === "ar" ? "أحذية الرحلات" : language === "en" ? "Trekking Shoes" : "Chaussures Outdoors",
-        rechauds: language === "ar" ? "مواقد غاز السفر" : language === "en" ? "Camping Stoves" : "Réchauds & Cuisine d'extérieur",
-        tables_chaises: language === "ar" ? "طاولات سفر مريحة" : language === "en" ? "Folding Furniture" : "Tables & Chaises de bivouac",
-        chasse: language === "ar" ? "لوازم صيد بري" : language === "en" ? "Tactical Hunting" : "Chasse & Observation",
-        peche: language === "ar" ? "لوازم صيد بحري" : language === "en" ? "Fishing Tackle" : "Equipement de Pêche",
-        accessoires: language === "ar" ? "أكسسوارات الكشتة" : language === "en" ? "Survival Accessories" : "Accessoires de Survie",
-        maison: language === "ar" ? "المستلزمات المنزلية" : language === "en" ? "Home Terrace Outdoor" : "Maison & Jardin",
-        sport_loisirs: language === "ar" ? "الرياضات المتنوعة" : language === "en" ? "Active Leisure" : "Sport & Loisirs"
-      };
-      
-      const catFriendlyName = categoryTranslations[selectedCategory] || selectedCategory;
-      titleText = `${catFriendlyName} | ${language === "ar" ? "جلوبابوكس المغرب" : "Globabox Maroc"}`;
-      
-      const catMeta = categoryMetaDescriptions[selectedCategory];
-      if (catMeta && catMeta[language]) {
-        metaDesc = catMeta[language];
-      }
-    }
-
-    // Set page title
-    document.title = titleText;
-
-    // Set page meta description
-    let metaDescriptionEl = document.head.querySelector('meta[name="description"]');
-    if (!metaDescriptionEl) {
-      metaDescriptionEl = document.createElement('meta');
-      metaDescriptionEl.setAttribute('name', 'description');
-      document.head.appendChild(metaDescriptionEl);
-    }
-    metaDescriptionEl.setAttribute('content', metaDesc);
-  }, [selectedProduct, selectedCategory, language]);
+  // SEO metadata per page (title, description, canonical, Open Graph, product structured data) from real catalogue data.
+  useEffect(() => {
+    const dep = STORE_DEPARTMENTS.find(d => d.id === (selectedProduct?.category || selectedCategory));
+    const categoryName = dep ? departmentLabel(dep.id, undefined, language) : undefined;
+    applyPageMeta(buildPageMeta({ language, product: selectedProduct, variantId: choice.variantId, category: selectedCategory || undefined, categoryName }), language);
+  }, [selectedProduct, choice.variantId, selectedCategory, language]);
 
   const handleScrollToCatalog = () => {
     catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -538,41 +503,44 @@ export default function App() {
   const isRtl = language === "ar";
 
   // Cart actions
-  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => {
-      const exists = prev.find((item) => item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor);
-      if (exists) {
-        return prev.map((item) =>
-          item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        );
-      }
-      return [...prev, { product, quantity, selectedSize, selectedColor }];
-    });
-    
+  /**
+   * Ligne de panier prête à commander. Pour un produit à variantes, l'option exacte est obligatoire :
+   * sans choix clair (ex. pointure manquante), la fiche s'ouvre au lieu de deviner.
+   */
+  const toCartLine = (product: any, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string): CartItem | null => {
+    const source = products.find(p => p.id === product.id) || product, pv = variantsOf(source);
+    if (!pv) return { product, quantity, selectedSize, selectedColor };
+    const variant = variantById(pv, variantId) || resolveByLabels(pv, selectedColor, selectedSize);
+    if (!variant?.available) {
+      const color = selectedColor && pv.axes.find(a => a.attr === 'couleur')?.values.find(v => [v.label.fr, v.label.ar, v.label.en].includes(selectedColor))?.id;
+      openProduct(source, { variantId: variant?.id, colorId: color || undefined });
+      return null;
+    }
+    const { variants: _heavy, ...seen } = productForVariant(source as Product, variant.id);
+    return { product: seen as Product, quantity: Math.min(quantity, variant.maxQty), selectedSize: sizeLabelOf(seen.variantOptions), selectedColor: colorLabelOf(seen.variantOptions), variantId: variant.id };
+  };
+  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    const line = toCartLine(product, quantity, selectedSize, selectedColor, variantId);
+    if (!line) return;
+    setCart((prev) => prev.some(item => lineKey(item) === lineKey(line))
+      ? prev.map(item => lineKey(item) === lineKey(line) ? { ...item, ...line, quantity: Math.min(maxQtyOf(line), item.quantity + line.quantity) } : item)
+      : [...prev, line]);
+
     // Trigger marketing and analytics pixel
-    triggerAddToCart({
-      id: product.id,
-      name: product.name[language] || product.name['fr'],
-      price: product.price,
-      category: product.category
-    }, quantity);
+    triggerAddToCart(trackedOf(line.product), line.quantity);
 
     // Trigger small notifier / or open drawer
     setIsCartOpen(true);
   };
 
-  const handleRemoveFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  const isLine = (item: CartItem, productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) =>
+    item.product.id === productId && (variantId ? item.variantId === variantId : item.selectedSize === selectedSize && item.selectedColor === selectedColor);
+  const handleRemoveFromCart = (productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    setCart((prev) => prev.filter((item) => !isLine(item, productId, selectedSize, selectedColor, variantId)));
   };
 
-  const handleUpdateQuantity = (productId: string, quantity: number) => {
-    setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
-      )
-    );
+  const handleUpdateQuantity = (productId: string, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    setCart((prev) => prev.map((item) => isLine(item, productId, selectedSize, selectedColor, variantId) ? { ...item, quantity: Math.min(quantity, maxQtyOf(item)) } : item));
   };
 
   const handleClearCart = () => {
@@ -580,22 +548,51 @@ export default function App() {
   };
 
   // Instant Order Drawer Direct shortcut: Adds item to cart & instantly opens checkout drawer
-  const handleInstantCheckout = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => {
-      // Clear or preserve other items? Let's preserve but ensure this item exists in the cart with requested quantity
-      const otherItems = prev.filter((item) => !(item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor));
-      return [...otherItems, { product, quantity, selectedSize, selectedColor }];
-    });
+  const handleInstantCheckout = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    const line = toCartLine(product, quantity, selectedSize, selectedColor, variantId);
+    if (!line) return;
+    // Other items stay in the cart; this one is set to the requested quantity.
+    setCart((prev) => [...prev.filter((item) => lineKey(item) !== lineKey(line)), line]);
 
     // Trigger marketing and analytics pixel
-    triggerAddToCart({
-      id: product.id,
-      name: product.name[language] || product.name['fr'],
-      price: product.price,
-      category: product.category
-    }, quantity);
+    triggerAddToCart(trackedOf(line.product), line.quantity);
 
     setIsCartOpen(true);
+  };
+
+  // GLOBA AI navigation: allowlisted targets only, executed with the store's own state setters.
+  const handleAssistantNavigate = (action: NavAction) => {
+    const resetListing = () => {
+      setInfoPage(null); setShowWishlist(false); setSelectedProduct(null);
+      setSelectedSubcategory(''); setSearchTerm(''); setFilterType('all'); setMinPrice(''); setMaxPrice(''); setFilters(emptyFilters());
+    };
+    const toCatalog = () => window.requestAnimationFrame(() => window.requestAnimationFrame(handleScrollToCatalog));
+    switch (action.target) {
+      case 'home':
+        resetListing(); setSelectedCategory(''); window.history.pushState(null, '', '/');
+        window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+      case 'category':
+        if (!action.categoryId || !categories.some(c => c.id === action.categoryId) && !isPublicStoreCategory(action.categoryId)) break;
+        resetListing(); setSelectedCategory(action.categoryId);
+        if (typeof action.minPrice === 'number') setMinPrice(action.minPrice);
+        if (typeof action.maxPrice === 'number') setMaxPrice(action.maxPrice);
+        toCatalog(); break;
+      case 'catalog':
+        resetListing(); setSelectedCategory('');
+        if (typeof action.minPrice === 'number') setMinPrice(action.minPrice);
+        if (typeof action.maxPrice === 'number') setMaxPrice(action.maxPrice);
+        toCatalog(); break;
+      case 'new':
+        resetListing(); setSelectedCategory(''); setFilterType('newarrivals'); toCatalog(); break;
+      case 'cart':
+      case 'checkout':
+        setSelectedProduct(null); setIsCartOpen(true); break;
+      case 'tracking':
+        setSelectedProduct(null); setIsTrackingOpen(true); break;
+      case 'returns':
+        setSelectedProduct(null); setInfoPage('returns'); window.history.pushState(null, '', '?page=returns');
+        window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+    }
   };
 
   // Unified WhatsApp order and lead savior backend proxy
@@ -610,13 +607,8 @@ export default function App() {
     customMessage?: string;
     source?: string;
   } = {}) => {
-    // Fallback if empty (generic lead)
-    const activeItems: CartItem[] = items.length > 0 
-      ? items 
-      : [{ 
-          product: (products[0] || PRODUCTS[0]) as Product, 
-          quantity: 1 
-        }];
+    // An empty WhatsApp enquiry is support, not a fabricated product order.
+    const activeItems: CartItem[] = items;
 
     const finalForm: CheckoutForm = {
       fullName: form?.fullName?.trim() || "WhatsApp Customer",
@@ -634,18 +626,15 @@ export default function App() {
 
     // Generate WhatsApp pre-filled text
     let whatsappMessage = customMessage || "";
+    if (!whatsappMessage && activeItems.length === 0) {
+      whatsappMessage = language === 'ar'
+        ? 'سلام جلوبابوكس، بغيت نستفسر على المنتجات المتوفرة والتوصيل.'
+        : language === 'en'
+        ? 'Hello GLOBABOX, I would like information about your available products and delivery.'
+        : 'Bonjour GLOBABOX, je souhaite des informations sur vos produits disponibles et la livraison.';
+    }
     if (!whatsappMessage) {
-      const productBlocks = activeItems.map((it, idx) => {
-        let name = it.product.name[language] || it.product.name['fr'];
-        if (it.selectedSize || it.selectedColor) {
-          const parts = [];
-          if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-          if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-          name += ` (${parts.join(', ')})`;
-        }
-        const productTotal = it.product.price * it.quantity;
-        return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
-      }).join('\n\n');
+      const productBlocks = activeItems.map((it, idx) => whatsappLine(it, idx, language)).join('\n\n');
 
       whatsappMessage = `Bonjour Globabox, je souhaite confirmer ma commande.
 
@@ -673,63 +662,13 @@ Paiement à la livraison
 Merci de confirmer la disponibilité et la livraison.`;
     }
 
-    // Create real Order object
-    const newOrder: Order = {
-      id: `ORD-WA-${Date.now()}`,
-      reference: `GB-WA-${Math.floor(100000 + Math.random() * 900000)}`,
-      fullName: finalForm.fullName,
-      phoneNumber: finalForm.phoneNumber,
-      city: finalForm.city,
-      deliveryAddress: finalForm.deliveryAddress,
-      notes: finalForm.notes || "",
-      items: activeItems.map((it) => ({
-        productName: it.product.name[language] || it.product.name['fr'],
-        productId: it.product.id,
-        price: it.product.price,
-        quantity: it.quantity,
-        image: it.product.image,
-        selectedSize: it.selectedSize,
-        selectedColor: it.selectedColor
-      })),
-      total: totalVal,
-      subtotal: subtotalVal,
-      shippingCost: shippingCostVal,
-      finalTotal: totalVal,
-      freeShipping: isFree,
-      date: new Date().toLocaleDateString('fr-FR', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      } as any),
-      status: 'pending',
-      paymentMethod: 'Cash on delivery',
-      whatsappMessage: whatsappMessage,
-      source: 'whatsapp',
-      syncStatus: 'not-configured'
-    };
-
-    // Save locally
-    const initialOrdersList = [newOrder, ...orders];
-    setOrders(initialOrdersList);
-    localStorage.setItem('globabox_orders', JSON.stringify(initialOrdersList));
-
-    // Redirect to whatsapp
-    const encodedMessage = encodeURIComponent(whatsappMessage);
-    const whatsappLink = `https://api.whatsapp.com/send?phone=+${WHATSAPP_NUMBER}&text=${encodedMessage}`;
-    window.open(whatsappLink, '_blank');
-
-    // Sync to backend sheets
-    try {
-      await saveOrderToBackend(newOrder);
-    } catch (err) {
-      console.warn("WhatsApp order sync failed:", err);
-    }
+    // WhatsApp button is a lead, not a confirmed order.
+    // Do not manufacture customer records or save private details to localStorage.
+    window.open(buildWhatsAppUrl(whatsappMessage), '_blank', 'noopener,noreferrer');
   };
 
   const handleOrderSuccess = async (successData: any) => {
-    console.log("[ORDER SUBMIT] form valid");
+
 
     // Generate pre-filled WhatsApp text blocks
     const subtotalVal = successData.subtotal !== undefined ? successData.subtotal : successData.total;
@@ -737,17 +676,7 @@ Merci de confirmer la disponibilité et la livraison.`;
     const totalVal = successData.total;
     const isFree = successData.freeShipping !== undefined ? successData.freeShipping : true;
 
-    const productBlocks = successData.items.map((it: any, idx: number) => {
-      let name = it.product.name[language] || it.product.name['fr'];
-      if (it.selectedSize || it.selectedColor) {
-        const parts = [];
-        if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-        if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-        name += ` (${parts.join(', ')})`;
-      }
-      const productTotal = it.product.price * it.quantity;
-      return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
-    }).join('\n\n');
+    const productBlocks = successData.items.map((it: CartItem, idx: number) => whatsappLine(it, idx, language)).join('\n\n');
 
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
 
@@ -792,7 +721,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         quantity: it.quantity,
         image: it.product.image,
         selectedSize: it.selectedSize,
-        selectedColor: it.selectedColor
+        selectedColor: it.selectedColor,
+        ...(it.variantId ? { variantId: it.variantId, sku: it.product.sku } : {})
       })),
       total: totalVal,
       subtotal: subtotalVal,
@@ -813,79 +743,84 @@ Merci de confirmer la disponibilité et la livraison.`;
       syncStatus: 'not-configured'
     };
 
-    console.log("[ORDER CREATE] order object created");
 
-    // Save locally first to ensure a reliable contingency backup is immediately captured
-    const initialOrdersList = [newOrder, ...orders];
-    setOrders(initialOrdersList);
-    localStorage.setItem('globabox_orders', JSON.stringify(initialOrdersList));
-    console.log("[ORDER LOCAL] saved to localStorage");
+    // Do not show a success screen or clear the cart until the database confirms the write.
+    const persisted = await saveOrderToBackend(newOrder, language);
+    if (!persisted.success) {
+      // Stock ou prix modifié entre-temps : relire le catalogue pour que le client voie la situation réelle.
+      if (persisted.refresh) {
+        const fresh = await fetch('/api/products').then(r => r.ok ? r.json() : null).catch(() => null);
+        if (Array.isArray(fresh)) { setProducts(fresh); setCart(prev => prev.map(line => refreshLine(line, fresh))); }
+      }
+      throw new Error(persisted.error || 'Commande non enregistrée. Veuillez réessayer.');
+    }
 
+    const confirmedOrder = persisted.savedOrder!;
+    // Use the server-generated order ID, reference, item prices and delivery total.
+    const confirmedSuccessData = {
+      ...successData,
+      reference: confirmedOrder.reference,
+      subtotal: confirmedOrder.subtotal,
+      shippingCost: confirmedOrder.shippingCost,
+      total: confirmedOrder.total,
+      freeShipping: confirmedOrder.freeShipping
+    };
+    // The order lives in D1; admin fetches it only after authentication.
     // Clear the cart only after building/local saving of order object is completed
     setCart([]);
 
-    // Open Success Modal Immediately & Store globally in session storage
-    sessionStorage.setItem('globabox_last_success_order', JSON.stringify(successData));
-    setOrderSuccessData(successData);
+    // The server confirmed persistence; now show success and store a local cache
+    sessionStorage.setItem('globabox_last_success_order', JSON.stringify(confirmedSuccessData));
+    // Keep a copy on the customer's device so they can find and track it later ("Mes commandes").
+    saveMyOrder({
+      reference: confirmedOrder.reference,
+      date: confirmedOrder.createdAt || confirmedOrder.date || new Date().toISOString(),
+      phone: successData.form.phoneNumber || '',
+      total: Number(confirmedOrder.total) || 0,
+      shippingCost: Number(confirmedOrder.shippingCost) || 0,
+      items: (confirmedOrder.items || []).map((it: any, i: number) => {
+        const local = successData.items?.[i];
+        return {
+          name: it.productName || local?.product?.name?.fr || '',
+          image: it.image || local?.product?.image || '',
+          quantity: Number(it.quantity) || 1,
+          price: Number(it.price) || 0,
+          size: it.selectedSize || local?.selectedSize,
+          color: it.selectedColor || local?.selectedColor
+        };
+      })
+    });
+    setOrderSuccessData(confirmedSuccessData);
     setIsSuccessModalOpen(true);
     setIsCartOpen(false);
-    console.log("[ORDER UI] success modal opened");
+
 
     // Trigger purchase events (lead and completed purchase tracking)
     triggerPurchase(
-      newOrder.reference, 
-      successData.items.map((it: any) => ({
-        id: it.product.id,
-        name: it.product.name[language] || it.product.name['fr'],
-        price: it.product.price,
+      confirmedOrder.reference, 
+      confirmedOrder.items.map((it: any) => ({
+        id: it.variantId || it.productId,
+        name: it.productName,
+        price: it.price,
         quantity: it.quantity
       })), 
-      successData.total
+      confirmedOrder.total
     );
 
-    // Sync to Google Sheets in the background after local success
-    // Asynchronous background job (IIFE)
-    (async () => {
-      console.log("[ORDER SHEETS] sync started");
-      try {
-        const syncResult = await saveOrderToBackend(newOrder);
-        if (syncResult && syncResult.success) {
-          console.log("[ORDER SHEETS] sync success");
-          const finalOrder = { ...newOrder, syncStatus: 'synced' as const };
-          setOrders((prevOrders) => {
-            const updated = prevOrders.map(o => o.id === newOrder.id ? finalOrder : o);
-            localStorage.setItem('globabox_orders', JSON.stringify(updated));
-            return updated;
-          });
-        } else {
-          console.warn("[ORDER SHEETS] sync failed", syncResult?.error);
-          const failedOrder = { ...newOrder, syncStatus: 'failed' as const };
-          setOrders((prevOrders) => {
-            const updated = prevOrders.map(o => o.id === newOrder.id ? failedOrder : o);
-            localStorage.setItem('globabox_orders', JSON.stringify(updated));
-            return updated;
-          });
-        }
-      } catch (err) {
-        console.error("[ORDER SHEETS] sync failed", err);
-        const failedOrder = { ...newOrder, syncStatus: 'failed' as const };
-        setOrders((prevOrders) => {
-          const updated = prevOrders.map(o => o.id === newOrder.id ? failedOrder : o);
-          localStorage.setItem('globabox_orders', JSON.stringify(updated));
-          return updated;
-        });
-      }
-    })();
+
   };
 
   // Step-by-step filter operations
-  const activeProducts = products.filter(p => p.isActive !== false && p.isActive !== 'FALSE');
-  const afterCategory = selectedCategory 
-    ? activeProducts.filter(p => p.category === selectedCategory) 
+  const activeProducts = products.filter(p => p.isActive !== false && p.isActive !== 'FALSE' && isPublicStoreCategory(p.category));
+  const afterCategory = showWishlist
+    ? activeProducts.filter(p => wishlist.ids.includes(p.id))
+    : selectedCategory
+    ? activeProducts.filter(p => matchesStoreDepartment(p, selectedCategory))
     : activeProducts;
 
   // Apply search and sorting
   const filteredProducts = afterCategory.filter((product) => {
+    if (selectedCategory && selectedSubcategory && !matchesSubcategory(product,selectedSubcategory)) return false;
     // 2. Search term match
     if (searchTerm.trim() !== '') {
       const normProductText = normalizeText(getSearchableText(product, categories));
@@ -913,13 +848,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         return false;
       }
     }
-    // 4. Price range filters
-    if (minPrice !== '' && product.price < Number(minPrice)) {
-      return false;
-    }
-    if (maxPrice !== '' && product.price > Number(maxPrice)) {
-      return false;
-    }
+    // 4. Couleur, taille, prix, stock et attributs : évalués ensemble sur une même variante
+    if (!matchProduct(product, filters, minPrice, maxPrice)) return false;
 
     return true;
   }).sort((a, b) => {
@@ -938,6 +868,19 @@ Merci de confirmer la disponibilité et la livraison.`;
     return b.id.localeCompare(a.id);
   });
 
+  // Avant les filtres du panneau : sert à proposer uniquement les valeurs réellement présentes dans la liste.
+  const facetProducts = afterCategory.filter(p => !(selectedCategory && selectedSubcategory && !matchesSubcategory(p, selectedSubcategory)));
+  const filteringColor = filters.colors.length > 0 || filters.sizes.length > 0 || filters.shoes.length > 0 || filters.promo;
+  /** Cartes d'une liste : une par produit, ou une par couleur si l'administrateur l'a choisi (toujours le même produit parent). */
+  const renderCards = (list: Product[], limit?: number) => expandCards(list)
+    .map(card => ({ card, colorIds: filteringColor ? matchProduct(card, filters, minPrice, maxPrice)?.colorIds || [] : [] }))
+    .filter(({ card, colorIds }) => !card.cardColor || !colorIds.length || colorIds.includes(card.cardColor))
+    .slice(0, limit)
+    .map(({ card, colorIds }) => (
+      <ProductCard key={card.id + (card.cardColor || '')} product={card} preferredColor={colorIds[0]} language={language} onViewDetails={openProduct} isFavorite={wishlist.has(card.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
+        onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
+    ));
+
   // Log search results in development
   if (process.env.NODE_ENV !== 'production' || (import.meta as any).env.DEV) {
     console.log(`[SEARCH FILTER] query: "${searchTerm}"`);
@@ -948,13 +891,43 @@ Merci de confirmer la disponibilité et la livraison.`;
   }
 
   const totalCartItems = cart.reduce((acc, item) => acc + item.quantity, 0);
+  const isHome = !selectedCategory && !searchTerm && !showWishlist;
+  // Sections marked .gb-reveal glide in softly the first time they enter the screen.
+  useEffect(()=>{
+    if(typeof IntersectionObserver==='undefined')return;
+    const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('is-visible');io.unobserve(e.target);}});},{rootMargin:'0px 0px -8% 0px'});
+    const scan=()=>document.querySelectorAll('.gb-reveal:not(.is-visible)').forEach(el=>io.observe(el));
+    scan();
+    const mo=new MutationObserver(scan);
+    mo.observe(document.body,{childList:true,subtree:true});
+    return()=>{io.disconnect();mo.disconnect();};
+  },[]);
+  useEffect(()=>{
+    if(typeof window==='undefined'||!window.matchMedia?.('(hover: hover)').matches)return;
+    const move=(e:PointerEvent)=>{
+      const el=(e.target as HTMLElement|null)?.closest?.('.gb-tilt') as HTMLElement|null;
+      if(!el)return;
+      const r=el.getBoundingClientRect();
+      const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+      el.style.setProperty('--gb-ry',(x*14).toFixed(2)+'deg');
+      el.style.setProperty('--gb-rx',(-y*14).toFixed(2)+'deg');
+    };
+    const out=(e:PointerEvent)=>{
+      const el=(e.target as HTMLElement|null)?.closest?.('.gb-tilt') as HTMLElement|null;
+      if(el&&!el.contains(e.relatedTarget as Node)){el.style.setProperty('--gb-ry','0deg');el.style.setProperty('--gb-rx','0deg');}
+    };
+    document.addEventListener('pointermove',move,{passive:true});
+    document.addEventListener('pointerout',out,{passive:true});
+    return()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerout',out);};
+  },[]);
   
-  const activeCategoryObj = categories.find(cat => cat.id === selectedCategory);
-  const categoryName = activeCategoryObj ? (activeCategoryObj.name[language] || activeCategoryObj.name['fr']) : '';
+  const activeCategoryObj = STORE_DEPARTMENTS.find(cat => cat.id === selectedCategory) || categories.find(cat => cat.id === selectedCategory);
+  const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
+  const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? departmentLabel(selectedCategory, categories.find(cat => cat.id === selectedCategory)?.name, language) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
 
   return (
     <div 
-      className="min-h-screen bg-slate-50 text-slate-900 selection:bg-orange-500 selection:text-white transition-colors duration-300 pb-20 md:pb-0"
+      className="min-h-screen bg-white text-[#59483B] selection:bg-[#f4dfc9] selection:text-[#59483B]"
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
     >
       {/* 1. Header */}
@@ -969,567 +942,114 @@ Merci de confirmer la disponibilité et la livraison.`;
         setIsCartOpen={setIsCartOpen}
         categories={categories}
         onOpenTracking={() => setIsTrackingOpen(true)}
+        social={storefront.social}
+        wishlistCount={wishlist.ids.length}
+        onOpenWishlist={() => { setInfoPage(null); setSelectedCategory(''); setSelectedSubcategory(''); setSearchTerm(''); setShowWishlist(true); window.requestAnimationFrame(handleScrollToCatalog); }}
       />
 
-      {/* Spacing Offset for Fixed Header */}
-      <div className="h-[145px] md:h-[115px]"></div>
-
-      {/* 2. Hero Section */}
-      {!selectedCategory && !searchTerm && (
-        <Hero 
-          language={language} 
-          onExploreClick={handleScrollToCatalog} 
-          onWhatsAppOrder={handleWhatsAppOrderSubmit}
-        />
-      )}
-
-      {/* 3. Category Grid Selector */}
-      <CategoryGrid
-        language={language}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={(cat) => {
-          setSelectedCategory(cat);
-          handleScrollToCatalog();
-        }}
-        categories={categories}
-      />
-
-      {/* 3.05 Delivery Info & Reassurance Banner */}
-      <DeliveryBanner language={language} />
-
-      {/* 3.08 Active Flash Discounts/Hot Deals ("Offres du moment") */}
-      {!selectedCategory && !searchTerm && (
-        <PromoOffersSection
-          language={language}
-          products={products}
-          onViewDetails={(prod) => setSelectedProduct(prod)}
-          onAddToCart={(prod) => handleAddToCart(prod, 1)}
-          onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-        />
-      )}
-
-      {/* Special Camping Offer spotlight ad block for the new Dome Tent */}
-      {!selectedCategory && !searchTerm && (
-        <PromoCampSection
-          language={language}
-          products={products}
-          onViewDetails={(prod) => setSelectedProduct(prod)}
-          onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-          onWhatsAppOrder={handleWhatsAppOrderSubmit}
-        />
-      )}
-
-      {/* 3.1 Best Selling Products Showcase (High converting) */}
-      {!selectedCategory && !searchTerm && (
-        <BestSellersSection
-          language={language}
-          products={products}
-          onViewDetails={(prod) => setSelectedProduct(prod)}
-          onAddToCart={(prod) => handleAddToCart(prod, 1)}
-          onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-          onExploreMore={handleScrollToCatalog}
-        />
-      )}
-
-      {/* 3.15 Economic Combo Packs ("Packs économiques" - High AOV) */}
-      {!selectedCategory && !searchTerm && (
-        <EconomicPacksSection
-          language={language}
-          products={products}
-          onViewDetails={(prod) => setSelectedProduct(prod)}
-          onAddToCart={(prod) => handleAddToCart(prod, 1)}
-          onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-          onExploreMore={handleScrollToCatalog}
-        />
-      )}
-
-      {/* 3.2 New Arrivals Showcase (High converting) */}
-      {!selectedCategory && !searchTerm && (
-        <NewArrivalsSection
-          language={language}
-          products={products}
-          onViewDetails={(prod) => setSelectedProduct(prod)}
-          onAddToCart={(prod) => handleAddToCart(prod, 1)}
-          onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-          onExploreMore={handleScrollToCatalog}
-        />
-      )}
-
-      {/* 3.25 Under 99 DH Impulse Pocket Area ("Moins de 99 DH") */}
-      {!selectedCategory && !searchTerm && (
-        <Under99Section
-          language={language}
-          products={products}
-          onViewDetails={(prod) => setSelectedProduct(prod)}
-          onAddToCart={(prod) => handleAddToCart(prod, 1)}
-          onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-        />
-      )}
-
-      {/* 3.28 Detailed Free Shipping policy layout ("Livraison gratuite") */}
-      <FreeDeliverySection language={language} />
-
-      {/* 3.3 Why Choose Globabox Trust & Reassurance Block */}
-      <WhyChooseGlobabox language={language} />
-
-      {/* 4. Main Catalog Section & Filtering */}
-      <main 
-        ref={catalogRef} 
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 scrolls-offset-padding"
-      >
-        {/* Catalog Header with Tabs & Counter */}
-        <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            {selectedCategory ? (
-              <div>
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
-                  ⛺{" "}
-                  {language === 'ar' 
-                    ? `منتجات فئة: ${categoryName}`
-                    : language === 'en'
-                    ? `Products in category: ${categoryName}`
-                    : `Produits de la catégorie: ${categoryName}`
-                  }
-                </h2>
-                <p className="text-xs md:text-sm text-slate-600 max-w-2xl leading-relaxed mt-1 font-medium">
-                  {language === 'ar'
-                    ? `اكتشف تشكيلتنا من جلوبابوكس لـ ${categoryName} مع توصيل سريع لجميع المدن المغربية والدفع عند الاستلام.`
-                    : language === 'en'
-                    ? `Discover our Globabox selection for ${categoryName} with express shipping across Morocco and safe cash on delivery.`
-                    : `Découvrez notre sélection Globabox pour ${categoryName} avec livraison partout au Maroc et paiement à la livraison.`
-                  }
-                </p>
-                <p className="text-[11px] font-mono text-slate-400 mt-1.5">
-                  ID: {selectedCategory} • {filteredProducts.length} {filteredProducts.length > 1 ? 'produits' : 'produit'}
-                </p>
-              </div>
-            ) : (
-              <div>
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 flex items-center gap-2">
-                  ⛺ {t('allProductsTitle')}
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {filteredProducts.length} {t('cartItemsCount')} {t('allCategoriesLabel').toLowerCase()}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Subtype filters */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-205 shrink-0 self-start">
-            <button
-              onClick={() => setFilterType('all')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                filterType === 'all'
-                  ? 'bg-[#0b1528] text-white shadow-sm'
-                  : 'text-slate-650 hover:text-slate-900'
-              }`}
-            >
-              {t('filterAll')}
-            </button>
-            <button
-              onClick={() => setFilterType('bestsellers')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                filterType === 'bestsellers'
-                  ? 'bg-orange-600 text-white shadow-sm'
-                  : 'text-slate-650 hover:text-slate-900'
-              }`}
-            >
-              <span className="flex items-center gap-1"><Flame size={12} className="shrink-0 text-orange-400" /> <span>{t('filterBestSellers')}</span></span>
-            </button>
-            <button
-              onClick={() => setFilterType('newarrivals')}
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                filterType === 'newarrivals'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-650 hover:text-slate-900'
-              }`}
-            >
-              <span className="flex items-center gap-1"><Star size={12} className="shrink-0 text-amber-300" /> <span>{t('filterNewArrivals')}</span></span>
-            </button>
-          </div>
-        </div>
-
-        {/* Global Catalog Search, Categories & Pricing filter system */}
-        <ProductFilters
-          language={language}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          selectedCategory={selectedCategory}
-          setSelectedCategory={setSelectedCategory}
-          minPrice={minPrice}
-          setMinPrice={setMinPrice}
-          maxPrice={maxPrice}
-          setMaxPrice={setMaxPrice}
-          sortOption={sortOption}
-          setSortOption={setSortOption}
-          productsFoundCount={filteredProducts.length}
-        />
-
-        {/* Debugging Panel for Search */}
-        {searchTerm && (process.env.NODE_ENV !== 'production' || (import.meta as any).env.DEV) && (
-          <div className="mb-6 p-3 bg-amber-50/50 text-amber-900 text-xs rounded-2xl font-mono text-center border border-amber-200/40 shadow-sm flex items-center justify-center gap-1.5 animate-scale-up">
-            <span className="animate-pulse">🔍</span>
-            <span>Recherche : <strong className="text-amber-955">"{searchTerm}"</strong> — Résultats : <strong className="text-[#0b1528] font-sans font-extrabold">{filteredProducts.length}</strong></span>
-          </div>
+      {infoPage ? (
+        <StoreInfoPage language={language} page={infoPage}
+          onSelectPage={(tab)=>{setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'});}}
+          onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
+      ) : (<>
+        {isHome && (
+          <nav className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 pb-4 pt-5 sm:px-6 lg:px-10" aria-label={language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Acheter par catégorie'}>
+            <CategoryMarquee ariaLabel={language==='ar'?'الأقسام':language==='en'?'Categories':'Catégories'}
+              items={HOME_CATEGORY_IDS.filter(id=>categories.find(c=>c.id===id)?.isActive!==false).map(id=>{
+                const live=categories.find(c=>c.id===id);
+                const focus=CATEGORY_IMAGE_FOCUS[id];
+                return {id,label:departmentLabel(id,live?.name,language),image:departmentImage(id,live?.image),position:focus?.position,zoom:focus?.zoom};
+              })}
+              onSelect={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+          </nav>
         )}
 
-        {/* Product Grid */}
-        {filteredProducts.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 shadow-sm px-4">
-            <ShoppingBag className="w-12 h-12 text-slate-400 mx-auto mb-3 animate-pulse" />
-            <p className="text-sm text-slate-700 font-sans leading-relaxed">
-              {selectedCategory ? (
-                language === 'ar'
-                  ? `عذراً، لا توجد منتجات متوفرة في هذه الفئة حالياً.`
-                  : language === 'en'
-                  ? `No products available in this category at the moment.`
-                  : `Aucun produit disponible dans cette catégorie pour le moment.`
-              ) : (
-                t('noProductsFound')
-              )}
-            </p>
-            <button
-              onClick={() => {
-                setSelectedCategory('');
-                setSearchTerm('');
-                setFilterType('all');
-              }}
-              className="mt-6 px-5 py-2.5 bg-[#0b1528] hover:bg-[#1a2d4c] text-white rounded-xl text-xs font-bold transition-all uppercase tracking-wider shadow-sm cursor-pointer"
-            >
-              {language === 'ar' ? 'عرض كل المنتجات' : language === 'en' ? 'Show all products' : 'Toutes les catégories'}
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                language={language}
-                onViewDetails={(prod) => setSelectedProduct(prod)}
-                onAddToCart={(prod) => handleAddToCart(prod, 1)}
-                onInstantOrder={(prod) => handleInstantCheckout(prod, 1)}
-                onWhatsAppOrder={handleWhatsAppOrderSubmit}
-              />
-            ))}
-          </div>
+        {isHome && (
+          <HomeBannerSlider language={language} categories={categories} slides={storefront.slides}
+            onShopAll={handleScrollToCatalog}
+            onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
         )}
 
-        {/* 5. Reassurance Giga Trust Badges */}
-        <TrustBadges language={language} />
-      </main>
+        {isHome && (
+          <Showcase3D language={language}
+            items={HOME_CATEGORY_IDS.filter(id=>categories.find(c=>c.id===id)?.isActive!==false).map(id=>{
+              const fallback=STORE_DEPARTMENTS.find(d=>d.id===id)!;
+              const live=categories.find(c=>c.id===id);
+              const focus=CATEGORY_IMAGE_FOCUS[id];
+              return {id,label:departmentLabel(id,live?.name,language),image:departmentImage(id,live?.image)||fallback.image,position:focus?.position,zoom:focus?.zoom};
+            })}
+            onSelect={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+        )}
 
-      {/* 5.1 Real Moroccan Customer Reviews Section (Social Proof) */}
-      <CustomerReviews language={language} />
-
-      {/* 5.2 Comprehensive Interactive FAQs */}
-      <FAQSection language={language} />
-
-      {/* 5.3 Closing Highly Polished WhatsApp & Direct-Call CTA */}
-      <FinalWhatsAppCTA language={language} onWhatsAppOrder={handleWhatsAppOrderSubmit} />
-
-      {/* 6. Professional High-Converting Footer */}
-      <footer 
-        className="bg-[#0b1528] border-t border-[#1c2e4a] text-slate-300 text-xs py-12 px-6"
-        style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      >
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-600 to-amber-700 flex items-center justify-center text-white shadow-md border border-orange-500/20 relative overflow-hidden">
-                <span className="text-xs font-black font-sans tracking-tight text-white z-10 flex items-center">G<span className="text-amber-300 font-serif font-black">B</span></span>
-                <span className="absolute bottom-0 text-[8px] opacity-40 font-mono text-white/50 select-none z-0">▲</span>
-              </div>
-              <span className="text-base font-black text-white tracking-widest">{t('brandName')}</span>
+        {isHome && activeProducts.some(p=>p.bestSeller) && (
+          <section className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 py-8 lg:py-12" aria-labelledby="best-sellers-title">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="best-sellers-title" className="gb-fashion-section-title text-2xl text-[#59483B] sm:text-3xl">{language==='ar'?'الأكثر مبيعاً':language==='en'?'Best sellers':'Meilleures ventes'}</h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
-            <p className="leading-relaxed text-xs text-slate-400 mb-4">
-              {t('footerAbout')}
-            </p>
-            <div className="pt-1">
-              <a 
-                href="https://www.globabox.com" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className="text-orange-500 hover:text-orange-400 font-mono font-bold text-xs tracking-wider transition-colors inline-flex items-center gap-1.5"
-              >
-                🌐 www.globabox.com
-              </a>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              {renderCards(activeProducts.filter(p=>p.bestSeller),8)}
             </div>
-          </div>
+          </section>
+        )}
 
-          <div>
-            <span className="text-white font-bold text-xs uppercase tracking-widest block mb-4">{t('footerQuickLinks')}</span>
-            <ul className="space-y-2.5 text-xs">
-              <li>
-                <button 
-                  onClick={() => { setSelectedCategory(''); setSearchTerm(''); }} 
-                  className="hover:text-amber-400 hover:underline transition-colors block text-left flex items-center gap-1.5"
-                >
-                  <Home size={14} className="text-orange-550 shrink-0" />
-                  <span>{language === "ar" ? "الرئيسية" : "Accueil"}</span>
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={handleScrollToCatalog} 
-                  className="hover:text-amber-400 hover:underline transition-colors block text-left flex items-center gap-1.5"
-                >
-                  <ShoppingBag size={14} className="text-orange-550 shrink-0" />
-                  <span>{language === "ar" ? "متجر المستلزمات" : "Découvrir la boutique"}</span>
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => { setLegalActiveTab('about'); setIsLegalModalOpen(true); }} 
-                  className="hover:text-amber-400 hover:underline transition-colors block text-left flex items-center gap-1.5"
-                >
-                  <Star size={14} className="text-orange-550 shrink-0" />
-                  <span>{language === "ar" ? "نبذة عن جلوبابوكس" : "À propos de nous"}</span>
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => { setLegalActiveTab('delivery'); setIsLegalModalOpen(true); }} 
-                  className="hover:text-amber-400 hover:underline transition-colors block text-left flex items-center gap-1.5"
-                >
-                  <Truck size={14} className="text-orange-550 shrink-0" />
-                  <span>{language === "ar" ? "معلومات التوصيل" : "Info Livraison & Suivi"}</span>
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => setIsTrackingOpen(true)} 
-                  className="hover:text-amber-400 hover:underline transition-colors block text-left text-orange-400 font-bold flex items-center gap-1.5"
-                >
-                  <MapPin size={14} className="text-orange-550 shrink-0 animate-bounce" />
-                  <span>{language === "ar" ? "تتبع طلبيتك الآن" : "Suivre ma commande"}</span>
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => setIsCartOpen(true)} 
-                  className="hover:text-amber-400 hover:underline transition-colors block text-left flex items-center gap-1.5"
-                >
-                  <ShoppingCart size={14} className="text-orange-550 shrink-0" />
-                  <span>{language === "ar" ? "السلة المباشرة" : "Panier client"}</span>
-                </button>
-              </li>
-              <li>
-                <button 
-                  onClick={() => setIsAdminOpen(true)} 
-                  className="hover:text-[#f97316] text-[#94a3b8] hover:underline transition-colors block text-left font-bold flex items-center gap-1.5"
-                >
-                  <Lock size={14} className="text-orange-550 shrink-0" />
-                  <span>{language === "ar" ? "لوحة الإدارة جلوبابوكس" : "Administration Globabox"}</span>
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <span className="text-white font-bold text-xs uppercase tracking-widest block mb-4">Garantie & Securité</span>
-            <div className="space-y-2 leading-relaxed font-sans text-slate-400 text-xs">
-              <p className="flex items-center gap-2"><MapPin size={13} className="text-orange-500 shrink-0" /> <span>{t('footerLocation')}</span></p>
-              <p className="flex items-start gap-2"><ShieldCheck size={13} className="text-orange-500 shrink-0 mt-0.5" /> <span>{t('paymentOnDeliveryBadge')} - {language === "ar" ? "افحص سلعك قبل الدفع" : "Inspectez vos produits à la réception."}</span></p>
-              <p className="flex items-center gap-2"><Truck size={13} className="text-orange-500 shrink-0" /> <span>{t('expressDeliveryBadge')} (24h - 48h)</span></p>
+        {isHome && activeProducts.some(p=>p.newArrival) && (
+          <section className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 py-8 lg:py-12" aria-labelledby="new-arrivals-title">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="new-arrivals-title" className="gb-fashion-section-title text-2xl text-[#59483B] sm:text-3xl">{language==='ar'?'وصل حديثاً':language==='en'?'New arrivals':'Nouvelle arrivée'}</h2>
+              <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
-          </div>
-
-          <div>
-            <span className="text-white font-bold text-xs uppercase tracking-widest block mb-4">
-              {t('footerContactTitle')}
-            </span>
-            <div className="space-y-3 font-sans">
-              <a
-                href={`tel:${ORDER_SUPPORT_NUMBER}`}
-                className="flex items-center gap-2 text-white font-mono font-bold text-sm bg-blue-950/80 border border-blue-900/60 p-2.5 rounded-xl hover:text-orange-400 transition-colors"
-               >
-                <Phone className="w-4 h-4 text-orange-400" />
-                <span>{ORDER_SUPPORT_NUMBER}</span>
-              </a>
-              <p className="text-[11px] leading-relaxed text-slate-400 flex items-center gap-1.5">
-                <MessageSquare size={13} className="text-orange-500 shrink-0" /> <span>{t('footerSchedule')}</span>
-              </p>
-              <div className="flex gap-2 items-center">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-                <span className="font-semibold text-emerald-400">{language === "ar" ? "وكلاء واتساب متصلون الآن" : "Conseillers WhatsApp en ligne"}</span>
-              </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              {renderCards(activeProducts.filter(p=>p.newArrival),8)}
             </div>
-          </div>
-        </div>
+          </section>
+        )}
 
-        {/* Footer legalities */}
-        <div className="max-w-7xl mx-auto pt-8 border-t border-slate-900 flex flex-col md:flex-row items-center justify-between text-[11px] text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} {t('brandName')} - Premium Store Maroc. Tous droits réservés.</p>
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-            <button 
-              onClick={() => { setLegalActiveTab('about'); setIsLegalModalOpen(true); }}
-              className="hover:text-amber-500 hover:underline transition-colors bg-transparent border-none cursor-pointer flex items-center text-[11px]"
-            >
-              <Compass size={11} className="shrink-0 mr-1 text-orange-500" />
-              <span>À propos</span>
-            </button>
-            <button 
-              onClick={() => { setLegalActiveTab('delivery'); setIsLegalModalOpen(true); }}
-              className="hover:text-amber-500 hover:underline transition-colors bg-transparent border-none cursor-pointer flex items-center text-[11px]"
-            >
-              <Truck size={11} className="shrink-0 mr-1 text-orange-500" />
-              <span>Livraison</span>
-            </button>
-            <button 
-              onClick={() => { setLegalActiveTab('returns'); setIsLegalModalOpen(true); }}
-              className="hover:text-amber-500 hover:underline transition-colors bg-transparent border-none cursor-pointer flex items-center text-[11px]"
-            >
-              <RefreshCw size={11} className="shrink-0 mr-1 text-orange-500" />
-              <span>Retours</span>
-            </button>
-            <button 
-              onClick={() => { setLegalActiveTab('cgv'); setIsLegalModalOpen(true); }}
-              className="hover:text-amber-500 hover:underline transition-colors bg-transparent border-none cursor-pointer flex items-center text-[11px]"
-            >
-              <FileText size={11} className="shrink-0 mr-1 text-orange-500" />
-              <span>Conditions (CGV)</span>
-            </button>
-            <button 
-              onClick={() => { setLegalActiveTab('privacy'); setIsLegalModalOpen(true); }}
-              className="hover:text-amber-500 hover:underline transition-colors bg-transparent border-none cursor-pointer flex items-center text-[11px]"
-            >
-              <ShieldCheck size={11} className="shrink-0 mr-1 text-orange-500" />
-              <span>Confidentialité</span>
-            </button>
-            <button 
-              onClick={() => { setLegalActiveTab('contact'); setIsLegalModalOpen(true); }}
-              className="hover:text-amber-500 hover:underline transition-colors bg-transparent border-none cursor-pointer flex items-center text-[11px]"
-            >
-              <Phone size={11} className="shrink-0 mr-1 text-orange-500" />
-              <span>Contact</span>
-            </button>
-          </div>
-        </div>
-      </footer>
 
-      {/* 7. Premium Floating Support Widget */}
-      <PremiumSupportWidget
+
+        <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 scroll-mt-32 py-10 lg:py-14">
+          <div className="mb-6 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-[#59483B] sm:text-2xl">
+                {showWishlist ? (language==='ar'?'المفضلة':language==='en'?'My wishlist':'Mes favoris') : selectedCategory ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
+              </h2>
+              <p className="mt-1 text-xs text-[#666]">{filteredProducts.length} {language==='ar'?'منتج':language==='en'?'products':'produits'}</p>
+            </div>
+            {(selectedCategory||showWishlist) && <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
+          </div>
+          <CatalogFilters language={language} products={facetProducts} count={filteredProducts.length} filters={filters} onChange={setFilters}
+            minPrice={minPrice} maxPrice={maxPrice} onPrice={(a,b)=>{setMinPrice(a);setMaxPrice(b);}} sort={sortOption} onSort={setSortOption}
+            category={selectedCategory} onCategory={id=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');}}
+            categories={STORE_DEPARTMENTS.filter(d=>categories.find(c=>c.id===d.id)?.isActive!==false).map(d=>({id:d.id,label:departmentLabel(d.id,categories.find(c=>c.id===d.id)?.name,language)}))}/>
+          {filteredProducts.length===0 ? (
+            <div className="border-y border-[#e8e5df] py-16 text-center text-sm text-[#777]">
+              {showWishlist ? (language==='ar'?'لم تضف أي منتج إلى المفضلة بعد. اضغط على ♡ في بطاقة المنتج.':language==='en'?'Your wishlist is empty. Tap ♡ on a product to save it.':'Votre liste de favoris est vide. Touchez ♡ sur un produit pour l’enregistrer.') : (language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+              {renderCards(filteredProducts)}
+            </div>
+          )}
+        </main>
+      </>)}
+
+      {isHome && !infoPage && <CampaignFilm language={language} onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>}
+      {isHome && !infoPage && <TrustBadges language={language}/>}
+      {isHome && !infoPage && <FAQSection language={language}/>}
+      {isHome && !infoPage && <StoreLocation language={language} mapsLink={storefront.social.maps}/>}
+      {/* Genuine, admin-approved customer reviews — hidden until enough are featured. */}
+      {isHome && !infoPage && <HomeReviewsCarousel language={language}/>}
+
+      {/* 6. Professional public storefront footer */}
+      <StoreFooter
         language={language}
-        onOpenTracking={() => setIsTrackingOpen(true)}
-        phoneNumber={ORDER_SUPPORT_NUMBER}
-        whatsappLink={WA_LINK}
-        onWhatsAppOrder={handleWhatsAppOrderSubmit}
+        onHome={() => { setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');setSearchTerm('');setFilterType('all');window.scrollTo({top: 0, behavior: 'smooth'}); }}
+        onBrowse={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
+        onTrack={() => setIsTrackingOpen(true)}
+        onCart={() => setIsCartOpen(true)}
+        social={storefront.social}
+        onLegal={(tab) => { setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'}); }}
       />
-
-      {/* 7.5 Mobile-Optimized Bottom Action Navigation Bar (Visible only on mobile) */}
-      <div 
-        className="fixed bottom-0 left-0 right-0 z-45 bg-[#070d1a] border-t border-[#1a2d4c]/80 py-2.5 px-2 flex items-center justify-around shadow-[0_-10px_35px_rgba(0,0,0,0.5)] md:hidden pb-safe font-sans"
-        style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      >
-        {/* Navigation Action 1: Accueil */}
-        <button
-          onClick={() => {
-            setSearchTerm('');
-            setSelectedCategory('');
-            setFilterType('all');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="flex flex-col items-center justify-center flex-1 py-1 px-0.5 text-slate-300 hover:text-orange-500 active:scale-95 transition-all select-none min-h-[44px] outline-none group"
-        >
-          <Home className="w-[22px] h-[22px] mb-1 text-slate-300 group-hover:text-orange-500 transition-colors" />
-          <span className="text-[10px] font-black tracking-wider uppercase">
-            {language === 'ar' ? 'الرئيسية' : (language === 'en' ? 'Home' : 'Accueil')}
-          </span>
-        </button>
-
-        {/* Navigation Action 2: Catégories */}
-        <button
-          onClick={() => {
-            const el = document.getElementById('product-filters-container') || catalogRef.current;
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-              window.scrollTo({ top: 500, behavior: 'smooth' });
-            }
-          }}
-          className="flex flex-col items-center justify-center flex-1 py-1 px-0.5 text-slate-300 hover:text-orange-500 active:scale-95 transition-all select-none min-h-[44px] outline-none group"
-        >
-          <LayoutGrid className="w-[22px] h-[22px] mb-1 text-slate-300 group-hover:text-orange-500 transition-colors" />
-          <span className="text-[10px] font-black tracking-wider uppercase">
-            {language === 'ar' ? 'الأقسام' : (language === 'en' ? 'Categories' : 'Catégories')}
-          </span>
-        </button>
-
-        {/* Navigation Action 3: Panier */}
-        <button
-          onClick={() => setIsCartOpen(true)}
-          className="flex flex-col items-center justify-center flex-1 py-1 px-0.5 text-slate-300 hover:text-orange-500 active:scale-95 transition-all select-none min-h-[44px] outline-none relative group"
-        >
-          <div className="relative">
-            <ShoppingCart className="w-[22px] h-[22px] mb-1 text-slate-300 group-hover:text-orange-500 transition-colors" />
-            {totalCartItems > 0 && (
-              <span className="absolute -top-1.5 -right-3.5 bg-orange-600 text-white text-[9px] font-black w-[18px] h-[18px] rounded-full border border-[#070d1a] flex items-center justify-center shadow animate-pulse select-none">
-                {totalCartItems}
-              </span>
-            )}
-          </div>
-          <span className="text-[10px] font-black tracking-wider uppercase">
-            {language === 'ar' ? 'السلة' : 'Panier'}
-          </span>
-        </button>
-
-        {/* Navigation Action 4: WhatsApp */}
-        <button
-          onClick={(e) => {
-            e.preventDefault();
-            triggerWhatsAppClick('Mobile Bottom Action Bar - Sticky Tab');
-            handleWhatsAppOrderSubmit({ source: 'mobile_bottom_bar_whatsapp' });
-          }}
-          className="flex flex-col items-center justify-center flex-1 py-1 px-0.5 text-emerald-400 hover:text-emerald-300 active:scale-95 transition-all select-none min-h-[44px] outline-none group cursor-pointer"
-        >
-          <WhatsAppIcon className="w-[22px] h-[22px] mb-1 text-emerald-500 group-hover:text-emerald-400 transition-colors shrink-0" />
-          <span className="text-[10px] font-black tracking-wider uppercase text-emerald-400">
-            {language === 'ar' ? 'واتساب' : 'WhatsApp'}
-          </span>
-        </button>
-      </div>
-
-      {/* 8. Floating Scroll to Top button */}
-      {showScrollTop && (
-        <>
-          <style>{`
-            .back-to-top-btn {
-              position: fixed;
-              z-index: 40;
-              transition: all 0.3s ease;
-            }
-            @media (max-width: 480px) {
-              .back-to-top-btn {
-                bottom: calc(182px + env(safe-area-inset-bottom, 0px)) !important;
-                ${language === 'ar' ? 'left: 32px !important; right: auto !important;' : 'right: 32px !important; left: auto !important;'}
-              }
-            }
-            @media (min-width: 481px) and (max-width: 1024px) {
-              .back-to-top-btn {
-                bottom: calc(180px + env(safe-area-inset-bottom, 0px)) !important;
-                ${language === 'ar' ? 'left: 32px !important; right: auto !important;' : 'right: 32px !important; left: auto !important;'}
-              }
-            }
-            @media (min-width: 1025px) {
-              .back-to-top-btn {
-                bottom: 112px !important;
-                ${language === 'ar' ? 'left: 48px !important; right: auto !important;' : 'right: 48px !important; left: auto !important;'}
-              }
-            }
-          `}</style>
-          <button
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="back-to-top-btn bg-[#0B1528] border border-slate-800 text-white hover:text-orange-500 hover:border-orange-500 p-3 rounded-full hover:bg-slate-900 transition-all shadow-xl duration-200 hover:scale-110 active:scale-95"
-          >
-            <ArrowUp size={16} />
-          </button>
-        </>
-      )}
 
       {/* 9. Interactive sliding Cart Drawer */}
       <CartDrawer
@@ -1548,12 +1068,21 @@ Merci de confirmer la disponibilité et la livraison.`;
       <Suspense fallback={null}>
         {selectedProduct && (
           <ProductDetailModal
+            key={selectedProduct.id}
             product={selectedProduct}
+            initialVariantId={choice.variantId}
+            initialColorId={choice.colorId}
+            onVariantChange={setChoice}
             language={language}
             onClose={() => setSelectedProduct(null)}
             onAddToCart={handleAddToCart}
             onInstantCheckout={handleInstantCheckout}
             onWhatsAppOrder={handleWhatsAppOrderSubmit}
+            allProducts={products}
+            onSelectProduct={(relatedProduct) => {
+              setSelectedProduct(relatedProduct);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
       </Suspense>
@@ -1594,7 +1123,13 @@ Merci de confirmer la disponibilité et la livraison.`;
         {isAdminOpen && (
           <AdminPanel
             language={language}
-            onClose={() => setIsAdminOpen(false)}
+            onClose={() => {
+              setIsAdminOpen(false);
+              const params = new URLSearchParams(window.location.search);
+              params.delete('admin');
+              const next = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+              window.history.replaceState(null, '', next);
+            }}
             products={products}
             setProducts={setProducts}
             categories={categories}
@@ -1618,21 +1153,50 @@ Merci de confirmer la disponibilité et la livraison.`;
         )}
       </Suspense>
 
-      {/* 14. Marketing High-Converting Persistent Persistent/Floating widgets */}
-      <FloatingPersuasionWidget
-        language={language}
-        cart={cart}
-        onOpenCart={() => setIsCartOpen(true)}
-      />
+      {!isAdminOpen && <CookieConsent language={language}/>}
 
-      {/* 15. Exit Intent Offer Modal (Desktop / Mobile tracking) */}
-      <Suspense fallback={null}>
-        <ExitIntentModal
+      {/* Persistent WhatsApp shortcut, kept separate from the return-to-top control. */}
+      {!isAdminOpen && (
+        <a
+          href={WHATSAPP_LINK}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
+          title={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
+          className="fixed bottom-5 end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-[#25D366] text-white shadow-[0_8px_26px_rgba(37,211,102,.38)] transition duration-200 hover:-translate-y-1 hover:bg-[#1ebe5d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] sm:bottom-6 sm:end-6"
+        >
+          <WhatsAppIcon className="h-7 w-7" />
+        </a>
+      )}
+
+      {/* GLOBA AI shopping assistant (uses the existing cart, product modal and checkout). */}
+      {!isAdminOpen && (
+        <GlobaAssistant
           language={language}
-          onExploreOffers={handleScrollToCatalog}
-          onWhatsAppOrder={handleWhatsAppOrderSubmit}
+          products={products}
+          selectedProduct={selectedProduct}
+          cart={cart}
+          hidden={isCartOpen || isSuccessModalOpen || isTrackingOpen}
+          onAddToCart={handleAddToCart}
+          onInstantCheckout={handleInstantCheckout}
+          onOpenProduct={(product) => setSelectedProduct(product)}
+          onUpdateQuantity={handleUpdateQuantity}
+          onRemoveFromCart={handleRemoveFromCart}
+          onNavigate={handleAssistantNavigate}
         />
-      </Suspense>
+      )}
+
+      {/* Small, unobtrusive return-to-top action after the user scrolls down. */}
+      {showScrollTop && !isCartOpen && !isTrackingOpen && !isSuccessModalOpen && !selectedProduct && !isAdminOpen && (
+        <button type="button"
+          onClick={() => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})}
+          aria-label={language === 'ar' ? 'الرجوع لأعلى الصفحة' : language === 'en' ? 'Back to top' : 'Retour en haut'}
+          title={language === 'ar' ? 'الرجوع للفوق' : language === 'en' ? 'Back to top' : 'Retour en haut'}
+          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#e8dfd1] bg-[#59483B] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#59483B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B] sm:bottom-24 sm:end-7">
+          <ArrowUp size={21} strokeWidth={2.5}/>
+        </button>
+      )}
+
     </div>
   );
 }

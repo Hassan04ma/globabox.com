@@ -25,7 +25,8 @@ export default defineConfig(() => {
               if (id.includes('motion') || id.includes('framer-motion')) {
                 return 'motion-vendor';
               }
-              return 'vendor';
+              // Other libraries follow the code that uses them, so admin-only code stays out of the storefront.
+              return undefined;
             }
           },
         },

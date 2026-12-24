@@ -1,3 +1,6 @@
+import type { ProductVideo } from './productVideos';
+import type { L10n, OrderOption, PublicVariants, ShippingInfo, SizeGuide, SpecValue, SwatchKind } from './variants/types';
+import { CALL_PHONE_DISPLAY, WHATSAPP_BUSINESS_NUMBER, WHATSAPP_BUSINESS_LINK } from './contactConfig';
 export interface Product {
   id: string;
   name: {
@@ -18,11 +21,32 @@ export interface Product {
     en: string[];
   };
   category: string;
+  subcategory?: string;
+  /** Optional merchandising and search keywords (no secrets). */
+  tags?: string[];
+  /** Public product reference for warehouse/inventory bookkeeping. */
+  sku?: string;
+  barcode?: string;
+  /** Editable search appearance; crawling depends on the hosting/rendering setup. */
+  seoTitle?: string;
+  seoDescription?: string;
+  /** For source-referenced stock: verified only after supplier confirmation. */
+  needsSupplierVerification?: boolean;
+  imageRightsConfirmed?: boolean;
+  readyToPublish?: boolean;
+  sourceUrl?: string;
+  supplier?: string;
+  /** Confidential purchase price (MAD). Returned only to staff with product_costs.view; never in the public catalogue. */
+  purchasePrice?: number;
   image: string;
   images: string[];
+  /** Textes ALT des photos d’un produit sans variantes, par adresse de photo. */
+  imageAlts?: Record<string, { fr?: string; ar?: string; en?: string }>;
   fallbackImage?: string;
   fallbackImages?: string[];
   additionalImages: string[];
+  /** Product videos (uploaded to R2 or external HTTPS links), max 5, shown in the gallery after the photos. */
+  videos?: ProductVideo[];
   rating: number;
   reviewsCount: number;
   inStock: boolean;
@@ -31,10 +55,26 @@ export interface Product {
   newArrival?: boolean;
   featured?: boolean;
   isActive?: boolean;
+  visibilityChanged?: boolean;
   sortOrder?: number;
   createdAt?: string;
   sizes?: string[];
   colors?: string[];
+  /** 'variants' : couleurs, tailles et options gérées par variante (prix, stock, photos propres). */
+  variantMode?: 'simple' | 'variants';
+  variants?: PublicVariants;
+  specs?: SpecValue[];
+  shippingInfo?: ShippingInfo;
+  sizeGuide?: SizeGuide;
+  /** Administration : brouillon dont le prix n'est pas encore confirmé. */
+  priceMissing?: boolean;
+  variantSummary?: { count: number; active: number; stock: number; low: number; colors: Array<{ hex?: string[]; kind?: SwatchKind; image?: string; label: L10n }> };
+  /** Renseignés quand le produit est vu à travers une variante (panier, commande). */
+  variantId?: string;
+  variantOptions?: OrderOption[];
+  variantMaxQty?: number;
+  /** Clearly labelled, non-orderable sample item used only in isolated preview deployments. */
+  isDemo?: boolean;
 }
 
 export interface Category {
@@ -53,156 +93,14 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  {
-    id: "camping",
-    name: { fr: "Camping", ar: "التخييم", en: "Camping" },
-    image: "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Matériel de camping professionnel pour le bivouac et l'outdoor au Maroc.",
-      ar: "معدات تخييم برية احترافية للمبيت الخارجي في المغرب.",
-      en: "Professional camping gear for bivouac and outdoor adventures in Morocco."
-    }
-  },
-  {
-    id: "tentes",
-    name: { fr: "Tentes", ar: "الخيام", en: "Tents" },
-    image: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Tentes imperméables, robustes et faciles à installer de 2 à 8 personnes.",
-      ar: "خيام مقاومة للماء، متينة وسهلة التركيب لـ 2 إلى 8 أشخاص.",
-      en: "Waterproof, robust and easy to set up tents for 2 to 8 people."
-    }
-  },
-  {
-    id: "sacs_de_couchage",
-    name: { fr: "Sacs de couchage", ar: "أكياس النوم", en: "Sleeping Bags" },
-    image: "https://images.unsplash.com/photo-1515621061946-eff1c2a352bd?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Sacs de couchage chauds, compacts et confortables pour vos nuits à la belle étoile.",
-      ar: "أكياس نوم دافئة، مدمجة ومريحة لياليك تحت النجوم.",
-      en: "Warm, compact, and comfortable sleeping bags for sleeping under the stars."
-    }
-  },
-  {
-    id: "casquettes",
-    name: { fr: "Casquettes", ar: "قبعats", en: "Caps" },
-    image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Casquettes de protection solaire légères et ventilées pour vos randonnées.",
-      ar: "قبعات خفيفة ومقواة للحماية من الشمس ومناسبة للمشي الطويل.",
-      en: "Lightweight and ventilated caps for sun protection during hikes."
-    }
-  },
-  {
-    id: "chaussures",
-    name: { fr: "Chaussures", ar: "أحذية", en: "Shoes" },
-    image: "https://images.unsplash.com/photo-1520639888713-7851133b1ed0?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Chaussures de randonnée robustes et confortables pour tous types de terrains marocains.",
-      ar: "أحذية مشي متينة ومريحة لجميع أنواع التضاريس المغربية.",
-      en: "Robust and comfortable hiking shoes for all types of Moroccan terrain."
-    }
-  },
-  {
-    id: "rechauds",
-    name: { fr: "Réchauds & Cuisine", ar: "مواقد ومطابخ", en: "Stoves & Kitchen" },
-    image: "https://images.unsplash.com/photo-1598048604770-5bfa37b1cc11?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Réchauds à gaz, ustensiles de cuisine légers et accessoires en aluminium.",
-      ar: "مواقد غاز وأواني طبخ خفيفة وإكسسوارات من الألمنيوم للتخييم.",
-      en: "Gas stoves, lightweight cooking utensils, and aluminum outdoor kitchen accessories."
-    }
-  },
-  {
-    id: "tables_chaises",
-    name: { fr: "Tables & Chaises", ar: "طاولات وكراسي", en: "Tables & Chairs" },
-    image: "https://images.unsplash.com/photo-1617103996702-96ff29b1c467?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Tables pliantes légères, chaises de camping ultra compactes et pliables.",
-      ar: "طاولات قابلة للطي وكراسي تخييم مدمجة وخفيفة الوزن.",
-      en: "Lightweight folding tables and ultra-compact, foldable camping chairs."
-    }
-  },
-  {
-    id: "chasse",
-    name: { fr: "Chasse & Nature", ar: "الصيد والطبيعة", en: "Hunting & Nature" },
-    image: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Équipement de chasse, vêtements de camouflage, jumelles et accessoires nature.",
-      ar: "معدات صيد بري، ملابس تمويه، مناظير وإكسسوارات طبيعية.",
-      en: "Hunting gear, camouflage clothing, binoculars, and wilderness accessories."
-    }
-  },
-  {
-    id: "peche",
-    name: { fr: "Pêche", ar: "صيد السمك", en: "Fishing" },
-    image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Cannes à pêche, moulinets, leurres et accessoires de pêche de qualité.",
-      ar: "قصبات صيد، بكرات، طعوم وإكسسوارات صيد ذات جودة عالية للبحار والوديان.",
-      en: "Quality fishing rods, reels, lures, and fishing accessories."
-    }
-  },
-  {
-    id: "accessoires",
-    name: { fr: "Accessoires", ar: "أكسسوارات", en: "Accessories" },
-    image: "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Accessoires indispensables d'outdoor, lampes frontales, gourdes et boussoles.",
-      ar: "ملحقات برية لا غنى عنها، مصابيح رأس، مطارات مياه وبوصلات.",
-      en: "Must-have outdoor accessories, headlamps, water bottles, and compasses."
-    }
-  },
-  {
-    id: "outdoor-tools",
-    name: { fr: "Outdoor Tools", ar: "أدوات ومعدات برية", en: "Outdoor Tools" },
-    image: "https://images.unsplash.com/photo-1540324155974-72413d906757?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Outils et équipements indispensables d'outdoor, lampes frontales, couteaux et boussoles.",
-      ar: "أدوات ومعدات ضرورية للتخييم والرحلات ومصابيح رأس.",
-      en: "Essential outdoor tools, headlamps, knives and pocket tools."
-    }
-  },
-  {
-    id: "maison",
-    name: { fr: "Maison", ar: "للمنزل", en: "Home Outdoor" },
-    image: "https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Solutions pratiques d'outdoor pour le jardin, balcon et la maison.",
-      ar: "حلول برية وخارجية عملية للحديقة والشرفة والمنزل.",
-      en: "Practical outdoor solutions for the garden, balcony, and home."
-    }
-  },
-  {
-    id: "sport_loisirs",
-    name: { fr: "Sport & Loisirs", ar: "الرياضة والترفيه", en: "Sport & Leisure" },
-    image: "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Équipements sportifs et sacs à dos résistants pour vos activités de loisirs.",
-      ar: "حقائب ظهر ومعدات رياضية متينة لأنشطتك الترفيهية والرياضية.",
-      en: "Durable sports equipment and backpacks for your leisure activities."
-    }
-  },
-  {
-    id: "moins_99",
-    name: { fr: "Moins 99 DH", ar: "أقل من 99 درهم", en: "Under 99 DH" },
-    image: "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Une sélection de gadgets et accessoires d'outdoor indispensables à moins de 99 DH.",
-      ar: "تشكيلة من الملحقات البرية والأدوات الأساسية بأقل من 99 درهم.",
-      en: "A selection of indispensable outdoor gadgets and accessories for under 99 DH."
-    }
-  },
-  {
-    id: "offres_packs",
-    name: { fr: "Offres Packs", ar: "عروض الحزم", en: "Pack Offers" },
-    image: "https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&q=80&w=400",
-    description: {
-      fr: "Packs économiques et combos d'équipements pour économiser au maximum.",
-      ar: "حزم ومجموعات اقتصادية لتوفير المال والحصول على التجهيز الكامل.",
-      en: "Value bundle packs and multi-item combos to maximize outdoor savings."
-    }
-  }
+  {id:'women',name:{fr:'Mode Femme',ar:'أزياء نسائية',en:'Women'},image:'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=85'},
+  {id:'men',name:{fr:'Mode Homme',ar:'أزياء رجالية',en:'Men'},image:'https://images.unsplash.com/photo-1516257984-b1b4d707412e?auto=format&fit=crop&w=900&q=85'},
+  {id:'sacs',name:{fr:'Sacs & Maroquinerie',ar:'الحقائب والمنتجات الجلدية',en:'Bags & Leather'},image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=85'},
+  {id:'chaussures',name:{fr:'Chaussures',ar:'الأحذية',en:'Shoes'},image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=900&q=85'},
+  {id:'sandales',name:{fr:'Sandales',ar:'الصنادل',en:'Sandals'},image:'https://images.unsplash.com/photo-1603487742131-4160ec999306?auto=format&fit=crop&w=900&q=85'},
+  {id:'echarpes',name:{fr:'Écharpes & Foulards',ar:'الأوشحة والكاشكولات',en:'Scarves & Shawls'},image:'https://images.unsplash.com/photo-1601924994987-69e26d50dc26?auto=format&fit=crop&w=900&q=85'},
+  {id:'accessoires-mode',name:{fr:'Accessoires',ar:'الإكسسوارات',en:'Accessories'},image:'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=900&q=85'},
+  {id:'portefeuilles',name:{fr:'Portefeuilles & Ceintures',ar:'المحافظ والأحزمة',en:'Wallets & Belts'},image:'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=900&q=85'}
 ];
 
 export const PRODUCTS: Product[] = [
@@ -1070,15 +968,39 @@ export const PRODUCTS: Product[] = [
     reviewsCount: 46,
     inStock: false,
     stockStatus: 'out_of_stock'
-  }
+  },
+  // Preview-only catalogue (shown only on preview deployments, checkout disabled): the 18 real
+  // references from catalog/globabox-18-mode-drafts.json with illustrative Pexels photos.
+  {"id": "preview-sac-bandouliere-cuir-pu", "name": {"fr": "Sac à main femme à bandoulière en cuir PU", "ar": "حقيبة يد نسائية بحزام كتف من الجلد الصناعي", "en": "Women's PU leather shoulder handbag"}, "price": 299, "description": {"fr": "Sac à main en simili cuir avec bandoulière, pensé pour le quotidien et les sorties. Dimensions, coloris et finitions à confirmer avec le fournisseur. Photo d'illustration — aperçu uniquement.", "ar": "حقيبة يد من الجلد الصناعي مع حزام كتف، مناسبة للاستعمال اليومي والخرجات. المقاسات والألوان والتشطيبات تؤكد مع المورد. صورة توضيحية — للمعاينة فقط.", "en": "Faux-leather handbag with shoulder strap for everyday wear and outings. Size, colours and finish to be confirmed with the supplier. Illustrative photo — preview only."}, "features": {"fr": ["Simili cuir PU", "Bandoulière", "Usage quotidien"], "ar": ["جلد صناعي PU", "حزام كتف", "استعمال يومي"], "en": ["PU faux leather", "Shoulder strap", "Everyday use"]}, "category": "sacs", "subcategory": "sacs-a-main", "tags": ["preview", "sacs"], "image": "https://images.pexels.com/photos/1228624/pexels-photo-1228624.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/1228624/pexels-photo-1228624.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-sac-cuir-gaufre-fait-main", "name": {"fr": "Sac à main femme fait main en cuir gaufré", "ar": "حقيبة يد نسائية مصنوعة يدويا من الجلد المنقوش", "en": "Handmade embossed leather handbag"}, "price": 239, "description": {"fr": "Sac à main pour femme fabriqué à la main en cuir gaufré. Origine du cuir, dimensions et coloris disponibles à confirmer avant publication. Photo d'illustration — aperçu uniquement.", "ar": "حقيبة يد نسائية مصنوعة يدويا من جلد منقوش. نوع الجلد والمقاسات والألوان المتوفرة تؤكد قبل النشر. صورة توضيحية — للمعاينة فقط.", "en": "Handmade women's handbag in embossed leather. Leather origin, size and available colours to be confirmed before publishing. Illustrative photo — preview only."}, "features": {"fr": ["Fait main", "Cuir gaufré", "Style artisanal"], "ar": ["صناعة يدوية", "جلد منقوش", "طابع تقليدي"], "en": ["Handmade", "Embossed leather", "Artisan style"]}, "category": "sacs", "subcategory": "sacs-a-main", "tags": ["preview", "sacs"], "image": "https://images.pexels.com/photos/19354616/pexels-photo-19354616.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/19354616/pexels-photo-19354616.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-mocassin-daim-homme", "name": {"fr": "Mocassin homme en cuir daim", "ar": "حذاء موكاسان رجالي من جلد الشمواه", "en": "Men's suede leather loafer"}, "price": 229, "description": {"fr": "Mocassin homme en cuir daim, sans lacets, pour un style chic et décontracté. Pointures et coloris (beige, bleu, gris, noir) à confirmer selon le stock fournisseur. Photo d'illustration — aperçu uniquement.", "ar": "حذاء موكاسان رجالي من جلد الشمواه بدون خيوط، لستايل أنيق ومريح. المقاسات والألوان تؤكد حسب مخزون المورد. صورة توضيحية — للمعاينة فقط.", "en": "Men's suede leather slip-on loafer for a smart-casual look. Sizes and colours to be confirmed against supplier stock. Illustrative photo — preview only."}, "features": {"fr": ["Cuir daim", "Sans lacets", "Style smart casual"], "ar": ["جلد شمواه", "بدون خيوط", "ستايل أنيق ومريح"], "en": ["Suede leather", "Slip-on", "Smart casual"]}, "category": "chaussures", "subcategory": "mocassins", "tags": ["preview", "chaussures"], "image": "https://images.pexels.com/photos/20763458/pexels-photo-20763458.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/20763458/pexels-photo-20763458.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": ["40", "41", "42", "43", "44"], "colors": [], "isDemo": true},
+  {"id": "preview-mocassin-cuir-tabac-homme", "name": {"fr": "Mocassin homme 100% cuir – Tabac", "ar": "حذاء موكاسان رجالي من الجلد 100% – لون تبغي", "en": "Men's 100% leather loafer – Tobacco"}, "price": 279, "description": {"fr": "Mocassin homme en cuir, coloris tabac, adapté au bureau comme aux sorties. Pointures disponibles et composition exacte à vérifier avec le fournisseur. Photo d'illustration — aperçu uniquement.", "ar": "حذاء موكاسان رجالي من الجلد بلون تبغي، مناسب للعمل والخرجات. المقاسات والتركيبة تؤكد مع المورد. صورة توضيحية — للمعاينة فقط.", "en": "Men's leather loafer in tobacco brown, for office and evenings out. Sizes and exact composition to be checked with the supplier. Illustrative photo — preview only."}, "features": {"fr": ["Cuir", "Coloris tabac", "Bureau & sorties"], "ar": ["جلد", "لون تبغي", "للعمل والخرجات"], "en": ["Leather", "Tobacco colour", "Office & evenings"]}, "category": "chaussures", "subcategory": "mocassins", "tags": ["preview", "chaussures"], "image": "https://images.pexels.com/photos/8193568/pexels-photo-8193568.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/8193568/pexels-photo-8193568.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": ["40", "41", "42", "43", "44"], "colors": [], "isDemo": true},
+  {"id": "preview-sandale-compensee-marron", "name": {"fr": "Sandale compensée femme – Marron", "ar": "صندل نسائي بكعب مرتفع ممتلئ – بني", "en": "Women's wedge sandal – Brown"}, "price": 259, "description": {"fr": "Sandale compensée pour femme, coloris marron, confortable pour la journée. Pointures et matières à confirmer avec le fournisseur. Photo d'illustration — aperçu uniquement.", "ar": "صندل نسائي بكعب ممتلئ، لون بني، مريح طول النهار. المقاسات والمواد تؤكد مع المورد. صورة توضيحية — للمعاينة فقط.", "en": "Brown women's wedge sandal, comfortable all day. Sizes and materials to be confirmed with the supplier. Illustrative photo — preview only."}, "features": {"fr": ["Talon compensé", "Coloris marron", "Confort"], "ar": ["كعب ممتلئ", "لون بني", "راحة"], "en": ["Wedge heel", "Brown", "Comfort"]}, "category": "sandales", "subcategory": "sandales-femme", "tags": ["preview", "sandales"], "image": "https://images.pexels.com/photos/26965817/pexels-photo-26965817.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/26965817/pexels-photo-26965817.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": ["36", "37", "38", "39", "40"], "colors": [], "isDemo": true},
+  {"id": "preview-sandale-talon-brides-croisees", "name": {"fr": "Sandales femme à talon haut et brides croisées", "ar": "صندل نسائي بكعب عالي وأحزمة متقاطعة", "en": "Women's high-heel cross-strap sandals"}, "price": 300, "description": {"fr": "Sandales à talon haut avec brides croisées, pour les soirées et les occasions. Hauteur du talon, pointures et coloris à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "صندل بكعب عالي وأحزمة متقاطعة، للسهرات والمناسبات. علو الكعب والمقاسات والألوان تؤكد. صورة توضيحية — للمعاينة فقط.", "en": "High-heel sandals with crossed straps for evenings and occasions. Heel height, sizes and colours to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Talon haut", "Brides croisées", "Soirées & occasions"], "ar": ["كعب عالي", "أحزمة متقاطعة", "سهرات ومناسبات"], "en": ["High heel", "Cross straps", "Evenings & occasions"]}, "category": "sandales", "subcategory": "sandales-femme", "tags": ["preview", "sandales"], "image": "https://images.pexels.com/photos/26925262/pexels-photo-26925262.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/26925262/pexels-photo-26925262.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": ["36", "37", "38", "39", "40"], "colors": [], "isDemo": true},
+  {"id": "preview-foulard-satin-soie", "name": {"fr": "Foulard en satin de soie", "ar": "فولار من الساتان الحريري", "en": "Silk satin scarf"}, "price": 145, "description": {"fr": "Foulard au toucher satiné, à nouer au cou, dans les cheveux ou sur un sac. Composition exacte (soie ou satin), dimensions et motifs à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "فولار بلمسة ساتان، يربط فالعنق أو الشعر أو على الحقيبة. التركيبة والمقاسات والنقوش تؤكد. صورة توضيحية — للمعاينة فقط.", "en": "Satin-feel scarf to tie at the neck, in the hair or on a bag. Exact composition, size and prints to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Toucher satiné", "Polyvalent", "Motifs variés"], "ar": ["لمسة ساتان", "استعمالات متعددة", "نقوش متنوعة"], "en": ["Satin feel", "Versatile", "Various prints"]}, "category": "echarpes", "subcategory": "foulards", "tags": ["preview", "echarpes"], "image": "https://images.pexels.com/photos/6070105/pexels-photo-6070105.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/6070105/pexels-photo-6070105.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-chale-coton-viscose-pompons", "name": {"fr": "Foulard et châle en coton viscose à pompons – 180×82 cm", "ar": "شال وفولار من القطن والفيسكوز بالشراشيب – 180×82 سم", "en": "Cotton-viscose scarf and shawl with pompoms – 180×82 cm"}, "price": 249, "description": {"fr": "Grand foulard châle en coton et viscose, finition à pompons et dégradé floral, utilisable aussi en hijab. Coloris à confirmer avec le fournisseur. Photo d'illustration — aperçu uniquement.", "ar": "فولار وشال كبير من القطن والفيسكوز مع شراشيب ونقش ورود متدرج، يصلح حتى كحجاب. الألوان تؤكد مع المورد. صورة توضيحية — للمعاينة فقط.", "en": "Large cotton-viscose shawl with pompom trim and ombré floral print, also wearable as a hijab. Colours to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Coton & viscose", "180×82 cm", "Finition pompons"], "ar": ["قطن وفيسكوز", "180×82 سم", "شراشيب"], "en": ["Cotton & viscose", "180×82 cm", "Pompom trim"]}, "category": "echarpes", "subcategory": "foulards", "tags": ["preview", "echarpes"], "image": "https://images.pexels.com/photos/17740560/pexels-photo-17740560.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/17740560/pexels-photo-17740560.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-lunettes-polarisees-metal", "name": {"fr": "Lunettes de soleil polarisées UV400 – monture métal", "ar": "نظارات شمسية مستقطبة UV400 – إطار معدني", "en": "Polarised UV400 sunglasses – metal frame"}, "price": 349, "description": {"fr": "Lunettes de soleil à verres polarisés avec protection UV400 et monture en métal. Modèle, coloris et accessoires fournis à vérifier avant publication. Photo d'illustration — aperçu uniquement.", "ar": "نظارات شمسية بعدسات مستقطبة وحماية UV400 وإطار معدني. الموديل واللون والملحقات تؤكد قبل النشر. صورة توضيحية — للمعاينة فقط.", "en": "Sunglasses with polarised UV400 lenses and metal frame. Model, colour and included accessories to be checked. Illustrative photo — preview only."}, "features": {"fr": ["Verres polarisés", "Protection UV400", "Monture métal"], "ar": ["عدسات مستقطبة", "حماية UV400", "إطار معدني"], "en": ["Polarised lenses", "UV400", "Metal frame"]}, "category": "lunettes", "subcategory": "lunettes-soleil", "tags": ["preview", "lunettes"], "image": "https://images.pexels.com/photos/10837794/pexels-photo-10837794.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/10837794/pexels-photo-10837794.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-lunettes-homme-dore-etui", "name": {"fr": "Lunettes de soleil homme polarisées – monture dorée avec étui", "ar": "نظارات شمسية رجالية مستقطبة – إطار ذهبي مع علبة", "en": "Men's polarised sunglasses – gold frame with case"}, "price": 299, "description": {"fr": "Lunettes de soleil pour homme, verres polarisés UV400, monture métal doré, livrées avec étui. Contenu exact du coffret à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "نظارات شمسية رجالية بعدسات مستقطبة UV400 وإطار معدني ذهبي، مع علبة. محتوى العلبة يؤكد. صورة توضيحية — للمعاينة فقط.", "en": "Men's sunglasses with polarised UV400 lenses and gold metal frame, supplied with a case. Box contents to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["UV400 polarisé", "Monture dorée", "Étui inclus"], "ar": ["مستقطبة UV400", "إطار ذهبي", "مع علبة"], "en": ["Polarised UV400", "Gold frame", "Case included"]}, "category": "lunettes", "subcategory": "lunettes-soleil", "tags": ["preview", "lunettes"], "image": "https://images.pexels.com/photos/700728/pexels-photo-700728.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/700728/pexels-photo-700728.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-montre-curren-chrono-acier", "name": {"fr": "Montre homme chronographe en acier inoxydable", "ar": "ساعة رجالية كرونوغراف من الفولاذ المقاوم للصدأ", "en": "Men's stainless steel chronograph watch"}, "price": 300, "description": {"fr": "Montre homme à quartz, boîtier et bracelet en acier inoxydable, chronographe et aiguilles lumineuses, étanchéité 3 ATM selon la fiche source. Référence exacte à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "ساعة رجالية كوارتز من الفولاذ المقاوم للصدأ، كرونوغراف وعقارب مضيئة، مقاومة للماء 3 ATM حسب المصدر. المرجع يؤكد. صورة توضيحية — للمعاينة فقط.", "en": "Men's quartz watch in stainless steel with chronograph and luminous hands, 3 ATM per the source listing. Exact reference to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Acier inoxydable", "Chronographe", "Aiguilles lumineuses"], "ar": ["فولاذ مقاوم للصدأ", "كرونوغراف", "عقارب مضيئة"], "en": ["Stainless steel", "Chronograph", "Luminous hands"]}, "category": "montres", "subcategory": "montres-homme", "tags": ["preview", "montres"], "image": "https://images.pexels.com/photos/2799533/pexels-photo-2799533.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/2799533/pexels-photo-2799533.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-montre-benyar-automatique-cuir", "name": {"fr": "Montre homme automatique – acier et cuir", "ar": "ساعة رجالية أوتوماتيكية – فولاذ وجلد", "en": "Men's automatic watch – steel and leather"}, "price": 319, "description": {"fr": "Montre homme à mouvement automatique, boîtier acier et bracelet cuir noir, résistante à l'eau 3 bars selon la fiche source. Disponibilité à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "ساعة رجالية بحركة أوتوماتيكية، علبة فولاذ وحزام جلد أسود، مقاومة للماء 3 بار حسب المصدر. التوفر يؤكد. صورة توضيحية — للمعاينة فقط.", "en": "Men's automatic watch with steel case and black leather strap, 3 bar water resistance per the source. Availability to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Mouvement automatique", "Bracelet cuir", "3 bars"], "ar": ["حركة أوتوماتيكية", "حزام جلد", "3 بار"], "en": ["Automatic movement", "Leather strap", "3 bar"]}, "category": "montres", "subcategory": "montres-homme", "tags": ["preview", "montres"], "image": "https://images.pexels.com/photos/3083461/pexels-photo-3083461.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/3083461/pexels-photo-3083461.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-portefeuille-cuir-homme-cartes", "name": {"fr": "Portefeuille homme en cuir avec porte-monnaie et porte-cartes", "ar": "محفظة رجالية من الجلد مع جيب للنقود والبطاقات", "en": "Men's leather wallet with coin pocket and card slots"}, "price": 109, "description": {"fr": "Portefeuille pour homme en cuir avec compartiment monnaie et emplacements pour cartes. Type de cuir, dimensions et coloris à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "محفظة رجالية من الجلد مع جيب للنقود وأماكن للبطاقات. نوع الجلد والمقاسات والألوان تؤكد. صورة توضيحية — للمعاينة فقط.", "en": "Men's leather wallet with coin compartment and card slots. Leather type, size and colours to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Cuir", "Porte-monnaie", "Porte-cartes"], "ar": ["جلد", "جيب نقود", "أماكن بطاقات"], "en": ["Leather", "Coin pocket", "Card slots"]}, "category": "portefeuilles", "subcategory": "portefeuilles-homme", "tags": ["preview", "portefeuilles"], "image": "https://images.pexels.com/photos/15763948/pexels-photo-15763948.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/15763948/pexels-photo-15763948.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-portefeuille-femme-perles-noir", "name": {"fr": "Portefeuille femme en cuir PU avec perles – Noir", "ar": "محفظة نسائية من الجلد الصناعي مع اللؤلؤ – أسود", "en": "Women's PU leather wallet with pearls – Black"}, "price": 130, "description": {"fr": "Portefeuille pour femme en simili cuir noir orné de perles, idée cadeau. Dimensions et nombre de compartiments à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "محفظة نسائية من الجلد الصناعي الأسود مزينة باللؤلؤ، فكرة هدية. المقاسات وعدد الجيوب تؤكد. صورة توضيحية — للمعاينة فقط.", "en": "Black faux-leather women's wallet with pearl detail, a gift idea. Size and compartments to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Simili cuir PU", "Détail perles", "Idée cadeau"], "ar": ["جلد صناعي PU", "تزيين باللؤلؤ", "فكرة هدية"], "en": ["PU faux leather", "Pearl detail", "Gift idea"]}, "category": "portefeuilles", "subcategory": "portefeuilles-femme", "tags": ["preview", "portefeuilles"], "image": "https://images.pexels.com/photos/27467420/pexels-photo-27467420.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/27467420/pexels-photo-27467420.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-parure-collier-bracelet-dore", "name": {"fr": "Parure femme collier & bracelet maille tissée – finition dorée", "ar": "طقم نسائي عقد وسوار بسلسلة منسوجة – لون ذهبي", "en": "Women's woven-chain necklace & bracelet set – gold finish"}, "price": 200, "description": {"fr": "Parure composée d'un collier et d'un bracelet à maille tissée, finition dorée. Métal de base et traitement anti-ternissement à confirmer avec le fournisseur. Photo d'illustration — aperçu uniquement.", "ar": "طقم فيه عقد وسوار بسلسلة منسوجة بلون ذهبي. نوع المعدن والمعالجة ضد الاسوداد تؤكد مع المورد. صورة توضيحية — للمعاينة فقط.", "en": "Set of a woven-chain necklace and bracelet in gold finish. Base metal and anti-tarnish treatment to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Collier + bracelet", "Maille tissée", "Finition dorée"], "ar": ["عقد + سوار", "سلسلة منسوجة", "لون ذهبي"], "en": ["Necklace + bracelet", "Woven chain", "Gold finish"]}, "category": "bijoux", "subcategory": "parures", "tags": ["preview", "bijoux"], "image": "https://images.pexels.com/photos/4166450/pexels-photo-4166450.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/4166450/pexels-photo-4166450.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-ensemble-collier-boucles-plaque-or", "name": {"fr": "Ensemble collier et boucles d'oreilles en acier inoxydable plaqué or 18 carats", "ar": "طقم عقد وأقراط من الفولاذ المقاوم للصدأ مطلي بالذهب 18 قيراط", "en": "Stainless steel necklace & earrings set, 18k gold plated"}, "price": 99, "description": {"fr": "Ensemble 2 pièces : collier et boucles d'oreilles en acier inoxydable plaqué or 18 carats. Modèle exact et emballage à confirmer. Photo d'illustration — aperçu uniquement.", "ar": "طقم من قطعتين: عقد وأقراط من الفولاذ المقاوم للصدأ مطلي بذهب 18 قيراط. الموديل والتغليف يؤكدو. صورة توضيحية — للمعاينة فقط.", "en": "Two-piece set: necklace and earrings in 18k gold-plated stainless steel. Exact model and packaging to be confirmed. Illustrative photo — preview only."}, "features": {"fr": ["Acier inoxydable", "Plaqué or 18 carats", "2 pièces"], "ar": ["فولاذ مقاوم للصدأ", "مطلي ذهب 18 قيراط", "قطعتين"], "en": ["Stainless steel", "18k gold plated", "2 pieces"]}, "category": "bijoux", "subcategory": "parures", "tags": ["preview", "bijoux"], "image": "https://images.pexels.com/photos/12194264/pexels-photo-12194264.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/12194264/pexels-photo-12194264.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-lattafa-yara-elixir-100ml", "name": {"fr": "Lattafa Yara Elixir – Eau de parfum femme 100 ml", "ar": "لطافة يارا إليكسير – ماء عطر نسائي 100 مل", "en": "Lattafa Yara Elixir – Women's eau de parfum 100 ml"}, "price": 249, "description": {"fr": "Eau de parfum pour femme de la maison Lattafa, flacon 100 ml. Authenticité, lot et date de fabrication à vérifier auprès du fournisseur avant toute vente. Photo d'illustration — aperçu uniquement.", "ar": "ماء عطر نسائي من دار لطافة، 100 مل. الأصالة ورقم الدفعة وتاريخ الصنع يتأكدو مع المورد قبل البيع. صورة توضيحية — للمعاينة فقط.", "en": "Women's eau de parfum by Lattafa, 100 ml bottle. Authenticity, batch and production date to be verified with the supplier. Illustrative photo — preview only."}, "features": {"fr": ["Eau de parfum", "100 ml", "Femme"], "ar": ["ماء عطر", "100 مل", "نسائي"], "en": ["Eau de parfum", "100 ml", "Women"]}, "category": "parfums", "subcategory": "parfums-femme", "tags": ["preview", "parfums"], "image": "https://images.pexels.com/photos/14882099/pexels-photo-14882099.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/14882099/pexels-photo-14882099.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true},
+  {"id": "preview-lattafa-kingdom-men-100ml", "name": {"fr": "Lattafa Kingdom Men – Eau de parfum homme 100 ml", "ar": "لطافة كينغدوم – ماء عطر رجالي 100 مل", "en": "Lattafa Kingdom Men – Men's eau de parfum 100 ml"}, "price": 399, "description": {"fr": "Eau de parfum pour homme de la maison Lattafa, flacon 100 ml. Authenticité, lot et date de fabrication à vérifier auprès du fournisseur avant toute vente. Photo d'illustration — aperçu uniquement.", "ar": "ماء عطر رجالي من دار لطافة، 100 مل. الأصالة ورقم الدفعة وتاريخ الصنع يتأكدو مع المورد قبل البيع. صورة توضيحية — للمعاينة فقط.", "en": "Men's eau de parfum by Lattafa, 100 ml bottle. Authenticity, batch and production date to be verified with the supplier. Illustrative photo — preview only."}, "features": {"fr": ["Eau de parfum", "100 ml", "Homme"], "ar": ["ماء عطر", "100 مل", "رجالي"], "en": ["Eau de parfum", "100 ml", "Men"]}, "category": "parfums", "subcategory": "parfums-homme", "tags": ["preview", "parfums"], "image": "https://images.pexels.com/photos/33711974/pexels-photo-33711974.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop", "images": ["https://images.pexels.com/photos/9202849/pexels-photo-9202849.jpeg?auto=compress&cs=tinysrgb&w=1000&h=1000&fit=crop"], "additionalImages": [], "rating": 0, "reviewsCount": 0, "inStock": true, "stockStatus": "in_stock", "isActive": true, "sizes": [], "colors": [], "isDemo": true}
 ];
 
-export const DISPLAY_PHONE = "0649264408";
-export const WHATSAPP_NUMBER = "212649264408";
-export const WHATSAPP_LINK = "https://wa.me/212649264408";
+// Contact channels live in ./contactConfig — the call line and WhatsApp Business are separate settings.
+export { buildWhatsAppUrl, WHATSAPP_BUSINESS_DISPLAY } from './contactConfig';
 
-export const ORDER_SUPPORT_NUMBER = DISPLAY_PHONE;
-export const WA_LINK = WHATSAPP_LINK;
+/** Phone number for calls (tel:) — NOT used for WhatsApp. */
+export const DISPLAY_PHONE = CALL_PHONE_DISPLAY;
+export const ORDER_SUPPORT_NUMBER = CALL_PHONE_DISPLAY;
+/** WhatsApp Business only — NOT used for calls. */
+export const WHATSAPP_NUMBER = WHATSAPP_BUSINESS_NUMBER;
+export const WHATSAPP_LINK = WHATSAPP_BUSINESS_LINK;
+export const WA_LINK = WHATSAPP_BUSINESS_LINK;
 
 export const MOROCCAN_CITIES = [
   "Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir", "Meknès", "Oujda", 

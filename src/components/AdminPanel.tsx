@@ -1,9 +1,29 @@
+import { isVideoUrl, productVideosOf, type ProductVideo } from '../productVideos';
 import React, { useEffect, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { Package, ClipboardList, Settings, Plus, Trash2, Edit2, CheckCircle2, RefreshCw, X, Search, ChevronRight, Ban, Truck, ShieldCheck, CornerDownRight, BarChart3, MapPin, Phone, ShoppingCart, BadgeCheck, Compass } from 'lucide-react';
 import { Product, Category, Order, Language } from '../types';
-import { MOROCCAN_CITIES } from '../data';
-import { getTrackingConfig, saveTrackingConfig, TrackingConfig, isTrackerValid } from '../utils/analytics';
+import { MOROCCAN_CITIES, ORDER_SUPPORT_NUMBER, WHATSAPP_NUMBER } from '../data';
+import AdminStorefrontWorkspace from './AdminStorefrontWorkspace';
+import AdminTrackingWorkspace from './AdminTrackingWorkspace';
+import AdminShippingEditor from './AdminShippingEditor';
 import ProductImage from './ProductImage';
+import AdminWorkspaceLayout from './AdminWorkspaceLayout';
+import AdminDashboardWorkspace from './AdminDashboardWorkspace';
+import AdminCustomersWorkspace from './AdminCustomersWorkspace';
+import AdminOrdersWorkspace from './AdminOrdersWorkspace';
+import AdminProductsWorkspace from './AdminProductsWorkspace';
+import AdminReviewsWorkspace from './AdminReviewsWorkspace';
+import AdminTeamWorkspace from './AdminTeamWorkspace';
+import AdminConfirmationWorkspace from './AdminConfirmationWorkspace';
+import ErpSections from './erp/ErpSections';
+import { itemDetails } from '../variants/model';
+import AdminActivityWorkspace from './AdminActivityWorkspace';
+import AdminPasswordChange from './AdminPasswordChange';
+import { CANCEL_REASONS, CANCEL_REASON_LABELS } from '../orderStatuses';
+import AdminCategoriesWorkspace from './AdminCategoriesWorkspace';
+import { STORE_DEPARTMENTS, isPublicStoreCategory } from '../storefrontDepartments';
+import { getStoreSubcategories } from '../storefrontSubcategories';
 
 interface AdminPanelProps {
   language: Language;
@@ -28,17 +48,108 @@ export default function AdminPanel({
   setOrders,
   isOrdersApiConfigured = false
 }: AdminPanelProps) {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'categories' | 'marketing'>('dashboard');
+  // Dates are persisted in UTC; display them consistently in Morocco's local time.
+  const formatMoroccoDate = (value?: string | null) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat('fr-MA', {
+      timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit',
+      year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(date);
+  };
 
-  const isUsingDefaultPassword = false;
+  const [activeTab, setActiveTab] = useState<string>('dashboard');
+
+  const [launchStatus, setLaunchStatus] = useState<{databaseReady:boolean;adminConfigured:boolean;checkoutEnabled:boolean;checkoutVerified:boolean}|null>(null);
+  const [d1ProbeStatus, setD1ProbeStatus] = useState<'idle'|'running'|'success'|'error'>('idle');
+  const [checkoutDiagnostic,setCheckoutDiagnostic] = useState<{success?:boolean;total?:number;shippingCost?:number;cleanupVerified?:boolean;error?:string}|null>(null);
+  const [checkoutDiagnosticBusy,setCheckoutDiagnosticBusy]=useState(false);
+  const runCheckoutDiagnostic=async ()=>{
+    setCheckoutDiagnosticBusy(true);
+    try{
+      const res=await fetch('/api/admin/checkout-diagnostic',{method:'POST',credentials:'same-origin'});
+      const data:any=await res.json();
+      setCheckoutDiagnostic(res.ok?data:{error:data.error||'HTTP '+res.status});
+    }catch{setCheckoutDiagnostic({error:'Erreur réseau'});}
+    finally{setCheckoutDiagnosticBusy(false);}
+  };
+
+  const checkAmeexSandbox = async () => {
+    setAmeexBusy(true);
+    setAmeexStatus('Vérification de session…');
+    try {
+      const sessionResponse=await fetch('/api/admin/session',{credentials:'same-origin',cache:'no-store'});
+      const sessionInfo:any=await sessionResponse.json();
+      if (!sessionInfo?.authenticated) {
+        setIsAuthenticated(false);
+        setAmeexStatus('Session expirée : reconnectez-vous à GLOBABOX.');
+        return;
+      }
+      const statusResponse=await fetch('/api/admin/ameex-sandbox-status',{credentials:'same-origin',cache:'no-store'});
+      if(statusResponse.status===401) {
+        setIsAuthenticated(false);
+        setAmeexStatus('Session expirée : reconnectez-vous.');
+        return;
+      }
+      const status:any=await statusResponse.json();
+      if(!statusResponse.ok) throw new Error('Statut API HTTP '+statusResponse.status);
+      if(!status.configured) {
+        setAmeexStatus('Clés test non reconnues sur le Worker déployé. Vérifiez les secrets AMEEX_API_ID et AMEEX_API_KEY_TEST.');
+        return;
+      }
+      const citiesResponse=await fetch('/api/admin/ameex-sandbox-cities',{credentials:'same-origin',cache:'no-store'});
+      const cities:any=await citiesResponse.json();
+      // Display only server-sanitized response metadata within the admin UI.
+      // Direct browser navigation to /api/admin/* may not share the working session.
+      const shape=cities?.responseShape;
+      const summary=shape && typeof shape === 'object'
+        ? ' Type: '+String(shape.rootType ?? '?')+
+          ' | Champs: '+(Array.isArray(shape.rootKeys) ? shape.rootKeys.map(String).join(', ') : '?')+
+          ' | cities: '+String(shape.citiesType ?? '?')+
+          ' | Nombre entrées: '+String(shape.citiesCount ?? '?')
+        : ' (aucun diagnostic de format disponible)';
+      setAmeexStatus(cities.authenticationUnverified ? 'AMEEX renvoie login/api au lieu des villes : authentification ou accès API à vérifier dans le compte GLOBABOX (clé TEST et API ID de la même entreprise). Aucun colis créé.' : citiesResponse.ok && cities.success
+        ? 'Sandbox connecté ! Lecture villes validée (nombre : '+(cities.citiesCount ?? 'non fourni')+'). Aucun colis créé.'
+        : (cities.reachable ? 'AMEEX accessible, format des villes non reconnu. '+summary : 'Clés détectées, mais lecture villes échouée (HTTP '+citiesResponse.status+', AMEEX '+(cities.upstreamStatus??'indisponible')+').'));
+    } catch(e) {setAmeexStatus('Erreur de connexion : '+(e instanceof Error?e.message:'inconnue'));}
+    finally{setAmeexBusy(false);}
+  };
+  const runAmeexSandboxParcel = async () => {
+    if (!window.confirm('Créer UN colis fictif AMEEX SANDBOX ? Aucun client ni commande réelle ne sera utilisé. Ce test ne pourra pas être répété.')) return;
+    setAmeexBusy(true);
+    setAmeexStatus('Création du colis fictif dans le sandbox…');
+    try {
+      const res=await fetch('/api/admin/ameex-sandbox-parcel',{method:'POST',credentials:'same-origin'});
+      const data:any=await res.json();
+      setAmeexStatus(res.ok
+        ? 'Test AMEEX Sandbox exécuté : HTTP '+data.httpStatus+'. '+(data.accepted?'Confirmation API explicite reçue.':'Statut de création non confirmé : vérifier dans Colis sandbox.')
+        : 'Test non validé : '+(data.error||'HTTP '+res.status)+'. Ne pas réessayer automatiquement.');
+    }catch{
+      setAmeexStatus('Connexion interrompue : résultat indéterminé. Ne pas réessayer automatiquement.');
+    }finally{setAmeexBusy(false);}
+  };
+  const runD1Probe = async () => {
+    setD1ProbeStatus('running');
+    try {
+      const response = await fetch('/api/admin/verify-d1-write', {method:'POST', credentials:'same-origin'});
+      const data:any = await response.json();
+      setD1ProbeStatus(response.ok && data?.databaseWriteVerified === true ? 'success' : 'error');
+    } catch {setD1ProbeStatus('error');}
+  };
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  /** Signed-in employee (owner or staff) with the permissions the server granted. */
+  const [me, setMe] = useState<{id:string;username:string;name:string;role:string;isOwner:boolean;permissions:string[];mustChangePassword:boolean}|null>(null);
+  const can = (perm: string) => !!me?.permissions.includes(perm);
   const [authLoading, setAuthLoading] = useState(true);
+  const [ameexStatus, setAmeexStatus] = useState<string>('Non vérifié');
+  const [ameexBusy, setAmeexBusy] = useState(false);
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   useEffect(() => {
-    fetch('/api/admin/session').then(r => r.ok ? r.json() : { authenticated: false })
-      .then(d => setIsAuthenticated(d.authenticated === true))
+    fetch('/api/admin/session', {credentials:'same-origin',cache:'no-store'}).then(r => r.ok ? r.json() : { authenticated: false })
+      .then((d: any) => { const ok = d?.authenticated === true; setIsAuthenticated(ok); setMe(ok && d.user ? d.user : null); })
       .catch(() => setIsAuthenticated(false)).finally(() => setAuthLoading(false));
   }, []);
   const handleLogin = async (e: React.FormEvent) => {
@@ -47,7 +158,18 @@ export default function AdminPanel({
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: usernameInput, password: passwordInput })
     }).catch(() => null);
-    if (res?.ok) { setIsAuthenticated(true); setPasswordInput(''); setErrorMessage(''); }
+    if (res?.ok) {
+      // A successful login response is not enough: verify the session cookie was
+      // actually persisted before displaying protected admin actions.
+      const verified:any = await fetch('/api/admin/session', {credentials:'same-origin',cache:'no-store'})
+        .then(r=>r.ok?r.json():null).catch(()=>null);
+      if (verified?.authenticated === true) {
+        setMe(verified.user || null);
+        setIsAuthenticated(true); setPasswordInput(''); setErrorMessage('');
+      } else {
+        setErrorMessage('Connexion acceptée, mais session non conservée. Autorisez les cookies de globabox.com, puis réessayez.');
+      }
+    }
     else if (res?.status === 503) setErrorMessage('Serveur non configuré : vérifiez ADMIN_PASSWORD (12+ caractères) et ADMIN_SESSION_SECRET (32+ caractères) dans Runtime Secrets.');
     else if (res?.status === 401) setErrorMessage('Nom d’utilisateur ou mot de passe incorrect.');
     else if (res?.status === 403) setErrorMessage('Origine du site refusée. Ouvrez directement le lien workers.dev.');
@@ -55,8 +177,23 @@ export default function AdminPanel({
   };
   const handleLogout = async () => {
     await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
-    setIsAuthenticated(false); setPasswordInput(''); setUsernameInput('');
+    setIsAuthenticated(false); setMe(null); setOrders([]); setPasswordInput(''); setUsernameInput('');
   };
+
+  useEffect(() => {
+    if (!isAuthenticated) {setLaunchStatus(null);return;}
+    fetch('/api/launch-readiness', {cache:'no-store'})
+      .then(r => r.json()).then(data => setLaunchStatus(data)).catch(() => setLaunchStatus(null));
+  }, [isAuthenticated]);
+
+  // Orders are private: load them only after server-side admin authentication.
+  useEffect(() => {
+    if (!isAuthenticated || !me || me.mustChangePassword || !me.permissions.includes('orders.view')) { setOrders([]); return; }
+    fetch('/api/orders', {credentials:'same-origin'})
+      .then(async r => { if(!r.ok) throw new Error('Orders HTTP ' + r.status); return r.json(); })
+      .then(data => { if(Array.isArray(data)) setOrders(data); })
+      .catch(err => { console.error('[ADMIN] Cannot load orders',err); setRefreshError('Impossible de charger les commandes'); });
+  }, [isAuthenticated, me]);
 
   // --- Segmented Moroccan E-commerce Dashboard KPI Calculations ---
   const statTotalOrders = orders.length;
@@ -67,12 +204,79 @@ export default function AdminPanel({
   const statDeliveredOrders = orders.filter(o => o.status === 'delivered').length;
   const statCancelledOrders = orders.filter(o => o.status === 'cancelled').length;
   const statTotalRevenue = orders
-    .filter(o => o.status !== 'cancelled')
+    .filter(o => o.status === 'delivered')
     .reduce((acc, o) => acc + o.total, 0);
   
-  // Marketing Config state
-  const [trackingForm, setTrackingForm] = useState<TrackingConfig>(() => getTrackingConfig());
-  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // Dashboard analytics: real orders only, with calendar-aware periods and comparisons.
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<'7d'|'15d'|'1m'|'4m'|'6m'|'1y'>('7d');
+  const analyticsNow = new Date();
+  const shiftCalendarMonth = (date: Date, delta: number) => {
+    const shifted = new Date(date);
+    const day = shifted.getDate();
+    shifted.setDate(1);
+    shifted.setMonth(shifted.getMonth() + delta);
+    const lastDay = new Date(shifted.getFullYear(), shifted.getMonth() + 1, 0).getDate();
+    shifted.setDate(Math.min(day, lastDay));
+    return shifted;
+  };
+  const analyticsMonthCount = analyticsPeriod === '4m' ? 4 : analyticsPeriod === '6m' ? 6 : analyticsPeriod === '1y' ? 12 : 0;
+  const analyticsStart = new Date(analyticsNow);
+  analyticsStart.setHours(0,0,0,0);
+  if (analyticsPeriod === '7d') analyticsStart.setDate(analyticsStart.getDate() - 6);
+  else if (analyticsPeriod === '15d') analyticsStart.setDate(analyticsStart.getDate() - 14);
+  else if (analyticsPeriod === '1m') {
+    const oneMonthAgo = shiftCalendarMonth(analyticsNow, -1);
+    analyticsStart.setTime(oneMonthAgo.getTime());
+    analyticsStart.setHours(0,0,0,0);
+  } else {
+    analyticsStart.setDate(1);
+    analyticsStart.setMonth(analyticsStart.getMonth() - (analyticsMonthCount - 1));
+  }
+  const analyticsPreviousStart = analyticsMonthCount
+    ? shiftCalendarMonth(analyticsStart, -analyticsMonthCount)
+    : analyticsPeriod === '1m'
+      ? shiftCalendarMonth(analyticsStart, -1)
+      : new Date(analyticsStart.getTime() - (analyticsPeriod === '7d' ? 7 : 15) * 86400000);
+  const getOrderDate = (order: Order) => {
+    const parsed = new Date(order.createdAt || order.date);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+  const currentPeriodOrders = orders.filter(order => { const d=getOrderDate(order); return !!d && d >= analyticsStart && d <= analyticsNow; });
+  const previousPeriodOrders = orders.filter(order => { const d=getOrderDate(order); return !!d && d >= analyticsPreviousStart && d < analyticsStart; });
+  const deliveredRevenue = (list: Order[]) => list.filter(o=>o.status==='delivered').reduce((sum,o)=>sum+Number(o.finalTotal ?? o.total ?? 0),0);
+  const currentRevenue = deliveredRevenue(currentPeriodOrders);
+  const previousRevenue = deliveredRevenue(previousPeriodOrders);
+  const revenueChange = previousRevenue > 0 ? ((currentRevenue-previousRevenue)/previousRevenue)*100 : null;
+  const currentDelivered = currentPeriodOrders.filter(o=>o.status==='delivered').length;
+  const averageOrderValue = currentDelivered ? currentRevenue/currentDelivered : 0;
+  const statusPercent = (status: Order['status']) => currentPeriodOrders.length ? currentPeriodOrders.filter(o=>o.status===status).length/currentPeriodOrders.length*100 : 0;
+  const analyticsBuckets = (() => {
+    const monthly = analyticsMonthCount > 0;
+    const count = monthly ? analyticsMonthCount : Math.max(1, Math.floor((new Date(analyticsNow.getFullYear(),analyticsNow.getMonth(),analyticsNow.getDate()).getTime()-new Date(analyticsStart.getFullYear(),analyticsStart.getMonth(),analyticsStart.getDate()).getTime())/86400000)+1);
+    const buckets = Array.from({length:count},(_,i)=>{
+      const start = new Date(analyticsStart);
+      if(monthly){ start.setDate(1); start.setMonth(start.getMonth()+i); }
+      else start.setDate(start.getDate()+i);
+      const end = new Date(start);
+      if(monthly){ end.setMonth(end.getMonth()+1); end.setMilliseconds(-1); }
+      else { end.setDate(end.getDate()+1); end.setMilliseconds(-1); }
+      return {start,end,label:monthly?new Intl.DateTimeFormat('fr-FR',{month:'short',year:'2-digit'}).format(start):new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit'}).format(start),revenue:0,orders:0};
+    });
+    currentPeriodOrders.forEach(order=>{
+      const d=getOrderDate(order); if(!d)return;
+      const bucket=buckets.find(item=>d>=item.start&&d<=item.end);
+      if(bucket){bucket.orders++;if(order.status==='delivered')bucket.revenue+=Number(order.finalTotal??order.total??0);}
+    });
+    return buckets;
+  })();
+  const maxAnalyticsRevenue = Math.max(1,...analyticsBuckets.map(b=>b.revenue));
+  const maxAnalyticsOrders = Math.max(1,...analyticsBuckets.map(b=>b.orders));
+  const topSellingProducts = (() => {
+    const totals = new Map<string,number>();
+    currentPeriodOrders.filter(o=>o.status==='delivered').forEach(o=>o.items?.forEach(item=>totals.set(item.productName,(totals.get(item.productName)||0)+Number(item.quantity||0))));
+    return [...totals.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);
+  })();
 
   // Live Sync / Refresh orders logic
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -94,7 +298,7 @@ export default function AdminPanel({
         sortedOrders.sort((a, b) => b.id.localeCompare(a.id));
 
         setOrders(sortedOrders);
-        localStorage.setItem('globabox_orders', JSON.stringify(sortedOrders));
+
         setRefreshSuccess('Commandes actualisées avec succès depuis le serveur');
         setTimeout(() => setRefreshSuccess(null), 5000);
       } else {
@@ -116,20 +320,37 @@ export default function AdminPanel({
 
   // Searching Products
   const [productQuery, setProductQuery] = useState('');
+  const [tagsInput,setTagsInput] = useState('');
+  const [productStatusFilter,setProductStatusFilter]=useState<'all'|'published'|'draft'|'outofstock'>('all');
   const [adminProducts, setAdminProducts] = useState<Product[]>([]);
+  // Bulk product selection/actions: supports selecting the whole filtered catalog (including 100+ products).
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const [catalogLoadError, setCatalogLoadError] = useState('');
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !me || me.mustChangePassword || !me.permissions.includes('products.view')) return;
     fetch('/api/admin/products', { credentials: 'same-origin' })
       .then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(items => { if (Array.isArray(items)) setAdminProducts(items); })
       .catch(err => { console.error('Admin catalog load error',err); setCatalogLoadError('Catalogue administrateur indisponible'); });
-  }, [isAuthenticated]);
+  }, [isAuthenticated, me]);
 
 
   // Editing Product states
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
+  // Ensure the editor is visible after selecting Add/Edit from a long catalog list.
+  useEffect(()=>{
+    if(activeTab!=='products'||(!isAddingProduct&&!editingProduct))return;
+    const frame=window.requestAnimationFrame(()=>{
+      document.getElementById('gb-product-editor')?.scrollIntoView({
+        behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
+        block:'start'
+      });
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[activeTab,isAddingProduct,editingProduct?.id]);
+
   const [productForm, setProductForm] = useState<{
     id: string;
     nameFr: string;
@@ -141,8 +362,11 @@ export default function AdminPanel({
     descAr: string;
     descEn: string;
     category: string;
+    subcategory: string;
     image: string;
     additionalImages: string[];
+    videos: ProductVideo[];
+    purchasePrice?: number;
     inStock: boolean;
     stockStatus: 'in_stock' | 'limited' | 'out_of_stock';
     bestSeller: boolean;
@@ -154,6 +378,18 @@ export default function AdminPanel({
     featuresFr: string[];
     featuresAr: string[];
     featuresEn: string[];
+    tags: string[];
+    sku: string;
+    barcode: string;
+    seoTitle: string;
+    seoDescription: string;
+    needsSupplierVerification: boolean;
+    imageRightsConfirmed: boolean;
+    readyToPublish: boolean;
+    sourceUrl: string;
+    supplier: string;
+    sizes: string[];
+    colors: string[];
   }>({
     id: '',
     nameFr: '',
@@ -164,9 +400,11 @@ export default function AdminPanel({
     descFr: '',
     descAr: '',
     descEn: '',
-    category: 'camping',
+    category: 'maison',
+    subcategory: '',
     image: '',
     additionalImages: [],
+    videos: [],
     inStock: true,
     stockStatus: 'in_stock',
     bestSeller: false,
@@ -178,37 +416,32 @@ export default function AdminPanel({
     featuresFr: [],
     featuresAr: [],
     featuresEn: [],
-  });
-
-  // Editing Category states
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [categoryForm, setCategoryForm] = useState<{
-    id: string;
-    nameFr: string;
-    nameAr: string;
-    nameEn: string;
-    image: string;
-  }>({
-    id: '',
-    nameFr: '',
-    nameAr: '',
-    nameEn: '',
-    image: '',
+    tags: [],sku: '',barcode: '',seoTitle: '',seoDescription: '',
+    needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',sizes:[],colors:[],
   });
 
   // Persist before updating the visible order; never report an unsaved state as successful.
   const handleUpdateOrderStatus = async (orderId: string, newStatus: Order['status']) => {
+    // A cancellation always records a reason (statistics and audit).
+    let cancelReason: string | undefined;
+    if (newStatus === 'cancelled') {
+      const list = CANCEL_REASONS.map((r, i) => `${i + 1}. ${CANCEL_REASON_LABELS[r][language] || CANCEL_REASON_LABELS[r].fr}`).join('\n');
+      const answer = window.prompt((language === 'ar' ? 'سبب الإلغاء (رقم):' : language === 'en' ? 'Cancellation reason (number):' : 'Motif d’annulation (numéro) :') + '\n' + list, '1');
+      const idx = Number(answer) - 1;
+      if (answer === null) return;
+      if (!(idx >= 0 && idx < CANCEL_REASONS.length)) { alert(language === 'en' ? 'Invalid reason.' : 'Motif invalide.'); return; }
+      cancelReason = CANCEL_REASONS[idx];
+    }
     try {
       const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ status: newStatus })
+        body: JSON.stringify({ status: newStatus, ...(cancelReason ? { cancelReason } : {}) })
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const updated = orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o);
-      setOrders(updated);
-      localStorage.setItem('globabox_orders', JSON.stringify(updated));
+      setOrders(current => current.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
+
     } catch (err) {
       console.error('[GLOBABOX] Order status could not be saved', err);
       alert("La modification n'a pas été enregistrée. Veuillez actualiser les commandes.");
@@ -216,101 +449,60 @@ export default function AdminPanel({
     }
   };
 
-  const handleDeleteOrder = async (orderId: string) => {
-    if (!window.confirm('Voulez-vous vraiment supprimer cette commande ?')) return;
-    try {
-      const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
-        method: 'DELETE', credentials: 'same-origin'
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const updated = orders.filter(o => o.id !== orderId);
-      setOrders(updated);
-      localStorage.setItem('globabox_orders', JSON.stringify(updated));
-    } catch (err) {
-      console.error('[GLOBABOX] Order deletion failed', err);
-      alert("La commande n'a pas été supprimée sur le serveur.");
-    }
+  const handleCancelOrder = async (orderId: string) => {
+    const order=orders.find(item=>item.id===orderId);
+    if(!order || order.status==='cancelled')return;
+    await handleUpdateOrderStatus(orderId,'cancelled');
   };
 
-  // Export Orders to CSV helper
+  // Export complete order records for spreadsheet use (Excel-compatible CSV).
   const exportOrdersToCSV = () => {
     if (orders.length === 0) {
-      alert("Aucune de vos commandes Globabox n'est disponible pour l'export.");
+      alert("Aucune commande visible dans l’Admin à exporter.");
       return;
     }
-
-    // Prepare headers
     const headers = [
-      "ID Commande",
-      "Reference",
-      "Date",
-      "Statut",
-      "Nom Complet",
-      "Telephone",
-      "Ville",
-      "Adresse",
-      "Notes",
-      "Produits Commandes",
-      "Sous-total (DH)",
-      "Livraison (DH)",
-      "Livraison Gratuite",
-      "Total Final (DH)"
+      "ID Commande", "Référence", "Date commande", "Dernière mise à jour", "Statut",
+      "Nom complet", "Téléphone", "Ville", "Adresse", "Notes client",
+      "Produits commandés", "Sous-total (DH)", "Livraison (DH)", "Livraison gratuite",
+      "Total final (DH)", "Mode de paiement", "Transporteur", "Numéro de suivi", "Note livraison"
     ];
-
-    // Build the rows
+    const csvCell = (value: unknown) => {
+      const text = value === null || value === undefined ? '' : String(value);
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
     const rows = orders.map(order => {
-      const itemsListStr = order.items
-        .map(it => `${it.productName} (x${it.quantity})`)
-        .join(' + ');
-
-      // Clean string values from double quotes to avoid CSV formatting corruption
-      const cleanName = (order.fullName || '').replace(/"/g, '""');
-      const cleanPhone = (order.phoneNumber || '').replace(/"/g, '""');
-      const cleanCity = (order.city || '').replace(/"/g, '""');
-      const cleanAddress = (order.deliveryAddress || '').replace(/"/g, '""');
-      const cleanNotes = (order.notes || '').replace(/"/g, '""');
-      const cleanItems = itemsListStr.replace(/"/g, '""');
-
-      const subtotalVal = order.subtotal !== undefined 
-        ? order.subtotal 
+      const items = Array.isArray(order.items)
+        ? order.items.map(item => `${item.productName}${itemDetails(item)} (x${item.quantity})`).join(' + ')
+        : '';
+      const subtotal = order.subtotal !== undefined
+        ? order.subtotal
         : (order.total >= 500 ? order.total : Math.max(0, order.total - 35));
-      const shippingCostVal = order.shippingCost !== undefined 
-        ? order.shippingCost 
+      const shippingCost = order.shippingCost !== undefined
+        ? order.shippingCost
         : (order.total >= 500 ? 0 : 35);
-      const isFreeStr = order.freeShipping !== undefined 
-        ? (order.freeShipping ? "Oui" : "Non") 
-        : (order.total >= 500 ? "Oui" : "Non");
-
+      const freeShipping = order.freeShipping !== undefined
+        ? order.freeShipping
+        : order.total >= 500;
       return [
-        `"${order.id}"`,
-        `"${order.reference}"`,
-        `"${order.date}"`,
-        `"${order.status}"`,
-        `"${cleanName}"`,
-        `"${cleanPhone}"`,
-        `"${cleanCity}"`,
-        `"${cleanAddress}"`,
-        `"${cleanNotes}"`,
-        `"${cleanItems}"`,
-        subtotalVal,
-        shippingCostVal,
-        `"${isFreeStr}"`,
-        order.total
-      ];
+        order.id, order.reference, order.createdAt || order.date, order.shipping?.updatedAt || '',
+        order.status, order.fullName, order.phoneNumber, order.city, order.deliveryAddress,
+        order.notes, items, subtotal, shippingCost, freeShipping ? 'Oui' : 'Non',
+        order.finalTotal ?? order.total, order.paymentMethod || '',
+        order.shipping?.carrier || '', order.shipping?.trackingNumber || '',
+        order.shipping?.internalNote || ''
+      ].map(csvCell);
     });
-
-    // Concatenate headers and lines with BOM header for accurate Excel encoding compatibility
-    const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(line => line.join(','))].join('\n');
-
-    // Trigger file download
+    const csvContent = "\uFEFF" + [headers.map(csvCell).join(','), ...rows.map(row => row.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    const link = document.createElement('a');
     link.href = url;
-    link.setAttribute("download", `globabox_orders_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.download = `globabox_commandes_completes_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Helper to parse complex CSV cells keeping quotes / commas separated correctly
@@ -338,13 +530,183 @@ export default function AdminPanel({
     return result;
   };
 
-  // Export products as JSON backup
-  const exportProductsToJSON = () => {
-    if (products.length === 0) {
+  // Export the current admin product catalogue to a real Excel workbook.
+  const exportProductsToExcel = () => {
+    if (adminProducts.length === 0) {
       alert("Aucun produit à exporter.");
       return;
     }
-    const dataStr = JSON.stringify(products, null, 2);
+    const rows = adminProducts.map(p => ({
+      "ID": p.id,
+      "Nom FR": p.name?.fr || "",
+      "Nom AR": p.name?.ar || "",
+      "Nom EN": p.name?.en || "",
+      "Prix": p.price ?? "",
+      "Ancien Prix": p.originalPrice ?? "",
+      "Categorie": p.category || "",
+      "Sous-categorie": p.subcategory || "",
+      "Image Principale": p.image || "",
+      "Images Galerie": (p.additionalImages || []).join(";"),
+      "Etat Stock": p.stockStatus || (p.inStock ? "in_stock" : "out_of_stock"),
+      "Meilleure Vente": p.bestSeller ? "TRUE" : "FALSE",
+      "Nouveaute": p.newArrival ? "TRUE" : "FALSE",
+      "En Vedette": p.featured ? "TRUE" : "FALSE",
+      "Publie": p.isActive === true ? "TRUE" : "FALSE",
+      "SKU": p.sku || "",
+      "Code-barres": p.barcode || "",
+      "Tags": (p.tags || []).join(";"),
+      "Description FR": p.description?.fr || "",
+      "Description AR": p.description?.ar || "",
+      "Description EN": p.description?.en || "",
+      "Caracteristiques FR": (p.features?.fr || []).join(";"),
+      "Caracteristiques AR": (p.features?.ar || []).join(";"),
+      "Caracteristiques EN": (p.features?.en || []).join(";"),
+      "SEO Titre": p.seoTitle || "",
+      "SEO Description": p.seoDescription || ""
+    }));
+    const sheet = XLSX.utils.json_to_sheet(rows);
+    sheet["!cols"] = Object.keys(rows[0]).map(key => ({ wch: Math.min(38, Math.max(14, key.length + 3)) }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Produits");
+    XLSX.writeFile(workbook, `globabox_produits_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+
+  // Download a workbook template that matches the product export columns.
+  const downloadProductsExcelTemplate = () => {
+    const headers = ["ID","Nom FR","Nom AR","Nom EN","Prix","Ancien Prix","Categorie","Sous-categorie","Image Principale","Images Galerie","Etat Stock","Meilleure Vente","Nouveaute","En Vedette","Publie","SKU","Code-barres","Tags","Description FR","Description AR","Description EN","Caracteristiques FR","Caracteristiques AR","Caracteristiques EN","SEO Titre","SEO Description"];
+    const sheet = XLSX.utils.aoa_to_sheet([headers]);
+    sheet["!cols"] = headers.map(() => ({ wch: 22 }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "Produits");
+    XLSX.writeFile(workbook, "modele_import_produits_globabox.xlsx");
+  };
+
+  // Import Excel rows as unpublished drafts. Existing IDs are never overwritten.
+  const importProductsFromExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    if (!file.name.toLowerCase().endsWith(".xlsx") && !file.name.toLowerCase().endsWith(".xls")) {
+      alert("Choisissez un fichier Excel .xlsx ou .xls.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async event => {
+      try {
+        const workbook = XLSX.read(event.target?.result, { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        if (!sheet) { alert("Le fichier Excel ne contient aucune feuille."); return; }
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: false });
+        if (!rows.length || rows.length > 200) {
+          alert("Le fichier doit contenir entre 1 et 200 lignes de produits.");
+          return;
+        }
+        const value = (row: Record<string, unknown>, key: string) => String(row[key] ?? "").trim();
+        const existingIds = new Set(adminProducts.map(product => product.id));
+        const seenIds = new Set<string>();
+        const parsed: Product[] = [];
+        let invalid = 0, duplicate = 0;
+        const list = (raw: string) => raw.split(";").map(item => item.trim()).filter(Boolean);
+        const truthy = (raw: string) => /^(true|1|oui|yes)$/i.test(raw);
+
+        for (const row of rows) {
+          const id = value(row, "ID");
+          const nameFr = value(row, "Nom FR");
+          const price = Number(value(row, "Prix").replace(",", "."));
+          const category = value(row, "Categorie");
+          const image = value(row, "Image Principale");
+          if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || !nameFr ||
+              !Number.isFinite(price) || price <= 0 || !category ||
+              (image && !image.toLowerCase().startsWith("https://"))) {
+            invalid++;
+            continue;
+          }
+          if (existingIds.has(id) || seenIds.has(id)) {
+            duplicate++;
+            continue;
+          }
+          seenIds.add(id);
+          const gallery = list(value(row, "Images Galerie")).filter(url => url.toLowerCase().startsWith("https://"));
+          const rawStock = value(row, "Etat Stock");
+          const stockStatus = (["in_stock","out_of_stock","limited"].includes(rawStock) ? rawStock : "in_stock") as Product["stockStatus"];
+          const descFr = value(row, "Description FR");
+          const descAr = value(row, "Description AR") || descFr;
+          const descEn = value(row, "Description EN") || descFr;
+          const originalPriceValue = Number(value(row, "Ancien Prix").replace(",", "."));
+          parsed.push({
+            id,
+            name: { fr: nameFr, ar: value(row, "Nom AR") || nameFr, en: value(row, "Nom EN") || nameFr },
+            price,
+            ...(Number.isFinite(originalPriceValue) && originalPriceValue > 0 ? { originalPrice: originalPriceValue } : {}),
+            category,
+            subcategory: value(row, "Sous-categorie"),
+            image,
+            images: [image, ...gallery].filter(Boolean),
+            additionalImages: gallery,
+            inStock: stockStatus !== "out_of_stock",
+            stockStatus,
+            bestSeller: truthy(value(row, "Meilleure Vente")),
+            newArrival: truthy(value(row, "Nouveaute")),
+            featured: truthy(value(row, "En Vedette")),
+            description: { fr: descFr, ar: descAr, en: descEn },
+            features: {
+              fr: list(value(row, "Caracteristiques FR")),
+              ar: list(value(row, "Caracteristiques AR")),
+              en: list(value(row, "Caracteristiques EN"))
+            },
+            tags: list(value(row, "Tags")),
+            sku: value(row, "SKU"),
+            barcode: value(row, "Code-barres"),
+            seoTitle: value(row, "SEO Titre"),
+            seoDescription: value(row, "SEO Description"),
+            rating: 0,
+            reviewsCount: 0,
+            isActive: false
+          } as Product);
+        }
+
+        if (!parsed.length) {
+          alert("Aucun produit valide. Vérifiez les colonnes ID, Nom FR, Prix et Categorie. Les identifiants déjà présents sont ignorés.");
+          return;
+        }
+        if (!window.confirm("Importer " + parsed.length + " produit(s) comme BROUILLON(S) dans D1 ? Aucun produit ne sera publié ni remplacé.")) return;
+
+        let created = 0, failed = 0;
+        for (const product of parsed) {
+          try {
+            const response = await fetch("/api/products", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...product, isActive: false, visibilityChanged: false })
+            });
+            if (response.ok) created++;
+            else if (response.status === 409) duplicate++;
+            else failed++;
+          } catch { failed++; }
+        }
+        const refreshed = await fetch("/api/admin/products", { credentials: "same-origin", cache: "no-store" });
+        if (refreshed.ok) {
+          const latest = await refreshed.json();
+          if (Array.isArray(latest)) setAdminProducts(latest);
+        }
+        alert("Import terminé : " + created + " brouillon(s) enregistré(s), " + duplicate + " doublon(s) ignoré(s), " + (invalid + failed) + " ligne(s) invalide(s) ou rejetée(s).");
+      } catch (error) {
+        console.error("[GLOBABOX] Excel import failed", error);
+        alert("Impossible de lire le fichier Excel. Utilisez le modèle GLOBABOX.");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  // Export products as JSON backup
+  const exportProductsToJSON = () => {
+    if (adminProducts.length === 0) {
+      alert("Aucun produit à exporter.");
+      return;
+    }
+    const dataStr = JSON.stringify(adminProducts, null, 2);
     const blob = new Blob([dataStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -355,46 +717,59 @@ export default function AdminPanel({
     document.body.removeChild(link);
   };
 
-  // Import products from JSON file
+  // Import JSON into Cloudflare D1 as DRAFTS. Never show success for a
+  // browser-only write or silently overwrite live products.
   const importProductsFromJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileReader = new FileReader();
     const file = e.target.files?.[0];
     if (!file) return;
-
-    fileReader.onload = (event) => {
+    e.target.value = '';
+    const reader = new FileReader();
+    reader.onload = async event => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (Array.isArray(parsed)) {
-          const isValid = parsed.every(p => p && p.id && p.name && (p.name.fr || p.name.ar || p.name.en));
-          if (!isValid) {
-            alert("Erreur de format : Certains produits n'ont pas d'ID ou de nom.");
-            return;
-          }
-          
-          if (window.confirm(`Voulez-vous importer ${parsed.length} produits ? Les ID en doublon seront écrasés.`)) {
-            const mergedMap = new Map<string, Product>();
-            products.forEach(p => mergedMap.set(p.id, p));
-            parsed.forEach((p: Product) => mergedMap.set(p.id, p));
-            
-            const list = Array.from(mergedMap.values());
-            setProducts(list);
-            localStorage.setItem('globabox_products_v1', JSON.stringify(list));
-            alert("Produits importés avec succès !");
-          }
-        } else {
-          alert("Erreur de format : Les données JSON doivent être un tableau de produits.");
+        const parsed: unknown = JSON.parse(String(event.target?.result || ''));
+        if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 200) {
+          alert('Le fichier JSON doit contenir 1 à 200 produits.'); return;
         }
-      } catch (err) {
-        alert("Erreur lors de la lecture du fichier JSON.");
+        const valid = parsed.every((p: any) =>
+          p && typeof p.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(p.id) &&
+          typeof p.name?.fr === 'string' && !!p.name.fr.trim() &&
+          typeof p.price === 'number' && Number.isFinite(p.price) && p.price > 0 &&
+          typeof p.category === 'string' && !!p.category.trim() &&
+          typeof p.image === 'string' && (p.image === '' || /^https:\/\//.test(p.image)) &&
+          p.isActive !== true);
+        if (!valid) {
+          alert('Import de brouillons uniquement : identifiant, nom français, prix indicatif et catégorie requis. Image facultative tant que la fiche n’est pas publiée.');
+          return;
+        }
+        if (!window.confirm('Importer ' + parsed.length + ' BROUILLON(S) dans D1 ? Les prix et les stocks doivent être vérifiés avant publication. Les photos manquantes restent à ajouter.')) return;
+        let saved = 0, failed = 0;
+        for (const p of parsed) {
+          try {
+            const response = await fetch('/api/products', {
+              method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({...p,isActive:false,visibilityChanged:false})
+            });
+            if (response.ok) saved++; else failed++;
+          } catch { failed++; }
+        }
+        const reload = await fetch('/api/admin/products', {credentials:'same-origin'});
+        if (reload.ok) {
+          const newProducts: unknown = await reload.json();
+          if (Array.isArray(newProducts)) setAdminProducts(newProducts as Product[]);
+        }
+        alert('Import D1 terminé : ' + saved + ' brouillon(s) enregistré(s), ' + failed + ' ignoré(s)/rejeté(s).');
+      } catch {
+        alert('Erreur de lecture du fichier JSON ou d’accès à la base D1.');
       }
     };
-    fileReader.readAsText(file);
-    e.target.value = ''; // Reset input
+    reader.readAsText(file);
   };
+
+
 
   // Export products as CSV backup
   const exportProductsToCSV = () => {
-    if (products.length === 0) {
+    if (adminProducts.length === 0) {
       alert("Aucun produit à exporter.");
       return;
     }
@@ -418,7 +793,7 @@ export default function AdminPanel({
       "Description EN"
     ];
 
-    const rows = products.map(p => {
+    const rows = adminProducts.map(p => {
       const cleanFieldName = (txt: string) => `"${(txt || '').replace(/"/g, '""').trim()}"`;
       
       const id = cleanFieldName(p.id);
@@ -632,33 +1007,58 @@ export default function AdminPanel({
     e.target.value = ''; // Reset input
   };
 
+  const [importOnOpen,setImportOnOpen]=useState(false);
+  const fillCamelDraft=()=>{
+    setEditingProduct(null);
+    setProductForm({
+      id:'camel-electron-40',nameFr:'CAMEL ELECTRON 40 – Sac à dos Trekking 40L',
+      nameAr:'حقيبة ظهر CAMEL ELECTRON 40 للرحلات – 40 لتر',
+      nameEn:'CAMEL ELECTRON 40 – 40L Trekking Backpack',
+      price:329,originalPrice:399,category:'sacs_trekking',
+      descFr:'Sac à dos polyvalent de 40 L pour la randonnée, le voyage et le quotidien. Plusieurs compartiments, bretelles rembourrées réglables et dos ventilé. Bleu et orange. Accessoires illustratifs non inclus.',
+      descAr:'حقيبة ظهر بسعة 40 لتر للتخييم والسفر والرحلات. جيوب متعددة وأحزمة كتف مبطنة وقابلة للتعديل وظهر شبكي للتهوية. اللون أزرق وبرتقالي. الإكسسوارات الظاهرة في الصور للتوضيح فقط.',
+      descEn:'Versatile 40 L trekking backpack with multiple compartments, padded adjustable straps and breathable mesh back. Blue and orange. Photo props not included.',
+      featuresFr:['Capacité annoncée 40 L','Poches multiples','Bretelles réglables et rembourrées','Dos en maille respirante'],
+      featuresAr:['السعة المعلنة 40 لتر','جيوب متعددة','أحزمة مبطنة قابلة للتعديل','ظهر شبكي للتهوية'],
+      featuresEn:['Advertised capacity 40 L','Multiple pockets','Adjustable padded straps','Breathable mesh back'],
+      image:'',additionalImages:[],videos:[],fallbackImage:'',fallbackImages:[],inStock:false,stockStatus:'out_of_stock',
+      bestSeller:false,newArrival:false,featured:false,isActive:false,
+      tags:[],sku:'',barcode:'',seoTitle:'',seoDescription:''
+    });
+    setIsAddingProduct(true);
+  };
   // Initiate Product Create
   const handleStartAddProduct = () => {
     setEditingProduct(null);
+    setTagsInput('');
     setProductForm({
       id: `prod-${Date.now()}`,
       nameFr: '',
       nameAr: '',
       nameEn: '',
-      price: 150,
-      originalPrice: 250,
+      price: 0,
+      originalPrice: 0,
       descFr: '',
       descAr: '',
       descEn: '',
-      category: categories[0]?.id || 'camping',
-      image: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&q=80&w=400',
+      category: categories.find(c=>isPublicStoreCategory(c.id))?.id || STORE_DEPARTMENTS[0].id,
+      subcategory: '',
+      image: '',
       additionalImages: [],
-      inStock: true,
-      stockStatus: 'in_stock',
+    videos: [],
+      inStock: false,
+      stockStatus: 'out_of_stock',
       bestSeller: false,
-      newArrival: true,
+      newArrival: false,
       featured: false,
-      isActive: true,
+      isActive: false,
       fallbackImage: '',
       fallbackImages: [],
-      featuresFr: ['Haute qualité', 'Robuste & Durable'],
-      featuresAr: ['جودة عالية', 'مقاوم للاستخدام'],
-      featuresEn: ['Premium Quality', 'Durable Outdoor gear'],
+      featuresFr: [],
+      featuresAr: [],
+      featuresEn: [],
+      tags: [],sku:'',barcode:'',seoTitle:'',seoDescription:'',
+      needsSupplierVerification:false,imageRightsConfirmed:false,readyToPublish:false,sourceUrl:'',supplier:'',sizes:[],colors:[],
     });
     setIsAddingProduct(true);
   };
@@ -666,6 +1066,7 @@ export default function AdminPanel({
   // Initiate Product Edit
   const handleStartEditProduct = (prod: Product) => {
     setEditingProduct(prod);
+    setTagsInput((prod.tags || []).join(', '));
     setProductForm({
       id: prod.id,
       nameFr: prod.name.fr || '',
@@ -677,8 +1078,12 @@ export default function AdminPanel({
       descAr: prod.description.ar || '',
       descEn: prod.description.en || '',
       category: prod.category,
+      subcategory: prod.subcategory || '',
       image: prod.image,
-      additionalImages: prod.additionalImages || [],
+      // Legacy: video links that were mixed into the photo gallery move to the video section.
+      additionalImages: (prod.additionalImages || []).filter(u => !isVideoUrl(u)),
+      videos: productVideosOf(prod),
+      purchasePrice: (prod as any).purchasePrice,
       inStock: prod.inStock,
       stockStatus: prod.stockStatus || (prod.inStock ? 'in_stock' : 'out_of_stock'),
       bestSeller: !!prod.bestSeller,
@@ -690,131 +1095,107 @@ export default function AdminPanel({
       featuresFr: prod.features?.fr || [],
       featuresAr: prod.features?.ar || [],
       featuresEn: prod.features?.en || [],
+      tags:prod.tags || [],sku:prod.sku || '',barcode:prod.barcode || '',
+      seoTitle:prod.seoTitle || '',seoDescription:prod.seoDescription || '',
+      needsSupplierVerification:prod.needsSupplierVerification === true,
+      imageRightsConfirmed:prod.imageRightsConfirmed === true,
+      readyToPublish:prod.readyToPublish === true,
+      sourceUrl:prod.sourceUrl || '',supplier:prod.supplier || '',
+      sizes:prod.sizes || [],colors:prod.colors || [],
     });
     setIsAddingProduct(false);
   };
 
-  // Save/Update Product details
-  const handleSaveProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // REQUIREMENT 9: Strict Validation
-    if (!productForm.id.trim()) {
-      alert("L'identifiant (Product ID / slug) est obligatoire.");
-      return;
-    }
-    if (!productForm.nameFr.trim()) {
-      alert("Le nom du produit en français est obligatoire.");
-      return;
-    }
-    if (!productForm.price || Number(productForm.price) <= 0) {
-      alert("Le prix du produit est obligatoire et doit être supérieur à zéro.");
-      return;
-    }
-    if (!productForm.category.trim()) {
-      alert("La catégorie du produit est obligatoire.");
-      return;
-    }
-    if (!productForm.image.trim()) {
-      alert("L'image principale du produit est obligatoire.");
-      return;
-    }
+  /** Après enregistrement : l'Admin et la boutique ouverte relisent les données réelles du serveur. */
+  const handleProductSaved = async (saved: Product) => {
+    setAdminProducts(current => current.some(p => p.id === saved.id) ? current.map(p => p.id === saved.id ? { ...p, ...saved } : p) : [saved, ...current]);
+    try {
+      const [admin, shop] = await Promise.all(['/api/admin/products', '/api/products'].map(async path => { const r = await fetch(path, { credentials: 'same-origin' }); return r.ok ? r.json() : null; }));
+      if (Array.isArray(admin)) setAdminProducts(admin);
+      if (Array.isArray(shop)) setProducts(shop);
+    } catch (err) { console.error('[GLOBABOX] Catalogue refresh failed', err); }
+  };
+  /** Une fiche déjà ouverte n'est jamais remplacée sans que l'administrateur la ferme lui-même. */
+  const startNewProduct = () => { if (!isAddingProduct && !editingProduct) handleStartAddProduct(); setActiveTab('products'); };
+  const closeProductEditor = () => { setEditingProduct(null); setIsAddingProduct(false); setImportOnOpen(false); };
 
-    const transformedProduct: Product = {
-      id: productForm.id.trim(),
-      name: {
-        fr: productForm.nameFr.trim(),
-        ar: productForm.nameAr.trim() || productForm.nameFr.trim(),
-        en: productForm.nameEn.trim() || productForm.nameFr.trim(),
-      },
-      price: Number(productForm.price),
-      originalPrice: productForm.originalPrice ? Number(productForm.originalPrice) : undefined,
-      description: {
-        fr: productForm.descFr.trim(),
-        ar: productForm.descAr.trim() || productForm.descFr.trim(),
-        en: productForm.descEn.trim() || productForm.descFr.trim(),
-      },
-      features: {
-        fr: productForm.featuresFr,
-        ar: productForm.featuresAr,
-        en: productForm.featuresEn,
-      },
-      category: productForm.category,
-      image: productForm.image.trim(),
-      images: [productForm.image.trim(), ...(productForm.additionalImages || [])].filter(Boolean),
-      fallbackImage: productForm.fallbackImage || '',
-      fallbackImages: productForm.fallbackImages || [],
-      additionalImages: productForm.additionalImages || [],
-      rating: editingProduct ? editingProduct.rating : 4.5,
-      reviewsCount: editingProduct ? editingProduct.reviewsCount : 12,
-      inStock: productForm.stockStatus !== 'out_of_stock',
-      stockStatus: productForm.stockStatus,
-      bestSeller: productForm.bestSeller,
-      newArrival: productForm.newArrival,
-      featured: productForm.featured,
-      isActive: productForm.isActive,
-      visibilityChanged: editingProduct ? productForm.isActive !== (editingProduct.isActive === true) : true,
-      createdAt: editingProduct ? editingProduct.createdAt : new Date().toISOString(),
-    };
+  // Bulk order selection/actions
+  const toggleOrderSelection = (orderId: string) => {
+    setSelectedOrderIds(current => {
+      const next = new Set(current);
+      if (next.has(orderId)) next.delete(orderId);
+      else next.add(orderId);
+      return next;
+    });
+  };
 
-    if (editingProduct) {
-      // Edit
-      fetch(`/api/products/${editingProduct.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(transformedProduct)
-      })
-      .then(res => {
-        if (!res.ok) throw new Error("Erreur de mise à jour");
-        return res.json();
-      })
-      .then(data => {
-        const updatedList = products.map(p => p.id === editingProduct.id ? data.product : p);
-        setProducts(updatedList);
-        setAdminProducts(current => current.map(p => p.id === editingProduct.id ? data.product : p));
-        localStorage.setItem('globabox_products_v1', JSON.stringify(updatedList));
-        setEditingProduct(null);
-        setIsAddingProduct(false);
-      })
-      .catch(err => {
-        console.error(err);
-        alert("Erreur lors de la mise à jour du produit.");
-      });
-    } else {
-      // Add new
-      const isDuplicate = products.some(p => p.id === transformedProduct.id);
-      if (isDuplicate) {
-        alert("Un produit avec cet identifiant unique (ID / slug) existe déjà !");
-        return;
+  const toggleSelectAllVisibleOrders = () => {
+    setSelectedOrderIds(current => {
+      const next = new Set(current);
+      const allSelected = filteredOrders.length > 0 && filteredOrders.every(o => next.has(o.id));
+      if (allSelected) filteredOrders.forEach(o => next.delete(o.id));
+      else filteredOrders.forEach(o => next.add(o.id));
+      return next;
+    });
+  };
+
+  const clearOrderSelection = () => setSelectedOrderIds(new Set());
+
+  const handleBulkConfirmOrders = async () => {
+    const ids: string[] = Array.from(selectedOrderIds);
+    if (!ids.length) return;
+    if (!window.confirm(`Confirmer ${ids.length} commande(s) sélectionnée(s) ?`)) return;
+
+    let confirmed = 0, failed = 0;
+    for (const id of ids) {
+      try {
+        const response = await fetch(`/api/orders/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ status: 'confirmed' })
+        });
+        if (!response.ok) throw new Error('Confirm failed');
+        confirmed++;
+      } catch {
+        failed++;
       }
-
-      fetch('/api/products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(transformedProduct)
-      })
-      .then(res => {
-        if (!res.ok) throw new Error("Erreur de création");
-        return res.json();
-      })
-      .then(data => {
-        const updatedList = [data.product, ...products];
-        setProducts(updatedList);
-        setAdminProducts(current => [data.product, ...current]);
-        localStorage.setItem('globabox_products_v1', JSON.stringify(updatedList));
-        setEditingProduct(null);
-        setIsAddingProduct(false);
-      })
-      .catch(err => {
-        console.error(err);
-        alert("Erreur lors de la création du produit.");
-      });
     }
+
+    setOrders(current => current.map(order => ids.includes(order.id) ? { ...order, status: 'confirmed' } : order));
+    setSelectedOrderIds(new Set());
+    setRefreshSuccess(`Confirmation terminée : ${confirmed} commande(s) confirmée(s), ${failed} échec(s).`);
+    if (failed) setRefreshError(`${failed} commande(s) n'ont pas pu être confirmée(s).`);
+  };
+
+  const handleBulkDeleteOrders = async () => {
+    const ids: string[] = Array.from(selectedOrderIds);
+    if (!ids.length) return;
+    if (!window.confirm(`Masquer ${ids.length} commande(s) sélectionnée(s) de l’Admin ? Les commandes resteront conservées dans D1 et pourront être récupérées.`)) return;
+
+    let deleted = 0, failed = 0;
+    for (const id of ids) {
+      try {
+        const response = await fetch(`/api/orders/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        });
+        if (!response.ok) throw new Error('Delete failed');
+        deleted++;
+      } catch {
+        failed++;
+      }
+    }
+
+    setOrders(current => current.filter(order => !ids.includes(order.id)));
+    setSelectedOrderIds(new Set());
+    setRefreshSuccess(`Masquage terminé : ${deleted} commande(s) retirée(s) de l’Admin, ${failed} échec(s).`);
+    if (failed) setRefreshError(`${failed} commande(s) n'ont pas pu être masquées.`);
   };
 
   // Delete product
   const handleDeleteProduct = (productId: string) => {
-    if (window.confirm('Voulez-vous vraiment retirer ce produit du catalogue ?')) {
+    if (window.confirm('Supprimer définitivement ce produit ? Il disparaîtra de l’Admin et de la boutique.')) {
       fetch(`/api/products/${productId}`, {
         method: 'DELETE'
       })
@@ -823,7 +1204,7 @@ export default function AdminPanel({
         const updated = products.filter(p => p.id !== productId);
         setAdminProducts(current => current.filter(p => p.id !== productId));
         setProducts(updated);
-        localStorage.setItem('globabox_products_v1', JSON.stringify(updated));
+        // D1 is authoritative; no browser-only product cache.
       })
       .catch(err => {
         console.error(err);
@@ -832,49 +1213,101 @@ export default function AdminPanel({
     }
   };
 
-  // Initiate Category Edit
-  const handleStartEditCategory = (cat: Category) => {
-    setEditingCategory(cat);
-    setCategoryForm({
-      id: cat.id,
-      nameFr: cat.name.fr,
-      nameAr: cat.name.ar,
-      nameEn: cat.name.en,
-      image: cat.image,
+  // Bulk product selection/actions
+  const toggleProductSelection = (productId: string) => {
+    setSelectedProductIds(current => {
+      const next = new Set(current);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
     });
   };
 
-  // Save category details
-  const handleSaveCategory = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!categoryForm.nameFr.trim()) {
-      alert('Nom de catégorie requis.');
-      return;
+  const toggleSelectAllVisibleProducts = () => {
+    setSelectedProductIds(current => {
+      const next = new Set(current);
+      const allSelected = filteredProductsList.length > 0 && filteredProductsList.every(p => next.has(p.id));
+      if (allSelected) {
+        filteredProductsList.forEach(p => next.delete(p.id));
+      } else {
+        filteredProductsList.forEach(p => next.add(p.id));
+      }
+      return next;
+    });
+  };
+
+  const clearProductSelection = () => setSelectedProductIds(new Set());
+
+  const handleBulkDeleteProducts = async () => {
+    const ids = Array.from(selectedProductIds);
+    if (!ids.length) return;
+    if (!window.confirm(`Supprimer définitivement ${ids.length} produit(s) ? Ils disparaîtront de l’Admin et de la boutique.`)) return;
+
+    let deleted = 0, failed = 0;
+    for (const id of ids) {
+      try {
+        const response = await fetch(`/api/products/${id}`, { method: 'DELETE', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('Delete failed');
+        deleted++;
+      } catch {
+        failed++;
+      }
     }
 
-    const updatedCat: Category = {
-      id: categoryForm.id,
-      name: {
-        fr: categoryForm.nameFr,
-        ar: categoryForm.nameAr || categoryForm.nameFr,
-        en: categoryForm.nameEn || categoryForm.nameFr,
-      },
-      image: categoryForm.image || 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&q=80&w=400',
-    };
+    setAdminProducts(current => current.filter(p => !ids.includes(p.id)));
+    setProducts(current => current.filter(p => !ids.includes(p.id)));
+    setSelectedProductIds(new Set());
+    alert(failed ? `${deleted} produit(s) supprimé(s), ${failed} échec(s). Actualisez puis réessayez.` : `${deleted} produit(s) supprimé(s).`);
+  };
 
-    const updatedList = categories.map(c => c.id === categoryForm.id ? updatedCat : c);
-    setCategories(updatedList);
-    localStorage.setItem('globabox_categories_v1', JSON.stringify(updatedList));
-    setEditingCategory(null);
+  const handleBulkPublishProducts = async () => {
+    const ids = Array.from(selectedProductIds);
+    if (!ids.length) return;
+    if (!window.confirm(`Confirmer et publier ${ids.length} produit(s) sélectionné(s) sur la boutique ?`)) return;
+
+    let published = 0, failed = 0;
+    const selectedProducts = adminProducts.filter(p => ids.includes(p.id));
+    for (const product of selectedProducts) {
+      try {
+        const response = await fetch(`/api/products/${product.id}`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...product,
+            isActive: true,
+            visibilityChanged: product.isActive !== true
+          })
+        });
+        if (!response.ok) throw new Error('Publish failed');
+        const data: any = await response.json();
+        if (!data?.product) throw new Error('Invalid product response');
+        published++;
+      } catch {
+        failed++;
+      }
+    }
+
+    const refreshed = await fetch('/api/admin/products', { credentials: 'same-origin' });
+    if (refreshed.ok) {
+      const all = await refreshed.json();
+      if (Array.isArray(all)) setAdminProducts(all);
+    }
+    setSelectedProductIds(new Set());
+    alert(`Publication terminée : ${published} produit(s) confirmé(s)/publié(s), ${failed} échec(s).`);
   };
 
   // Filters calculation
   const filteredOrders = orders.filter(o => {
-    const matchesQuery = 
-      o.fullName.toLowerCase().includes(orderQuery.toLowerCase()) ||
-      o.phoneNumber.includes(orderQuery) ||
-      o.id.toLowerCase().includes(orderQuery.toLowerCase());
-    
+    // Older/imported orders may not contain every customer field. Keep the
+    // administration workspace navigable even when legacy records are partial.
+    const query = orderQuery.trim().toLocaleLowerCase();
+    const searchable = [
+      o.fullName, o.phoneNumber, o.id, o.reference, o.city,
+      o.deliveryAddress
+    ].map(value => String(value ?? '').toLocaleLowerCase());
+    const matchesQuery = !query || searchable.some(value => value.includes(query));
+
     let matchesStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
     if (orderStatusFilter === 'synced') {
       matchesStatus = o.syncStatus === 'synced';
@@ -886,1810 +1319,196 @@ export default function AdminPanel({
     return matchesQuery && matchesStatus && matchesCity;
   });
 
-  const filteredProductsList = (adminProducts.length ? adminProducts : products).filter(p => 
-    p.name.fr.toLowerCase().includes(productQuery.toLowerCase()) ||
-    (p.name.ar && p.name.ar.includes(productQuery)) ||
-    p.category.toLowerCase().includes(productQuery.toLowerCase())
-  );
+  const filteredProductsList = adminProducts.filter(p => {
+    const q=productQuery.trim().toLowerCase();
+    const matches=!q || [p.id,p.sku,p.name?.fr,p.name?.ar,p.name?.en,p.category,p.subcategory,...(p.tags||[])].some(x=>String(x||'').toLowerCase().includes(q));
+    const statusMatches=productStatusFilter==='all' ||
+      (productStatusFilter==='published' && p.isActive===true) ||
+      (productStatusFilter==='draft' && p.isActive!==true) ||
+      (productStatusFilter==='outofstock' && (!p.inStock || p.stockStatus==='out_of_stock'));
+    return matches && statusMatches;
+  });
 
-  if (authLoading) return <div className='fixed inset-0 z-50 bg-slate-950 text-white flex items-center justify-center'>Vérification…</div>;
+  if (authLoading) return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#F7F3ED] text-sm font-bold text-[#59483B]">Vérification de la session administrateur…</div>;
   if (!isAuthenticated) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#070d1a] backdrop-blur-md flex items-center justify-center font-sans p-4">
-        <div className="w-full max-w-sm bg-[#0b1528] border border-[#1d2f4d] rounded-3xl p-6 md:p-8 shadow-2xl relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white hover:bg-[#13223c] rounded-xl transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          
-          <div className="text-center space-y-4 mb-6">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-orange-600 to-amber-700 flex items-center justify-center text-white border border-orange-400/30 shadow-lg relative overflow-hidden select-none">
-              <span className="text-xl font-black font-sans text-white z-10">GB</span>
-              <span className="absolute inset-0 bg-gradient-to-tr from-transparent to-white/10"></span>
+      <div className="fixed inset-0 z-[80] flex min-h-[100dvh] items-center justify-center bg-[#eef5f0] p-4">
+        <div className="relative w-full max-w-[440px] rounded-[25px] border border-[#d2e5d9] bg-white p-6 shadow-[0_20px_65px_rgba(15,58,41,.12)] sm:p-9">
+          <button type="button" onClick={onClose} title="Fermer" aria-label="Fermer" className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-[#f1f7f3]"><X size={19}/></button>
+          <div className="mb-8 text-center">
+            <img src="/brand/globabox-mark.svg" alt="" className="mx-auto h-16 w-16 rounded-2xl shadow-sm"/>
+            <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#8f6f3c]">GLOBABOX · ESPACE SÉCURISÉ</p>
+            <h2 className="mt-2 text-2xl font-black text-[#59483B]">Administration</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">Connectez-vous pour gérer vos produits, commandes et expéditions.</p>
+          </div>
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label htmlFor="gb-admin-username" className="mb-2 block text-xs font-extrabold text-[#59483B]">Identifiant</label>
+              <input id="gb-admin-username" type="text" autoComplete="username" required value={usernameInput} onChange={e=>setUsernameInput(e.target.value)}
+                placeholder="Nom d’utilisateur" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/15"/>
             </div>
             <div>
-              <h2 className="text-base font-black uppercase tracking-wider text-white">Administration Globabox</h2>
-              <p className="text-xs text-slate-400 mt-1">Saisissez vos identifiants pour continuer</p>
+              <label htmlFor="gb-admin-password" className="mb-2 block text-xs font-extrabold text-[#59483B]">Mot de passe</label>
+              <input id="gb-admin-password" type="password" autoComplete="current-password" required value={passwordInput} onChange={e=>setPasswordInput(e.target.value)}
+                placeholder="Votre mot de passe" className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/15"/>
             </div>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-4 text-xs">
-            <div className="space-y-1">
-              <label className="text-[10px] text-slate-400 uppercase font-black">Nom d'utilisateur ou e-mail</label>
-              <input
-                type="text"
-                placeholder="Ex : admin"
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value)}
-                className="w-full bg-[#122037] border border-[#213757] rounded-xl py-3 px-4 text-white placeholder-slate-500 outline-none focus:ring-1 focus:ring-orange-500"
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[10px] text-slate-400 uppercase font-black">Mot de passe</label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full bg-[#122037] border border-[#213757] rounded-xl py-3 px-4 text-white placeholder-slate-500 outline-none focus:ring-1 focus:ring-orange-500"
-                required
-              />
-            </div>
-
-            {errorMessage && (
-              <p className="text-[11px] text-red-500 text-center font-bold font-sans bg-red-950/40 border border-red-500/20 p-2.5 rounded-xl">
-                ⚠️ {errorMessage}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-3.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-extrabold rounded-xl shadow-lg shadow-orange-500/10 active:scale-95 transition-all text-xs cursor-pointer uppercase tracking-wider"
-            >
-              Se connecter
-            </button>
+            {errorMessage&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-6 font-semibold text-red-700">{errorMessage}</p>}
+            <button type="submit" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#59483B] px-5 text-sm font-extrabold text-white transition hover:bg-[#59483B]"><ShieldCheck size={18}/>Se connecter</button>
           </form>
-
-          <p className="text-[10px] text-slate-500 text-center mt-6">
-            Paiement à la livraison Maroc • Globabox
-          </p>
+          <p className="mt-6 text-center text-xs leading-6 text-slate-500">Accès réservé aux administrateurs autorisés de GLOBABOX.</p>
         </div>
       </div>
     );
   }
 
+  // A staff member with a temporary password must choose their own before anything else.
+  if (me?.mustChangePassword) return <AdminPasswordChange language={language} name={me.name} onDone={async () => {
+    const d: any = await fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).catch(() => null);
+    setMe(d?.authenticated ? d.user : null); setIsAuthenticated(!!d?.authenticated);
+  }} onLogout={handleLogout} />;
+
   return (
-    <div className="fixed inset-0 z-50 bg-[#070d1a]/95 backdrop-blur-md flex flex-col font-sans text-white overflow-hidden">
-      
-      {/* Super Top Header Control Board */}
-      <div className="bg-[#0b1528] border-b border-[#1c2e4a] py-4 px-6 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-orange-600 to-amber-700 flex items-center justify-center text-white border border-orange-400/30 shadow-lg relative overflow-hidden select-none">
-            <span className="text-sm font-black font-sans text-white z-10">GB</span>
-            <div className="absolute right-0.5 bottom-0.5 opacity-60 text-slate-200">
-              <Settings size={10} className="animate-spin-slow text-amber-300" />
-            </div>
-            <span className="absolute inset-0 bg-gradient-to-tr from-transparent to-white/10"></span>
-          </div>
-          <div>
-            <h1 className="text-base font-black uppercase tracking-wider text-white">
-              Globabox • Administration
-            </h1>
-            <p className="text-[10px] text-slate-400 font-medium">
-              Système de commande & Catalogue interactif Maroc • 0649264408
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleLogout}
-            className="px-3.5 py-1.5 bg-red-950/40 hover:bg-red-900/30 text-red-400 border border-red-900/40 rounded-xl text-[11px] font-black tracking-wide uppercase transition-all flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>🔒 Logout</span>
-          </button>
-          
-          <button
-            onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white hover:bg-[#13223c] rounded-xl transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Primary tab switcher */}
-      <div className="bg-[#0c1a33] border-b border-[#1d2f4d] px-6 py-2.5 flex items-center justify-between gap-4 shrink-0 overflow-x-auto">
-        <div className="flex items-center gap-2">
-          {/* TAB 0: Dashboard */}
-          <button
-            onClick={() => { setActiveTab('dashboard'); setEditingProduct(null); setIsAddingProduct(false); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-orange-600 text-white shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-[#13223c]'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Tableau de Bord</span>
-          </button>
-
-          {/* TAB 1: Orders */}
-          <button
-            onClick={() => { setActiveTab('orders'); setEditingProduct(null); setIsAddingProduct(false); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'orders'
-                ? 'bg-orange-600 text-white shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-[#13223c]'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4" />
-            <span>Commandes Client ({orders.length})</span>
-          </button>
-
-          {/* TAB 2: Products */}
-          <button
-            onClick={() => { setActiveTab('products'); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'products'
-                ? 'bg-orange-600 text-white shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-[#13223c]'
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>Catalogue Produits ({products.length})</span>
-          </button>
-
-          {/* TAB 3: Categories */}
-          <button
-            onClick={() => { setActiveTab('categories'); setEditingProduct(null); setIsAddingProduct(false); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'categories'
-                ? 'bg-orange-600 text-white shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-[#13223c]'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4" />
-            <span>Catégories ({categories.length})</span>
-          </button>
-
-          {/* TAB 4: Pixels & Tracking */}
-          <button
-            onClick={() => { setActiveTab('marketing'); setEditingProduct(null); setIsAddingProduct(false); }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'marketing'
-                ? 'bg-orange-600 text-white shadow-md'
-                : 'text-slate-300 hover:text-white hover:bg-[#13223c]'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Pixels & Marketing</span>
-          </button>
-        </div>
-
-        <div className="flex gap-2">
-          {activeTab === 'products' && !isAddingProduct && !editingProduct && (
-            <button
-              onClick={handleStartAddProduct}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Nouveau produit</span>
-            </button>
-          )}
-
-          <div className="hidden sm:flex items-center gap-1.5 bg-[#0b1528] px-3 py-1.5 rounded-lg border border-[#1b2b45] text-[10px] text-slate-400">
-            <span className="text-emerald-500">🟢</span>
-            <span>Système connecté</span>
-          </div>
-        </div>
-      </div>
-
+    <AdminWorkspaceLayout
+      language={language}
+      activeTab={activeTab}
+      onTabChange={(tab) => {
+        setActiveTab(tab);
+      }}
+      onClose={onClose}
+      onLogout={handleLogout}
+      permissions={me?.permissions || []}
+      userName={me ? (me.isOwner ? (language === 'ar' ? 'المالك' : language === 'en' ? 'Owner' : 'Propriétaire') : me.name) : ''}
+      ordersCount={orders.length}
+      customersCount={new Set(orders.map(order => String(order.phoneNumber || '').replace(/\s+/g, '') || 'order:' + order.id)).size}
+      pendingOrders={statNewOrders}
+      productsCount={adminProducts.length}
+      categoriesCount={categories.length}
+      databaseReady={launchStatus?.databaseReady}
+      showProductAction={!isAddingProduct && !editingProduct}
+      onNewProduct={startNewProduct}
+      onPrepareProduct={fillCamelDraft}
+      onPendingOrders={() => { setOrderStatusFilter('pending'); setActiveTab('orders'); }}
+      onRefreshOrders={handleRefreshOrders}
+      isRefreshing={isRefreshing}
+    >
+      {/* Keep current business screens and permissions, redesign navigation only. */}
       {/* Main panel body */}
-      <div className="flex-1 overflow-y-auto p-6 bg-[#070d1a]">
+      <div className={activeTab === 'categories' ? 'min-h-full bg-[#F7F3ED] p-4 sm:p-5 xl:p-7' : 'min-h-full bg-[#F7F3ED] p-4 text-[#59483B] sm:p-5 xl:p-7'}>
         
-        {/* VIEW 0: DASHBOARD */}
         {activeTab === 'dashboard' && (
-          <div className="space-y-6">
-            {isUsingDefaultPassword && (
-              <div className="bg-red-950/45 border border-red-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-red-200">
-                <div className="flex items-center gap-3">
-                  <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
-                  <div>
-                    <h4 className="text-xs font-black font-sans uppercase text-red-400">⚠️ Alerte de Sécurité : Mot de passe par défaut actif</h4>
-                    <p className="text-xs font-bold leading-normal font-sans mt-0.5">
-                      L'administration utilise actuellement le mot de passe "CHANGE_THIS_PASSWORD". Veuillez modifier la variable d'environnement <code className="bg-red-950 border border-red-800/40 px-1 py-0.5 rounded text-[10px] font-mono text-white">VITE_ADMIN_PASSWORD</code> avant le lancement opérationnel de la boutique.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Ambient greeting */}
-            <div className="bg-[#0b1528] rounded-2xl border border-[#1c2e4a] p-6 relative overflow-hidden">
-              <div className="absolute right-0 top-0 w-32 h-32 bg-gradient-to-bl from-orange-600/10 to-transparent rounded-full -mt-4 -mr-4"></div>
-              <h2 className="text-lg font-black text-white uppercase tracking-wider mb-2 flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-orange-500" />
-                <span>Performances & Indicateurs • Globabox Maroc</span>
-              </h2>
-              <p className="text-xs text-slate-400">
-                Vue d'ensemble et rapports analytiques en temps réel de votre activité e-commerce, taux de conversion et gestion de stock.
-              </p>
-            </div>
-
-            {/* Final Launch Checklist Card */}
-            {(() => {
-              const productsWithImagesCount = products.filter(p => p.image && p.image.trim() !== '').length;
-              const allProductsHaveImages = products.length > 0 && productsWithImagesCount === products.length;
-              const trackingConfigured = isTrackerValid(trackingForm.metaPixelId) && 
-                                         isTrackerValid(trackingForm.tikTokPixelId) && 
-                                         isTrackerValid(trackingForm.googleAnalyticsId);
-              
-              const checklistItems = [
-                {
-                  id: 'order_api',
-                  label: 'Orders API connected',
-                  desc: isOrdersApiConfigured 
-                    ? 'Google Sheets Orders API connected' 
-                    : 'Orders API not configured. Orders are saved locally only.',
-                  ok: isOrdersApiConfigured,
-                  severity: 'critical' as const,
-                  configInfo: 'VITE_ORDERS_API_URL'
-                },
-                {
-                  id: 'password',
-                  label: 'Admin password changed from CHANGE_THIS_PASSWORD',
-                  desc: !isUsingDefaultPassword 
-                    ? 'Admin password changed from CHANGE_THIS_PASSWORD' 
-                    : 'Le mot de passe par défaut est actif ! Risque de sécurité critique.',
-                  ok: !isUsingDefaultPassword,
-                  severity: 'critical' as const,
-                  configInfo: 'VITE_ADMIN_PASSWORD'
-                },
-                {
-                  id: 'whatsapp',
-                  label: 'WhatsApp number configured correctly: 0649264408',
-                  desc: 'WhatsApp number configured correctly: 0649264408',
-                  ok: true,
-                  severity: 'warning' as const,
-                  configInfo: 'WhatsApp Link'
-                },
-                {
-                  id: 'domain',
-                  label: 'Website domain configured correctly: https://www.globabox.com',
-                  desc: 'Website domain configured correctly: https://www.globabox.com',
-                  ok: true,
-                  severity: 'warning' as const,
-                  configInfo: 'www.globabox.com'
-                },
-                {
-                  id: 'images',
-                  label: 'Products have valid images',
-                  desc: allProductsHaveImages 
-                    ? 'Tous les articles de votre boutique possèdent des visuels valides.' 
-                    : `${products.length - productsWithImagesCount} produit(s) requièrent l'attribution de liens d'images valides.`,
-                  ok: allProductsHaveImages,
-                  severity: 'warning' as const,
-                  configInfo: 'Catalogue Images'
-                },
-                {
-                  id: 'tracking',
-                  label: 'Tracking pixels configured',
-                  desc: trackingConfigured 
-                    ? 'Meta Facebook Pixel, TikTok Pixel, et Google Analytics fonctionnels.' 
-                    : 'Un ou plusieurs codes de tracking utilisent des valeurs factices ou sont absents.',
-                  ok: trackingConfigured,
-                  severity: 'warning' as const,
-                  configInfo: 'Marketing Tags'
-                },
-                {
-                  id: 'delivery',
-                  label: 'Delivery policy completed',
-                  desc: 'Conditions de livraison gratuite sous 24/48h activées sur toute la boutique.',
-                  ok: true,
-                  severity: 'warning' as const,
-                  configInfo: 'Logistique'
-                },
-                {
-                  id: 'returns',
-                  label: 'Return policy completed',
-                  desc: 'Garanties d\'échange et modalités de remboursement transparentes.',
-                  ok: true,
-                  severity: 'warning' as const,
-                  configInfo: 'Politiques'
-                },
-                {
-                  id: 'sheets_sync',
-                  label: 'Google Sheets sync active',
-                  desc: isOrdersApiConfigured 
-                    ? 'Synchronisation bidirectionnelle automatique active sur chaque validation.' 
-                    : 'La passerelle Google Sheets est déconnectée. Synchronisation suspendue.',
-                  ok: isOrdersApiConfigured,
-                  severity: 'warning' as const,
-                  configInfo: 'Sheets Sync'
-                }
-              ];
-
-              const totalScore = checklistItems.filter(it => it.ok).length;
-              const percentComplete = Math.round((totalScore / checklistItems.length) * 100);
-
-              return (
-                <div className="bg-[#0b1528] rounded-2xl border border-orange-500/10 p-5 font-sans relative overflow-hidden">
-                  <div className="absolute right-0 top-0 w-48 h-48 bg-gradient-to-bl from-orange-500/5 to-transparent rounded-full pointer-events-none"></div>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-4 border-b border-[#1c2e4a]">
-                    <div>
-                      <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-2">
-                        <span className="text-orange-500 text-sm">🚀</span> Checklist de Préparation de Lancement (Admin Launch Checklist)
-                      </h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Vérification finale obligatoire des configurations et dépendances critiques avant le lancement de la boutique Globabox.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <span className="text-[9px] text-slate-400 block uppercase font-bold tracking-wider">État Global</span>
-                        <span className="text-xs font-black font-mono text-orange-400">{totalScore} / {checklistItems.length} Activés</span>
-                      </div>
-                      <div className="w-10 h-10 rounded-full border-2 border-orange-950/40 flex items-center justify-center relative overflow-hidden bg-orange-950/20 font-mono text-[11px] font-black text-orange-400">
-                        {percentComplete}%
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Checklist Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {checklistItems.map((it) => (
-                      <div 
-                        key={it.id} 
-                        className={`p-3 rounded-xl border flex gap-3 transition-all ${
-                          it.ok 
-                            ? 'bg-emerald-950/10 border-emerald-900/15 text-emerald-300' 
-                            : it.severity === 'critical'
-                              ? 'bg-red-950/10 border-red-900/35 text-red-200'
-                              : 'bg-amber-950/10 border-amber-900/15 text-amber-300'
-                        }`}
-                      >
-                        <div className="shrink-0 mt-0.5">
-                          {it.ok ? (
-                            <svg className="w-5 h-5 text-emerald-500 fill-none stroke-current" strokeWidth="2.5" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                          ) : it.severity === 'critical' ? (
-                            <svg className="w-5 h-5 text-red-500 animate-pulse fill-none stroke-current" strokeWidth="2.5" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
-                          ) : (
-                            <svg className="w-5 h-5 text-amber-500 fill-none stroke-current" strokeWidth="2.5" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold truncate text-white">{it.label}</span>
-                            <span className={`text-[7px] font-mono leading-none tracking-wider uppercase px-1.5 py-0.5 rounded shrink-0 ${
-                              it.ok 
-                                ? 'bg-emerald-950 border border-emerald-800/20 text-emerald-450' 
-                                : it.severity === 'critical'
-                                  ? 'bg-red-950 border border-red-800/20 text-red-400'
-                                  : 'bg-amber-950 border border-amber-800/20 text-amber-450'
-                            }`}>
-                              {it.configInfo}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-400 mt-1 leading-normal">
-                            {it.desc}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Statistiques KPI Grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
-              
-              {/* Card 1: Total Revenue */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-orange-500/20 flex flex-col justify-between relative overflow-hidden col-span-2 lg:col-span-2 xl:col-span-2">
-                <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-orange-400/5 to-transparent rounded-full -mr-4 -mt-4"></div>
-                <div className="flex items-center justify-between z-10">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Chiffre d'Affaires</span>
-                  <span className="p-2 bg-amber-500/10 text-amber-500 rounded-xl">
-                    <span className="text-xs font-black">MAD</span>
-                  </span>
-                </div>
-                <div className="mt-4 z-10">
-                  <h3 className="text-xl md:text-2xl font-black font-mono text-amber-400">{statTotalRevenue.toLocaleString()} DH</h3>
-                  <p className="text-[10px] text-slate-400 mt-1">Total brut validé ou en transit</p>
-                </div>
-              </div>
-
-              {/* Card 2: New Orders */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Nouvelles</span>
-                  <span className="p-1.5 bg-orange-500/10 text-orange-400 rounded-lg">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin-slow" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-2xl font-black font-mono text-orange-400">{statNewOrders}</h3>
-                  <p className="text-[9px] text-orange-400/80 mt-1">Statut: À valider</p>
-                </div>
-              </div>
-
-              {/* Card 3: Confirmed Only */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Confirmées</span>
-                  <span className="p-1.5 bg-indigo-500/10 text-indigo-400 rounded-lg">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-2xl font-black font-mono text-indigo-400">{statConfirmedOnly}</h3>
-                  <p className="text-[9px] text-indigo-400/80 mt-1">Statut: Prêtes à emballer</p>
-                </div>
-              </div>
-
-              {/* Card 4: Processing */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Préparation</span>
-                  <span className="p-1.5 bg-yellow-500/10 text-yellow-500 rounded-lg">
-                    <Settings className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-2xl font-black font-mono text-yellow-400">{statProcessingOrders}</h3>
-                  <p className="text-[9px] text-yellow-550 mt-1">Statut: En cours</p>
-                </div>
-              </div>
-
-              {/* Card 5: Shipped */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Expédiées</span>
-                  <span className="p-1.5 bg-blue-500/10 text-blue-400 rounded-lg">
-                    <Truck className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-2xl font-black font-mono text-blue-400">{statShippedOrders}</h3>
-                  <p className="text-[9px] text-blue-400/80 mt-1">Statut: Chez le livreur</p>
-                </div>
-              </div>
-
-              {/* Card 6: Delivered */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Livrées</span>
-                  <span className="p-1.5 bg-emerald-500/10 text-emerald-400 rounded-lg">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-2xl font-black font-mono text-emerald-400">{statDeliveredOrders}</h3>
-                  <p className="text-[9px] text-emerald-400/80 mt-1">Statut: Encaissées</p>
-                </div>
-              </div>
-
-              {/* Card 7: Cancelled */}
-              <div className="bg-[#0b1528] p-4 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between col-span-2 lg:col-span-1 xl:col-span-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Annulées</span>
-                  <span className="p-1.5 bg-red-500/10 text-red-500 rounded-lg">
-                    <Ban className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <h3 className="text-2xl font-black font-mono text-red-400">{statCancelledOrders}</h3>
-                  <p className="text-[9px] text-red-400/80 mt-1">Statut: Retours / Rejets</p>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Middle widgets */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 font-sans">
-              
-              {/* CSV Export Widget */}
-              <div className="bg-[#0b1528] p-5 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between space-y-4">
-                <div>
-                  <h3 className="text-xs font-black uppercase text-white tracking-wider mb-2">Exportations de Données (CSV)</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Générez et téléchargez instantanément un fichier CSV contenant toutes les commandes stockées localement. Ce document intègre les détails indispensables de d'expédition (Noms, adresses, articles, quantités et prix total) et préserve l'encodage des caractères arabes et français (UTF-8 BOM).
-                  </p>
-                </div>
-                <div className="pt-2">
-                  <button
-                    onClick={exportOrdersToCSV}
-                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-5 py-3 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 shadow-md cursor-pointer"
-                  >
-                    <span>📊 Exporter toutes les commandes au format CSV</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Quick inventory widget */}
-              <div className="bg-[#0b1528] p-5 rounded-2xl border border-[#1c2e4a] flex flex-col justify-between space-y-4">
-                <div>
-                  <h3 className="text-xs font-black uppercase text-white tracking-wider mb-2">Suivi d'Inventaire Produits</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed mb-3">
-                    Statut rapide des produits enregistrés au catalogue Globabox. Ajustez instantanément l'état dans l'onglet catalogue.
-                  </p>
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="bg-[#070d1a] p-3 rounded-xl border border-[#1c2e4a]">
-                      <span className="text-[11px] font-bold text-emerald-400 block">🟢 En Stock</span>
-                      <span className="text-lg font-black font-mono text-white mt-1 block">
-                        {products.filter(p => !p.stockStatus || p.stockStatus === 'in_stock').length}
-                      </span>
-                    </div>
-                    <div className="bg-[#070d1a] p-3 rounded-xl border border-[#1c2e4a]">
-                      <span className="text-[11px] font-bold text-amber-400 block">🟡 Limité</span>
-                      <span className="text-lg font-black font-mono text-white mt-1 block">
-                        {products.filter(p => p.stockStatus === 'limited').length}
-                      </span>
-                    </div>
-                    <div className="bg-[#070d1a] p-3 rounded-xl border border-[#1c2e4a]">
-                      <span className="text-[11px] font-bold text-red-500 block">🔴 Rupture</span>
-                      <span className="text-lg font-black font-mono text-white mt-1 block">
-                        {products.filter(p => !p.inStock || p.stockStatus === 'out_of_stock').length}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="text-[10px] text-slate-400 text-center">
-                  Bouton de raccourci : <strong className="text-orange-400 cursor-pointer underline hover:text-orange-500" onClick={() => setActiveTab('products')}>Aller au Catalogue de Stock →</strong>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Quick list of recent orders */}
-            <div className="bg-[#0b1528] rounded-2xl border border-[#1c2e4a] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#1c2e4a] flex items-center justify-between">
-                <h3 className="text-xs font-black uppercase text-white tracking-widest">Dernières Activités</h3>
-                <button
-                  onClick={() => setActiveTab('orders')}
-                  className="text-xs text-orange-400 font-bold hover:underline"
-                >
-                  Voir toutes les commandes →
-                </button>
-              </div>
-              <div className="divide-y divide-[#1c2e4a]/60">
-                {orders.slice(0, 5).map(o => (
-                  <div key={o.id} className="p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-white">{o.fullName}</span>
-                        <span className="text-[9px] bg-[#122037] text-slate-300 px-2 py-0.5 rounded font-mono font-bold">Réf: {o.reference}</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 mt-1 flex flex-wrap items-center gap-1.5">
-                        <MapPin size={10} className="text-orange-500 shrink-0" />
-                        <span>{o.city}</span>
-                        <span className="text-slate-600">•</span>
-                        <Phone size={10} className="text-[#a5b4fc] shrink-0" />
-                        <span>{o.phoneNumber}</span>
-                        <span className="text-slate-600">•</span>
-                        <span>{new Date(o.date).toLocaleDateString()}</span>
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-black font-mono text-orange-400">{o.total} DH</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        o.status === 'delivered' ? 'bg-emerald-950/40 text-emerald-400 border border-emerald-900/40' :
-                        o.status === 'cancelled' ? 'bg-red-950/40 text-red-500 border border-red-900/40' :
-                        o.status === 'pending' ? 'bg-amber-950/40 text-amber-400 border border-amber-900/40' :
-                        'bg-blue-950/40 text-[#a5b4fc] border border-blue-900/40'
-                      }`}>
-                        {o.status === 'pending' ? 'En attente' :
-                         o.status === 'confirmed' ? 'Confirmé' :
-                         o.status === 'shipped' ? 'Expédié' :
-                         o.status === 'delivered' ? 'Livré' : 'Annulé'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {orders.length === 0 && (
-                  <div className="p-8 text-center text-slate-500 text-xs">Aucune commande pour le moment.</div>
-                )}
-              </div>
-            </div>
-
-          </div>
+          <AdminDashboardWorkspace
+            orders={orders}
+            products={adminProducts}
+            language={language}
+            onOrders={() => setActiveTab('orders')}
+            onProducts={() => setActiveTab('products')}
+            onNewProduct={startNewProduct}
+            onPendingOrders={() => { setOrderStatusFilter('pending'); setActiveTab('orders'); }}
+            onStatusFilter={(status) => { setOrderStatusFilter(status); setActiveTab('orders'); }}
+            onRefresh={handleRefreshOrders}
+            refreshing={isRefreshing}
+          />
         )}
 
-        {/* VIEW 1: ORDERS LOGGER */}
+                {/* VIEW 1: Customer orders and manual delivery management */}
         {activeTab === 'orders' && (
-          <div className="space-y-6">
-            
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#0b1528] p-5 rounded-2xl border border-[#1a2d48]">
-              <div>
-                <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-orange-500" />
-                  Gestion des Commandes
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Visualisez, filtrez, validez et modifiez les commandes de votre boutique Globabox.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleRefreshOrders}
-                disabled={isRefreshing}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-850 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2 shadow-md shrink-0 cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                <span>{isRefreshing ? 'Loading...' : 'Refresh Orders'}</span>
-              </button>
-            </div>
-
-            {refreshSuccess && (
-              <div className="bg-emerald-950/45 border border-emerald-500/35 rounded-xl p-3 text-emerald-300 text-xs font-semibold">
-                ✅ {refreshSuccess}
-              </div>
-            )}
-
-            {refreshError && (
-              <div className="bg-red-950/45 border border-red-500/30 rounded-xl p-3 text-red-200 text-xs font-semibold">
-                ⚠️ {refreshError}
-              </div>
-            )}
-            
-            {!isOrdersApiConfigured && (
-              <div className="bg-amber-950/40 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-200">
-                <div className="flex items-center gap-3">
-                  <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
-                  <p className="text-xs font-black leading-normal font-sans">
-                    Orders API is not configured. Orders are currently saved locally only.
-                  </p>
-                </div>
-                <div className="text-[9px] bg-amber-950 px-2 py-0.5 rounded border border-amber-500/30 font-black tracking-wider uppercase font-mono self-start sm:self-center">
-                  Local Mode
-                </div>
-              </div>
-            )}
-            
-            {/* Orders Filtering controls bar */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 bg-[#0b1528] p-4 rounded-2xl border border-[#1a2d48]">
-              {/* Search text */}
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Rechercher par Client, Téléphone ou Réf..."
-                  value={orderQuery}
-                  onChange={(e) => setOrderQuery(e.target.value)}
-                  className="w-full bg-[#122037] border border-[#213757] rounded-xl text-xs py-2.5 pl-9 pr-4 text-white placeholder-slate-400 outline-none focus:ring-1 focus:ring-orange-500"
-                />
-                <Search className="absolute left-3 top-2.5 text-slate-400 w-4 h-4" />
-              </div>
-
-              {/* Status Filter */}
-              <div>
-                <select
-                  value={orderStatusFilter}
-                  onChange={(e) => setOrderStatusFilter(e.target.value)}
-                  className="w-full bg-[#122037] border border-[#213757] rounded-xl text-xs py-2.5 px-3 text-white outline-none focus:ring-1 focus:ring-orange-500"
-                >
-                  <option value="all">Sélecteur: Tous les états</option>
-                  <option value="pending">En attente (Pending)</option>
-                  <option value="confirmed">Confirmé (Confirmed)</option>
-                  <option value="processing">En préparation (Processing)</option>
-                  <option value="shipped">Expédié (Shipped)</option>
-                  <option value="delivered">Livré & Payé (Delivered)</option>
-                  <option value="cancelled">Annulé (Cancelled)</option>
-                  <option value="synced">Synchronisé Google Sheets (Synced)</option>
-                  <option value="failed">Échec de synchronisation (Failed sync)</option>
-                </select>
-              </div>
-
-              {/* Moroccan Cities Filter */}
-              <div>
-                <select
-                  value={orderCityFilter}
-                  onChange={(e) => setOrderCityFilter(e.target.value)}
-                  className="w-full bg-[#122037] border border-[#213757] rounded-xl text-xs py-2.5 px-3 text-white outline-none"
-                >
-                  <option value="all">Sélecteur: Toutes les villes Marocaines</option>
-                  {MOROCCAN_CITIES.map(ctY => (
-                    <option key={ctY} value={ctY}>{ctY}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Quick Stats Summary and CSV Trigger inside Orders Log view */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#0b1528] p-4 rounded-xl border border-[#1a2d48] text-xs font-sans">
-              <div className="flex items-center gap-4 flex-wrap text-slate-300">
-                <span>
-                  Flux filtré : <strong className="text-orange-400 font-mono font-black">{filteredOrders.length}</strong> / {orders.length} commandes
-                </span>
-                <span className="hidden sm:inline text-slate-600">|</span>
-                <span>
-                  Chiffre affiché : <strong className="text-emerald-400 font-mono font-extrabold">{filteredOrders.reduce((acc, o) => acc + o.total, 0).toLocaleString()} DH</strong>
-                </span>
-              </div>
-              
-              <button
-                type="button"
-                onClick={exportOrdersToCSV}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-4 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer whitespace-nowrap"
-              >
-                <span>📊 Exporter en fichier CSV</span>
-              </button>
-            </div>
-
-            {/* Orders Table list */}
-            {filteredOrders.length === 0 ? (
-              <div className="text-center py-20 bg-[#0b1528] border border-[#1a2d48] rounded-3xl">
-                <ClipboardList className="w-12 h-12 text-slate-500 mx-auto mb-3" />
-                <p className="text-sm text-slate-400">Aucune commande ne correspond à vos filtres.</p>
-                <button
-                  onClick={() => { setOrderQuery(''); setOrderStatusFilter('all'); setOrderCityFilter('all'); }}
-                  className="mt-3 px-4 py-1.5 bg-[#1a2e4e] text-orange-400 rounded-lg text-xs"
-                >
-                  Réinitialiser les filtres
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {filteredOrders.map((order) => {
-                  const itemLabels = order.items
-                    .map(it => `${it.productName} (x${it.quantity})`)
-                    .join(' + ');
-
-                  return (
-                    <div
-                      key={order.id}
-                      className="bg-[#0b1528] rounded-2xl border border-[#1c2e4a] overflow-hidden hover:border-[#2b446a] transition-all"
-                    >
-                      {/* Header band of individual order card */}
-                      <div className="bg-[#0f1d35] px-6 py-3 border-b border-[#1c2e4a] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span className="font-mono text-orange-400 font-black tracking-wider bg-orange-950/40 border border-orange-900/30 px-2.5 py-1 rounded">
-                            {order.reference}
-                          </span>
-                          <span className="text-slate-300 font-semibold">{order.date}</span>
-                          <span className="text-[#a5b4fc] font-bold flex items-center gap-1">
-                            <ShoppingCart size={11} className="text-orange-500 shrink-0" />
-                            <span>{order.items.reduce((a, b) => a + b.quantity, 0)} pièces</span>
-                          </span>
-                          
-                          {/* Sync indicators */}
-                          {(() => {
-                            const syncVal = order.syncStatus || 'not-configured';
-                            if (syncVal === 'synced') {
-                              return (
-                                <span className="bg-emerald-950/45 text-emerald-400 border border-emerald-900/30 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 font-mono">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                  <span>synced</span>
-                                </span>
-                              );
-                            } else if (syncVal === 'failed') {
-                              return (
-                                <span className="bg-red-950/45 text-red-400 border border-red-900/30 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 font-mono">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
-                                  <span>failed</span>
-                                </span>
-                              );
-                            } else {
-                              return (
-                                <span className="bg-slate-800/40 text-slate-400 border border-slate-700/40 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 font-mono">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
-                                  <span>not-configured</span>
-                                </span>
-                              );
-                            }
-                          })()}
-                        </div>
-
-                        {/* Order status picker */}
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-slate-400 uppercase font-black">État :</span>
-                          <select
-                            value={order.status}
-                            onChange={(e) => handleUpdateOrderStatus(order.id, e.target.value as any)}
-                            className={`rounded-lg py-1 px-2.5 text-[11px] font-bold text-white uppercase tracking-wider outline-none border ${
-                              order.status === 'pending' ? 'bg-amber-600/30 border-amber-600 text-amber-300' :
-                              order.status === 'confirmed' ? 'bg-indigo-600/30 border-indigo-500 text-indigo-300' :
-                              order.status === 'processing' ? 'bg-yellow-600/30 border-yellow-500 text-yellow-300' :
-                              order.status === 'shipped' ? 'bg-blue-600/30 border-blue-500 text-blue-300' :
-                              order.status === 'delivered' ? 'bg-emerald-600/30 border-emerald-500 text-emerald-300' :
-                              'bg-red-600/30 border-red-500 text-red-300'
-                            }`}
-                          >
-                            <option value="pending" className="bg-[#0b1528] text-white">En attente</option>
-                            <option value="confirmed" className="bg-[#0b1528] text-white">Confirmé</option>
-                            <option value="processing" className="bg-[#0b1528] text-white">En préparation</option>
-                            <option value="shipped" className="bg-[#0b1528] text-white">Expédié</option>
-                            <option value="delivered" className="bg-[#0b1528] text-white">Livré & Payé</option>
-                            <option value="cancelled" className="bg-[#0b1528] text-white">Annulé</option>
-                          </select>
-
-                          <button
-                            onClick={() => handleDeleteOrder(order.id)}
-                            className="p-1 text-red-400 hover:text-red-600 rounded bg-[#1a1226] border border-red-950 ml-2"
-                            title="Supprimer la fiche de commande"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {order.syncStatus === 'failed' && (
-                        <div className="bg-red-950/40 border-b border-red-500/20 px-6 py-2.5 flex items-center gap-2 text-red-300">
-                          <Ban size={12} className="text-red-500 shrink-0" />
-                          <span className="text-[11px] font-black font-sans">
-                            Order saved locally because remote saving failed.
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Main facts within individual order card */}
-                      <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-                        
-                        {/* Client details */}
-                        <div className="space-y-2 border-r border-[#1c2e4a]/60 pr-4">
-                          <p className="text-slate-400 uppercase tracking-wider text-[10px] font-bold flex items-center gap-1.5">
-                            <BadgeCheck size={11} className="text-orange-500 shrink-0" />
-                            <span>destinataire</span>
-                          </p>
-                          <p className="text-sm font-black text-white">{order.fullName}</p>
-                          <p className="font-mono text-sm text-yellow-405 font-bold flex items-center gap-1.5">
-                            <Phone size={13} className="text-orange-500 shrink-0" />
-                            <span>{order.phoneNumber}</span>
-                          </p>
-                          <div className="mt-2.5 inline-flex items-center gap-1.5 bg-orange-950/20 text-orange-400 px-2.5 py-1 rounded font-bold border border-orange-900/35 uppercase text-[10px]">
-                            <Compass size={11} className="text-orange-500 shrink-0" />
-                            <span>{order.city}</span>
-                          </div>
-                        </div>
-
-                        {/* Physical Address details */}
-                        <div className="space-y-2 border-r border-[#1c2e4a]/60 pr-4">
-                          <p className="text-slate-400 uppercase tracking-wider text-[10px] font-bold flex items-center gap-1.5">
-                            <MapPin size={11} className="text-orange-500 shrink-0" />
-                            <span>adresse complète de livraison</span>
-                          </p>
-                          <p className="text-slate-200 leading-relaxed font-sans">{order.deliveryAddress}</p>
-                          {order.notes && (
-                            <div className="mt-2 bg-[#121f37] p-2 rounded border border-[#213757] text-[11px] text-slate-300">
-                              <span className="font-bold text-orange-400 text-[10px] uppercase block mb-0.5">Notes Client :</span>
-                              {order.notes}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Order items, price summary */}
-                        <div className="space-y-3.5">
-                          <p className="text-slate-400 uppercase tracking-wider text-[10px] font-bold">📦 articles commandés</p>
-                          <div className="space-y-2">
-                            {order.items.map((it, indx) => (
-                              <div key={`${it.productId}-${indx}`} className="flex items-center justify-between gap-2 bg-[#091122] p-2 rounded-lg border border-[#14233e]">
-                                <div className="flex items-center gap-2">
-                                  <img src={it.image} className="w-6 h-6 object-cover rounded" />
-                                  <div className="flex flex-col min-w-0">
-                                    <span className="text-slate-200 text-xs font-semibold truncate max-w-[150px]">{it.productName}</span>
-                                    {(it.selectedSize || it.selectedColor) && (
-                                      <span className="text-[10px] text-slate-400">
-                                        {[it.selectedSize && `Size: ${it.selectedSize}`, it.selectedColor && `Color: ${it.selectedColor}`].filter(Boolean).join(' | ')}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                                <span className="font-bold font-mono text-orange-400 text-xs text-right shrink-0">
-                                  {it.price} DH × {it.quantity}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="space-y-1.5 pt-2 border-t border-[#1c2e4a]/60 text-[11px] font-sans">
-                            <div className="flex justify-between items-center text-slate-400">
-                              <span>Sous-total :</span>
-                              <span className="font-mono text-slate-200 font-bold">
-                                {order.subtotal !== undefined 
-                                  ? order.subtotal 
-                                  : (order.total >= 500 ? order.total : Math.max(0, order.total - 35))} DH
-                              </span>
-                            </div>
-                            <div className="flex justify-between items-center text-slate-400">
-                              <span>Livraison :</span>
-                              <span className="font-mono text-slate-200 font-bold">
-                                {order.shippingCost !== undefined 
-                                  ? (order.shippingCost === 0 ? 'Gratuite' : `${order.shippingCost} DH`)
-                                  : (order.total >= 500 ? 'Gratuite' : '35 DH')}
-                              </span>
-                            </div>
-                            <div className="flex justify-between items-center text-slate-400">
-                              <span>Livraison gratuite :</span>
-                              <span className="font-bold text-slate-200">
-                                {order.freeShipping !== undefined 
-                                  ? (order.freeShipping ? 'Oui' : 'Non')
-                                  : (order.total >= 500 ? 'Oui' : 'Non')}
-                              </span>
-                            </div>
-                            <div className="pt-1.5 border-t border-[#1c2e4a]/40 flex justify-between items-center text-xs font-bold text-white bg-[#070e1b] px-3 py-2 rounded-xl">
-                              <span>Total final :</span>
-                              <span className="text-sm font-extrabold font-mono text-orange-500">{order.total} DH</span>
-                            </div>
-                          </div>
-                        </div>
-
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <AdminOrdersWorkspace
+            language={language}
+            orders={orders}
+            filteredOrders={filteredOrders}
+            totalOrders={statTotalOrders}
+            pendingOrders={statNewOrders}
+            processingOrders={statProcessingOrders}
+            confirmedOrders={statConfirmedOnly}
+            shippedOrders={statShippedOrders}
+            orderQuery={orderQuery}
+            setOrderQuery={setOrderQuery}
+            orderStatusFilter={orderStatusFilter}
+            setOrderStatusFilter={setOrderStatusFilter}
+            orderCityFilter={orderCityFilter}
+            setOrderCityFilter={setOrderCityFilter}
+            selectedOrderIds={selectedOrderIds}
+            handleBulkConfirmOrders={handleBulkConfirmOrders}
+            clearOrderSelection={clearOrderSelection}
+            toggleSelectAllVisibleOrders={toggleSelectAllVisibleOrders}
+            toggleOrderSelection={toggleOrderSelection}
+            handleUpdateOrderStatus={handleUpdateOrderStatus}
+            handleCancelOrder={handleCancelOrder}
+            handleRefreshOrders={handleRefreshOrders}
+            exportOrdersToCSV={exportOrdersToCSV}
+            isRefreshing={isRefreshing}
+            refreshSuccess={refreshSuccess}
+            refreshError={refreshError}
+            databaseReady={launchStatus?.databaseReady}
+            formatMoroccoDate={formatMoroccoDate}
+            setOrders={setOrders}
+          />
         )}
 
-        {/* VIEW 2: PRODUCT CATALOG MANAGEMENT */}
-        {activeTab === 'products' && (
-          <div className="space-y-6">
+                {/* VIEW 2: PRODUCT CATALOG MANAGEMENT */}
+        {/* L'éditeur reste monté si l'on change de section : aucune saisie n'est perdue. */}
+        {(activeTab === 'products' || isAddingProduct || editingProduct) && <div hidden={activeTab !== 'products'}>
+          <AdminProductsWorkspace
+            language={language}
+            adminProducts={adminProducts}
+            categories={categories}
+            filteredProductsList={filteredProductsList}
+            selectedProductIds={selectedProductIds}
+            productQuery={productQuery}
+            setProductQuery={setProductQuery}
+            productStatusFilter={productStatusFilter}
+            setProductStatusFilter={setProductStatusFilter}
+            editingProduct={editingProduct}
+            isAddingProduct={isAddingProduct}
+            productForm={productForm}
+            setProductForm={setProductForm}
+            tagsInput={tagsInput}
+            setTagsInput={setTagsInput}
+            onProductSaved={handleProductSaved}
+            onCloseEditor={closeProductEditor}
+            importOnOpen={importOnOpen}
+            handleStartImport={() => { handleStartAddProduct(); setImportOnOpen(true); }}
+            can={can}
+            handleStartAddProduct={handleStartAddProduct}
+            handleStartEditProduct={handleStartEditProduct}
+            handleDeleteProduct={handleDeleteProduct}
+            handleBulkPublishProducts={handleBulkPublishProducts}
+            handleBulkDeleteProducts={handleBulkDeleteProducts}
+            clearProductSelection={clearProductSelection}
+            toggleSelectAllVisibleProducts={toggleSelectAllVisibleProducts}
+            toggleProductSelection={toggleProductSelection}
+            exportProductsToJSON={exportProductsToJSON}
+            exportProductsToCSV={exportProductsToCSV}
+            exportProductsToExcel={exportProductsToExcel}
+            importProductsFromJSON={importProductsFromJSON}
+            importProductsFromCSV={importProductsFromCSV}
+            importProductsFromExcel={importProductsFromExcel}
+            downloadProductsExcelTemplate={downloadProductsExcelTemplate}
+          />
+        </div>}
 
-            {/* Environment warning */}
-            <div className="bg-amber-950/25 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-200">
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-amber-500/10 border border-amber-500/40 flex items-center justify-center shrink-0 text-amber-400 mt-0.5 text-xs font-bold leading-none">!</div>
-                <div>
-                  <h4 className="text-xs font-black font-sans uppercase text-amber-400">⚠️ Sauvegarde de Développement Locale</h4>
-                  <p className="text-xs font-semibold leading-relaxed font-sans mt-0.5 text-slate-350">
-                    Les produits créés ou édités ici sont stockés localement dans votre navigateur (<code className="bg-amber-950/50 text-orange-400 px-1 py-0.5 rounded text-[10px] font-mono">localStorage</code>). Pour une persistance de production à long terme, veuillez configurer une source de données externe via la variable d'environnement <code className="bg-amber-950/50 text-orange-400 px-1 py-0.5 rounded text-[10px] font-mono">VITE_PRODUCTS_API_URL</code>.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Catalogue Control & Backup Center */}
-            <div className="bg-[#0b1528] rounded-2xl border border-[#1c2e4a] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-black uppercase tracking-wider text-slate-200">📦 Gestion de Transit du Catalogue</span>
-                <span className="text-[10px] text-slate-400 font-semibold font-sans">Sauvegardez, clonez et restaurez vos fiches produits via des backups CSV ou JSON standard</span>
-              </div>
-              
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Export JSON */}
-                <button
-                  type="button"
-                  onClick={exportProductsToJSON}
-                  className="bg-[#122037] hover:bg-[#1a2d4c] text-white text-[10px] font-extrabold uppercase px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all border border-[#213757] cursor-pointer"
-                >
-                  📥 Export JSON
-                </button>
-                
-                {/* Export CSV */}
-                <button
-                  type="button"
-                  onClick={exportProductsToCSV}
-                  className="bg-[#122037] hover:bg-[#1a2d4c] text-white text-[10px] font-extrabold uppercase px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all border border-[#213757] cursor-pointer"
-                >
-                  📥 Export CSV
-                </button>
-
-                {/* Import JSON hidden input & trigger */}
-                <label className="bg-orange-600/10 hover:bg-orange-600/20 text-orange-400 text-[10px] font-extrabold uppercase px-3 py-2 rounded-xl flex items-center gap-1.5 border border-orange-500/30 transition-all cursor-pointer">
-                  📤 Import JSON
-                  <input
-                    type="file"
-                    accept=".json"
-                    onChange={importProductsFromJSON}
-                    className="hidden"
-                  />
-                </label>
-
-                {/* Import CSV hidden input & trigger */}
-                <label className="bg-orange-600/10 hover:bg-orange-600/20 text-orange-400 text-[10px] font-extrabold uppercase px-3 py-2 rounded-xl flex items-center gap-1.5 border border-orange-500/30 transition-all cursor-pointer">
-                  📤 Import CSV
-                  <input
-                    type="file"
-                    accept=".csv"
-                    onChange={importProductsFromCSV}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-            
-            {/* Adding / Editing Form overlay */}
-            {(isAddingProduct || editingProduct) && (
-              <div className="bg-[#0b1528] rounded-2xl border border-[#22395e] p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#1c2e4a]/85 pb-3">
-                  <h3 className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-                    <Edit2 className="w-4 h-4 text-orange-500" />
-                    <span>{editingProduct ? `Modifier: ${editingProduct.name.fr}` : 'Ajouter un nouveau produit'}</span>
-                  </h3>
-                  <button
-                    onClick={() => { setEditingProduct(null); setIsAddingProduct(false); }}
-                    className="p-1 px-3 bg-[#13223c] hover:bg-[#1e3254] text-slate-350 text-xs font-bold rounded-lg"
-                  >
-                    Fermer le formulaire
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveProduct} className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-                  
-                  {/* Product ID / slug */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">ID / Slug du Produit *</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: table-camping-pliante"
-                      value={productForm.id}
-                      onChange={(e) => setProductForm({...productForm, id: e.target.value.toLowerCase().trim().replace(/[^a-z0-9-_]/g, '-')})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-mono"
-                      required
-                    />
-                  </div>
-
-                  {/* Name FR */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Nom Français *</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: Tente de Camping Dôme Automatique"
-                      value={productForm.nameFr}
-                      onChange={(e) => setProductForm({...productForm, nameFr: e.target.value})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500"
-                      required
-                    />
-                  </div>
-
-                  {/* Name AR */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Nom Arabe</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: خيمة التخييم التلقائية الدائرية"
-                      value={productForm.nameAr}
-                      onChange={(e) => setProductForm({...productForm, nameAr: e.target.value})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 text-right"
-                    />
-                  </div>
-
-                  {/* Name EN */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Nom Anglais</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: Automatic Pop Up Camping Dome Tent"
-                      value={productForm.nameEn}
-                      onChange={(e) => setProductForm({...productForm, nameEn: e.target.value})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500"
-                    />
-                  </div>
-
-                  {/* Pricing (Base) */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Prix de Vente (DH) *</label>
-                    <input
-                      type="number"
-                      value={productForm.price}
-                      onChange={(e) => setProductForm({...productForm, price: Number(e.target.value)})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-mono font-bold"
-                      required
-                    />
-                  </div>
-
-                  {/* Original / crossed Price */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Ancien Prix (DH - Pour réduction)</label>
-                    <input
-                      type="number"
-                      value={productForm.originalPrice}
-                      onChange={(e) => setProductForm({...productForm, originalPrice: Number(e.target.value)})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-mono"
-                    />
-                  </div>
-
-                  {/* Category dropdown Selection */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Catégorie cible *</label>
-                    <select
-                      value={productForm.category}
-                      onChange={(e) => setProductForm({...productForm, category: e.target.value})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none"
-                    >
-                      {categories.map(c => (
-                        <option key={c.id} value={c.id} className="text-slate-800 bg-white">{c.name.fr} ({c.id})</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Product Primary Image Link */}
-                  <div className="space-y-1 md:col-span-2">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">URL de l'image principale du produit</label>
-                    <input
-                      type="text"
-                      value={productForm.image}
-                      onChange={(e) => setProductForm({...productForm, image: e.target.value})}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2.5 px-3 text-white outline-none focus:border-orange-500 font-mono text-xs"
-                      placeholder="Insérer l'URL Unsplash ou image valide"
-                    />
-                  </div>
-
-                  {/* Product Gallery Images Link */}
-                  <div className="space-y-1 md:col-span-2">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">
-                      URLs des images de la galerie (séparées par des virgules ou des retours à la ligne)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={productForm.additionalImages.join(', ')}
-                      onChange={(e) => {
-                        const urls = e.target.value.split(/,|\n/).map(u => u.trim()).filter(Boolean);
-                        setProductForm({...productForm, additionalImages: urls});
-                      }}
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-mono text-xs"
-                      placeholder="URL Galerie 1, URL Galerie 2, URL Galerie 3..."
-                    />
-                  </div>
-
-                  {/* Fallback Image & Fallback Gallery */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:col-span-2">
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-400 uppercase font-black">Image de secours (Fallback Image)</label>
-                      <input
-                        type="text"
-                        value={productForm.fallbackImage}
-                        onChange={(e) => setProductForm({...productForm, fallbackImage: e.target.value})}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2.5 px-3 text-white outline-none focus:border-orange-500 font-mono text-xs"
-                        placeholder="Insérer l'URL d'image de secours"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-400 uppercase font-black">Images de secours Galerie (séparées par des virgules)</label>
-                      <input
-                        type="text"
-                        value={productForm.fallbackImages.join(', ')}
-                        onChange={(e) => {
-                          const urls = e.target.value.split(',').map(u => u.trim()).filter(Boolean);
-                          setProductForm({...productForm, fallbackImages: urls});
-                        }}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2.5 px-3 text-white outline-none focus:border-orange-500 font-mono text-xs"
-                        placeholder="Fallback URL 1, Fallback URL 2..."
-                      />
-                    </div>
-                  </div>
-
-                  {/* Multilingual Features List */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:col-span-2 bg-[#09111e]/40 p-4 rounded-xl border border-[#1b2b45]">
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-400 uppercase font-black block">Caractéristiques FR (une par ligne)</label>
-                      <textarea
-                        rows={3}
-                        value={productForm.featuresFr.join('\n')}
-                        onChange={(e) => {
-                          const list = e.target.value.split('\n').map(l => l.trim()).filter(Boolean);
-                          setProductForm({...productForm, featuresFr: list});
-                        }}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-sans text-xs"
-                        placeholder="Caractéristique 1&#10;Caractéristique 2"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-400 uppercase font-black block text-right">الخصائص بالعربية (واحدة في كل سطر)</label>
-                      <textarea
-                        rows={3}
-                        value={productForm.featuresAr.join('\n')}
-                        onChange={(e) => {
-                          const list = e.target.value.split('\n').map(l => l.trim()).filter(Boolean);
-                          setProductForm({...productForm, featuresAr: list});
-                        }}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-sans text-xs text-right"
-                        placeholder="ميزة 1&#10;ميزة 2"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-400 uppercase font-black block">Features EN (one per line)</label>
-                      <textarea
-                        rows={3}
-                        value={productForm.featuresEn.join('\n')}
-                        onChange={(e) => {
-                          const list = e.target.value.split('\n').map(l => l.trim()).filter(Boolean);
-                          setProductForm({...productForm, featuresEn: list});
-                        }}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-sans text-xs"
-                        placeholder="Feature 1&#10;Feature 2"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Image Preview Grid */}
-                  <div className="space-y-2 md:col-span-2 bg-[#09111e]/60 p-4 rounded-xl border border-[#1b2b45] mt-1">
-                    <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
-                      Aperçu en temps réel
-                    </span>
-                    <div className="flex flex-wrap gap-3 mt-1.5">
-                      {/* Main Image Preview */}
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="text-[9px] text-[#22c55e] font-extrabold uppercase">
-                          Principale
-                        </span>
-                        <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#213757] relative">
-                          <ProductImage
-                            src={productForm.image}
-                            alt="Aperçu principal"
-                            language={language}
-                            className="w-full h-full object-cover"
-                            containerClassName="w-16 h-16"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Gallery Previews */}
-                      {productForm.additionalImages.map((url, i) => (
-                        <div key={i} className="flex flex-col items-center gap-1">
-                          <span className="text-[9px] text-orange-500 font-extrabold uppercase">
-                            Galerie {i + 1}
-                          </span>
-                          <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#213757] relative">
-                            <ProductImage
-                              src={url}
-                              alt={`Aperçu galerie ${i + 1}`}
-                              language={language}
-                              className="w-full h-full object-cover"
-                              containerClassName="w-16 h-16"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const copy = [...productForm.additionalImages];
-                                copy.splice(i, 1);
-                                setProductForm({...productForm, additionalImages: copy});
-                              }}
-                              className="absolute top-0.5 right-0.5 w-4 h-4 bg-red-650 rounded-full flex items-center justify-center text-white text-[8px] hover:bg-red-650/80 z-10"
-                              title="Retirer"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                   {/* Descriptions */}
-                  <div className="space-y-1 md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div>
-                      <label className="text-[10px] text-slate-400 uppercase font-black">Description Française</label>
-                      <textarea
-                        rows={3}
-                        value={productForm.descFr}
-                        onChange={(e) => setProductForm({...productForm, descFr: e.target.value})}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500"
-                        placeholder="Description commerciale du produit..."
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-400 uppercase font-black">الوصف بالعربية</label>
-                      <textarea
-                        rows={3}
-                        value={productForm.descAr}
-                        onChange={(e) => setProductForm({...productForm, descAr: e.target.value})}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 text-right"
-                        placeholder="الوصف التجاري للمنتج..."
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-400 uppercase font-black">Description Anglaise</label>
-                      <textarea
-                        rows={3}
-                        value={productForm.descEn}
-                        onChange={(e) => setProductForm({...productForm, descEn: e.target.value})}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500"
-                        placeholder="Commercial description in English..."
-                      />
-                    </div>
-                  </div>
-
-                  {/* Status checklist parameters */}
-                  <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#070e1c] p-4 rounded-xl border border-[#1b2b45] mt-2 font-sans text-xs">
-                    
-                    {/* Stock Status Selector */}
-                    <div>
-                      <label className="text-[10px] text-slate-400 uppercase font-black block mb-1.5">État du Stock</label>
-                      <select
-                        value={productForm.stockStatus}
-                        onChange={(e) => setProductForm({...productForm, stockStatus: e.target.value as any})}
-                        className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white outline-none focus:border-orange-500 font-semibold"
-                      >
-                        <option value="in_stock" className="bg-[#122037] text-white">🟢 En stock</option>
-                        <option value="limited" className="bg-[#122037] text-white">🟡 Stock limité</option>
-                        <option value="out_of_stock" className="bg-[#122037] text-white">🔴 Rupture de stock</option>
-                      </select>
-                    </div>
-
-                    <div className="flex flex-col justify-center gap-2 md:col-span-2 pt-2 md:pt-4">
-                      <div className="flex flex-wrap items-center gap-6">
-                        <label className="flex items-center gap-2 cursor-pointer font-semibold font-sans">
-                          <input
-                            type="checkbox"
-                            checked={productForm.bestSeller}
-                            onChange={(e) => setProductForm({...productForm, bestSeller: e.target.checked})}
-                            className="w-4 h-4 rounded border-[#1c2e4a] accent-orange-500"
-                          />
-                          <span>Meilleure Vente 🔥</span>
-                        </label>
-
-                        <label className="flex items-center gap-2 cursor-pointer font-semibold font-sans">
-                          <input
-                            type="checkbox"
-                            checked={productForm.newArrival}
-                            onChange={(e) => setProductForm({...productForm, newArrival: e.target.checked})}
-                            className="w-4 h-4 rounded border-[#1c2e4a] accent-orange-500"
-                          />
-                          <span>Nouveauté Coquette ⛺</span>
-                        </label>
-
-                        <label className="flex items-center gap-2 cursor-pointer font-semibold font-sans">
-                          <input
-                            type="checkbox"
-                            checked={productForm.featured}
-                            onChange={(e) => setProductForm({...productForm, featured: e.target.checked})}
-                            className="w-4 h-4 rounded border-[#1c2e4a] accent-orange-500"
-                          />
-                          <span>À la Une (Accueil) ⭐</span>
-                        </label>
-
-                        <label className="flex items-center gap-2 cursor-pointer font-semibold font-sans">
-                          <input
-                            type="checkbox"
-                            checked={productForm.isActive}
-                            onChange={(e) => setProductForm({...productForm, isActive: e.target.checked})}
-                            className="w-4 h-4 rounded border-[#1c2e4a] accent-green-500"
-                          />
-                          <span>Actif (Affiché sur le site) ✅</span>
-                        </label>
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* Form Submission code */}
-                  <div className="md:col-span-2 pt-4 flex gap-3">
-                    <button
-                      type="submit"
-                      className="bg-orange-600 hover:bg-orange-500 text-white font-extrabold px-6 py-3 rounded-xl transition-all shadow-md cursor-pointer"
-                    >
-                      Sauvegarder les modifications du produit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setEditingProduct(null); setIsAddingProduct(false); }}
-                      className="bg-[#1c2d49] hover:bg-[#25395a] text-slate-300 font-bold px-4 py-3 rounded-xl transition-all cursor-pointer"
-                    >
-                      Annuler
-                    </button>
-                  </div>
-
-                </form>
-              </div>
-            )}
-
-            {/* Products grid / Search list view */}
-            <div className="space-y-4">
-              <div className="relative max-w-md bg-[#0b1528] rounded-2xl border border-[#1c2e4a]">
-                <input
-                  type="text"
-                  placeholder="Filtrer les produits par nom..."
-                  value={productQuery}
-                  onChange={(e) => setProductQuery(e.target.value)}
-                  className="w-full bg-transparent border-none text-xs rounded-xl py-2.5 pl-9 pr-4 text-white placeholder-slate-400 outline-none"
-                />
-                <Search className="absolute left-3 top-2.5 text-slate-400 w-4 h-4" />
-              </div>
-
-              <div className="bg-[#0b1528] rounded-2xl border border-[#1c2e4a] overflow-hidden text-xs">
-                
-                {/* Table Header */}
-                <div className="bg-[#0f1d35] px-4 py-3 border-b border-[#1c2e4a] grid grid-cols-12 gap-2 text-slate-400 uppercase tracking-widest text-[9px] font-black">
-                  <div className="col-span-1">Image</div>
-                  <div className="col-span-5">Détails du Produit Nom</div>
-                  <div className="col-span-2">Catégorie</div>
-                  <div className="col-span-2">Prix Actuel / Ancien</div>
-                  <div className="col-span-1">Stock</div>
-                  <div className="col-span-1 text-center font-bold">Actions</div>
-                </div>
-
-                {/* Table Rows */}
-                <div className="divide-y divide-[#1c2e4a]/50">
-                  {filteredProductsList.map((prod) => (
-                    <div
-                      key={prod.id}
-                      className="px-4 py-3.5 grid grid-cols-12 gap-2 items-center hover:bg-[#13223c]/40 transition-colors"
-                    >
-                      {/* Thumbnail photo */}
-                      <div className="col-span-1">
-                        <img
-                          src={prod.image}
-                          alt={prod.name.fr}
-                          className="w-9 h-9 object-cover rounded-lg border border-[#213757]"
-                        />
-                      </div>
-
-                      {/* Name Details and sub-badges */}
-                      <div className="col-span-5 space-y-1">
-                        <p className="font-extrabold text-white text-[12px]">{prod.name.fr}</p>
-                        <p className="text-right text-[10px] text-slate-400 font-sans mt-0.5">{prod.name.ar}</p>
-                        <div className="flex gap-1.5 flex-wrap pt-1 font-sans">
-                          {prod.bestSeller && (
-                            <span className="bg-orange-950/40 text-orange-400 text-[8px] font-bold px-1.5 py-0.5 rounded border border-orange-900/30">BEST</span>
-                          )}
-                          {(() => {
-                            const isNew = prod.createdAt 
-                              ? (Date.now() - new Date(prod.createdAt).getTime()) / (1000 * 60 * 60 * 24) <= 7 
-                              : !!prod.newArrival;
-                            return isNew && (
-                              <span className="bg-blue-950/40 text-[#a5b4fc] text-[8px] font-bold px-1.5 py-0.5 rounded border border-blue-900/30">
-                                NEW{prod.createdAt && " (AUTO)"}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                      </div>
-
-                      {/* Category ID tag */}
-                      <div className="col-span-2">
-                        <span className="bg-[#122037] text-slate-300 font-semibold px-2 py-0.5 rounded-md border border-[#213757] uppercase text-[10px]">
-                          {prod.category}
-                        </span>
-                      </div>
-
-                      {/* Prices */}
-                      <div className="col-span-2 font-mono font-bold">
-                        <span className="text-orange-400 text-xs">{prod.price} DH</span>
-                        {prod.originalPrice && (
-                          <span className="text-slate-500 line-through text-[10px] block font-light">
-                            {prod.originalPrice} DH
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Status checkbox summary */}
-                      <div className="col-span-1 flex items-center gap-1.5">
-                        {(!prod.inStock || prod.stockStatus === 'out_of_stock') ? (
-                          <>
-                            <span className="w-2.5 h-2.5 rounded-full bg-red-500" title="Rupture de stock"></span>
-                            <span className="text-[10px] font-bold text-red-400">Rupture</span>
-                          </>
-                        ) : prod.stockStatus === 'limited' ? (
-                          <>
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" title="Stock limité"></span>
-                            <span className="text-[10px] font-bold text-amber-400 font-sans">Limité</span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" title="En stock"></span>
-                            <span className="text-[10px] font-bold text-emerald-400">En stock</span>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Primary Actions */}
-                      <div className="col-span-1 flex gap-2 justify-center">
-                        <button
-                          onClick={() => handleStartEditProduct(prod)}
-                          className="p-1 px-2.5 bg-indigo-900/40 border border-indigo-700/50 hover:bg-[#1f3054] text-indigo-300 rounded-lg font-bold"
-                          title="Modifier le produit"
-                        >
-                          Éditer
-                        </button>
-                        <button
-                          onClick={() => handleDeleteProduct(prod.id)}
-                          className="p-1.5 bg-[#26121b] border border-red-950/50 hover:bg-[#341824] text-red-400 rounded-lg font-bold"
-                          title="Supprimer du catalogue"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                    </div>
-                  ))}
-                </div>
-
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* VIEW 3: CATEGORIES LIST */}
+                {/* Category CRUD, search, image and D1 persistence. */}
         {activeTab === 'categories' && (
-          <div className="space-y-6">
-            
-            {/* Editing Category details overlay form */}
-            {editingCategory && (
-              <div className="bg-[#0b1528] rounded-2xl border border-[#22395e] p-5 space-y-4 max-w-xl">
-                <h3 className="text-xs font-black uppercase tracking-wider text-orange-400">
-                  Modifier la catégorie : {editingCategory.name.fr}
-                </h3>
-                
-                <form onSubmit={handleSaveCategory} className="space-y-3.5 text-xs">
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Nom Français</label>
-                    <input
-                      type="text"
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white"
-                      value={categoryForm.nameFr}
-                      onChange={(e) => setCategoryForm({...categoryForm, nameFr: e.target.value})}
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">Nom Arabe</label>
-                    <input
-                      type="text"
-                      className="w-full bg-[#122037] border border-[#213757] text-right rounded-xl py-2 px-3 text-white"
-                      value={categoryForm.nameAr}
-                      onChange={(e) => setCategoryForm({...categoryForm, nameAr: e.target.value})}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 uppercase font-black">URL de l'image de la Catégorie</label>
-                    <input
-                      type="text"
-                      className="w-full bg-[#122037] border border-[#213757] rounded-xl py-2 px-3 text-white font-mono"
-                      value={categoryForm.image}
-                      onChange={(e) => setCategoryForm({...categoryForm, image: e.target.value})}
-                    />
-                  </div>
-
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      type="submit"
-                      className="bg-orange-600 hover:bg-orange-500 text-white font-extrabold px-5 py-2.5 rounded-xl cursor-pointer"
-                    >
-                      Enregistrer
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingCategory(null)}
-                      className="bg-[#1c2d49] text-white font-bold px-4 py-2.5 rounded-xl cursor-pointer"
-                    >
-                      Annuler
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {/* Categories Table list */}
-            <div className="bg-[#0b1528] rounded-2xl border border-[#1c2e4a] overflow-hidden text-xs">
-              <div className="bg-[#0f1d35] px-4 py-3 border-b border-[#1c2e4a] grid grid-cols-12 gap-2 text-slate-400 uppercase tracking-widest text-[9px] font-black">
-                <div className="col-span-1">Image</div>
-                <div className="col-span-2">ID Technique</div>
-                <div className="col-span-4">Nom Français</div>
-                <div className="col-span-4 text-right">Nom Arabe</div>
-                <div className="col-span-1 text-center">Action</div>
-              </div>
-
-              <div className="divide-y divide-[#1c2e4a]/50">
-                {categories.map((cat) => (
-                  <div key={cat.id} className="px-4 py-3 grid grid-cols-12 gap-2 items-center hover:bg-[#13223c]/40 transition-colors">
-                    <div className="col-span-1">
-                      <img src={cat.image} className="w-8 h-8 object-cover rounded border border-[#213757]" />
-                    </div>
-                    <div className="col-span-2 font-mono font-bold text-slate-400 text-[11px]">{cat.id}</div>
-                    <div className="col-span-4 font-bold text-white text-[12px]">{cat.name.fr}</div>
-                    <div className="col-span-4 text-slate-300 font-sans text-right">{cat.name.ar}</div>
-                    <div className="col-span-1 text-center">
-                      <button
-                        onClick={() => handleStartEditCategory(cat)}
-                        className="px-2.5 py-1 bg-[#1c2d49] hover:bg-[#25395a] text-orange-400 border border-orange-900/35 rounded-lg font-bold"
-                      >
-                        Changer
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-          </div>
+          <AdminCategoriesWorkspace
+            categories={categories}
+            products={adminProducts}
+            onCategoriesChange={setCategories}
+          />
         )}
 
-        {/* TAB 4: Marketing tracking pixels */}
-        {activeTab === 'marketing' && (
-          <div className="p-6 space-y-6">
-            <div className="bg-[#070d1a] border border-[#1d2f4d] p-5 rounded-2xl max-w-3xl">
-              <h2 className="text-sm font-black text-white uppercase tracking-wider mb-2 flex items-center gap-2 text-orange-400">
-                <BarChart3 className="w-5 h-5 text-orange-400 shrink-0" />
-                <span>Configuration des Pixels Publicitaires & SEO</span>
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                Configurez ici les identifiants réels de suivi d'audience. Enregistrez pour injecter automatiquement les pixels correspondants de Facebook, TikTok, Google Analytics et vérifier votre autorité sur la console Google Search Console Maroc en temps réel.
-              </p>
+        {activeTab === 'customers' && !me && <AdminCustomersWorkspace orders={orders} language={language} />}
 
-              {/* Status Indicators Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-                <div className={`p-3.5 rounded-xl border flex flex-col justify-between ${
-                  isTrackerValid(trackingForm.metaPixelId) 
-                    ? 'bg-emerald-950/20 border-emerald-500/30' 
-                    : 'bg-slate-900/40 border-slate-800'
-                }`}>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Meta Pixel</span>
-                  <div className="flex items-center gap-1.5 mt-2">
-                    <span className={`w-2 h-2 rounded-full ${isTrackerValid(trackingForm.metaPixelId) ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-                    <span className="text-xs font-bold text-white">
-                      {isTrackerValid(trackingForm.metaPixelId) ? 'Configuré' : 'Non configuré'}
-                    </span>
-                  </div>
-                </div>
+        {activeTab === 'storefront' && <AdminStorefrontWorkspace language={language} />}
 
-                <div className={`p-3.5 rounded-xl border flex flex-col justify-between ${
-                  isTrackerValid(trackingForm.tikTokPixelId) 
-                    ? 'bg-emerald-950/20 border-emerald-500/30' 
-                    : 'bg-slate-900/40 border-slate-800'
-                }`}>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">TikTok Pixel</span>
-                  <div className="flex items-center gap-1.5 mt-2">
-                    <span className={`w-2 h-2 rounded-full ${isTrackerValid(trackingForm.tikTokPixelId) ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-                    <span className="text-xs font-bold text-white">
-                      {isTrackerValid(trackingForm.tikTokPixelId) ? 'Configuré' : 'Non configuré'}
-                    </span>
-                  </div>
-                </div>
+        {activeTab === 'reviews' && <AdminReviewsWorkspace language={language} />}
+        {activeTab === 'confirmation' && me && <AdminConfirmationWorkspace language={language} me={me} />}
+        {activeTab === 'team' && me && <AdminTeamWorkspace language={language} me={me} />}
+        {activeTab === 'activity' && <AdminActivityWorkspace language={language} />}
+        {me && <ErpSections tab={activeTab} language={language} me={me} />}
+        {activeTab === 'marketing' && <AdminTrackingWorkspace language={language} />}
 
-                <div className={`p-3.5 rounded-xl border flex flex-col justify-between ${
-                  isTrackerValid(trackingForm.googleAnalyticsId) 
-                    ? 'bg-emerald-950/20 border-emerald-500/30' 
-                    : 'bg-slate-900/40 border-slate-800'
-                }`}>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Google Analytics</span>
-                  <div className="flex items-center gap-1.5 mt-2">
-                    <span className={`w-2 h-2 rounded-full ${isTrackerValid(trackingForm.googleAnalyticsId) ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-                    <span className="text-xs font-bold text-white">
-                      {isTrackerValid(trackingForm.googleAnalyticsId) ? 'Configuré' : 'Non configuré'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={`p-3.5 rounded-xl border flex flex-col justify-between ${
-                  isTrackerValid(trackingForm.googleSearchConsoleId) 
-                    ? 'bg-emerald-950/20 border-emerald-500/30' 
-                    : 'bg-slate-900/40 border-slate-800'
-                }`}>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Search Console</span>
-                  <div className="flex items-center gap-1.5 mt-2">
-                    <span className={`w-2 h-2 rounded-full ${isTrackerValid(trackingForm.googleSearchConsoleId) ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-                    <span className="text-xs font-bold text-white">
-                      {isTrackerValid(trackingForm.googleSearchConsoleId) ? 'Configuré' : 'Non configuré'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {saveSuccess && (
-                <div className="bg-emerald-950/40 border border-emerald-800/40 text-emerald-400 font-sans p-4 rounded-xl text-xs mb-4 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Modifications de suivi enregistrées avec succès ! Les nouveaux scripts d'analytics sont fonctionnels.</span>
-                </div>
-              )}
-
-              <div className="space-y-4">
-                {/* Meta Facebook Pixel */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-300 block">Identifiant Pixel Meta / Facebook (FBID)</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: 9876543210123456"
-                    value={trackingForm.metaPixelId}
-                    onChange={(e) => setTrackingForm({ ...trackingForm, metaPixelId: e.target.value })}
-                    className="w-full bg-[#0f1d35] border border-[#22395e] text-xs text-white rounded-xl px-4 py-3 outline-none focus:ring-1 focus:ring-orange-500 font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500">
-                    Déclenche les événements requis : PageView, ViewContent, AddToCart, InitiateCheckout, Purchase (Conversion) et Lead (WhatsApp).
-                  </p>
-                </div>
-
-                {/* TikTok Pixel */}
-                <div className="space-y-1 pt-2">
-                  <label className="text-xs font-bold text-slate-300 block">Identifiant Pixel TikTok (Pixel Code)</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: CDT12345ABCDE678"
-                    value={trackingForm.tikTokPixelId}
-                    onChange={(e) => setTrackingForm({ ...trackingForm, tikTokPixelId: e.target.value })}
-                    className="w-full bg-[#0f1d35] border border-[#22395e] text-xs text-white rounded-xl px-4 py-3 outline-none focus:ring-1 focus:ring-orange-500 font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500">
-                    Propulse de manière optimale vos campagnes d'acquisition pour Globabox Maroc.
-                  </p>
-                </div>
-
-                {/* Google Analytics GA4 */}
-                <div className="space-y-1 pt-2">
-                  <label className="text-xs font-bold text-slate-300 block">ID de Mesure Google Analytics GA4</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: G-XXXXXXXXXX"
-                    value={trackingForm.googleAnalyticsId}
-                    onChange={(e) => setTrackingForm({ ...trackingForm, googleAnalyticsId: e.target.value })}
-                    className="w-full bg-[#0f1d35] border border-[#22395e] text-xs text-white rounded-xl px-4 py-3 outline-none focus:ring-1 focus:ring-orange-500 font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500">
-                    Permet d'analyser les sessions, rebonds, ajouts au panier et entonnoirs de conversion avancés.
-                  </p>
-                </div>
-
-                {/* Google Search Console */}
-                <div className="space-y-1 pt-2">
-                  <label className="text-xs font-bold text-slate-300 block">Code de vérification Google Search Console</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: google-site-verification-code-value"
-                    value={trackingForm.googleSearchConsoleId}
-                    onChange={(e) => setTrackingForm({ ...trackingForm, googleSearchConsoleId: e.target.value })}
-                    className="w-full bg-[#0f1d35] border border-[#22395e] text-xs text-white rounded-xl px-4 py-3 outline-none focus:ring-1 focus:ring-orange-500 font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500 font-sans">
-                    Inscrit la balise meta de propriété dans l'en-tête HTML de Globabox.com pour référencer la boutique sur Google Maroc.
-                  </p>
-                </div>
-
-                {/* Real-time Webhook URL database integration */}
-                <div className="space-y-1 pt-2">
-                  <label className="text-xs font-bold text-slate-300 block">URL du Webhook de Persistence (Google Sheets / Webhook API / Make / Zapier)</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: https://n8n.globabox.com/webhook/orders-receiver-v1"
-                    value={trackingForm.webhookUrl || ''}
-                    onChange={(e) => setTrackingForm({ ...trackingForm, webhookUrl: e.target.value })}
-                    className="w-full bg-[#0f1d35] border border-[#22395e] text-xs text-white rounded-xl px-4 py-3 outline-none focus:ring-1 focus:ring-orange-500 font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500 font-sans">
-                    Chaque fois qu'un client confirme une commande, un payload JSON contenant les coordonnées complètes, la référence de la commande, les produits et les quantités lui sera transmis en arrière-plan. Garde le stockage local en tant que sauvegarde de secours résiliente.
-                  </p>
-                </div>
-
-                <div className="pt-4 flex gap-3">
-                  <button
-                    onClick={() => {
-                      saveTrackingConfig(trackingForm);
-                      setSaveSuccess(true);
-                      setTimeout(() => setSaveSuccess(false), 4500);
-                    }}
-                    className="bg-orange-600 hover:bg-orange-500 text-white font-extrabold text-xs px-6 py-3 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer animate-pulse"
-                  >
-                    Enregistrer les configurations de suivi
-                  </button>
-                  <button
-                    onClick={() => {
-                      const defaults = {
-                        metaPixelId: 'FB-987654321-GLOBABOX-PLACEHOLDER',
-                        tikTokPixelId: 'TT-ABC123XYZ-GLOBABOX-PLACEHOLDER',
-                        googleAnalyticsId: 'G-777777777-GLOBABOX-PLACEHOLDER',
-                        googleSearchConsoleId: 'google-site-verification-globabox-placeholder-code',
-                        webhookUrl: 'https://webhook.globabox.com/api/orders-save-placeholder'
-                      };
-                      setTrackingForm(defaults);
-                      saveTrackingConfig(defaults);
-                      setSaveSuccess(true);
-                      setTimeout(() => setSaveSuccess(false), 4500);
-                    }}
-                    className="bg-[#122037] border border-[#1f3352] hover:bg-[#192b47] text-slate-300 font-bold text-xs px-4 py-3 rounded-xl transition-all"
-                  >
-                    Restaurer les placeholders
-                  </button>
-                </div>
-
-              </div>
-            </div>
-          </div>
-        )}
 
       </div>
-    </div>
+    </AdminWorkspaceLayout>
   );
 }

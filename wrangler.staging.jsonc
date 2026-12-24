@@ -3,10 +3,28 @@
   "name": "globabox-staging",
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-10-01",
+  "vars": {
+    "STORE_ACCEPTING_ORDERS": "true",
+    "ASSISTANT_AI_DAILY_LIMIT": "120",
+    "ASSISTANT_STT_DAILY_LIMIT": "100",
+    "ASSISTANT_TTS_DAILY_CHARS": "15000",
+    "STORE_DEMO_CATALOG": "false"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/mcp",
+      "/.well-known/oauth-*",
+      "/sitemap.xml"
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "images": {
+    "binding": "IMAGES"
   },
   "d1_databases": [
     {
@@ -14,6 +32,63 @@
       "database_name": "globabox-staging-db",
       "database_id": "af11126a-6bc1-4711-a8a1-9dd1396f03a7",
       "migrations_dir": "cloudflare/migrations"
+    }
+  ],
+  "previews": {
+    "vars": {
+      "ADMIN_USERNAME": "admin"
+    },
+    "ai": {
+      "binding": "AI"
+    },
+    "images": {
+      "binding": "IMAGES"
+    },
+    "ratelimits": [
+      {
+        "name": "MCP_RATE_LIMITER",
+        "namespace_id": "71123",
+        "simple": {
+          "limit": 120,
+          "period": 60
+        }
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "globabox-staging-db",
+        "database_id": "af11126a-6bc1-4711-a8a1-9dd1396f03a7"
+      }
+    ]
+  },
+  "build": {
+    "command": "npm run build:cloudflare"
+  },
+  "ratelimits": [
+    {
+      "name": "ADMIN_RATE_LIMITER",
+      "namespace_id": "71121",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    },
+    {
+      "name": "CHECKOUT_RATE_LIMITER",
+      "namespace_id": "71122",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "MCP_RATE_LIMITER",
+      "namespace_id": "71123",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
     }
   ]
 }

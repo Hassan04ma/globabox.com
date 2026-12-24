@@ -2,7 +2,7 @@ name: Verify Cloudflare build
 on:
   pull_request:
   push:
-    branches: [security-and-import-prep]
+    branches: [main, security-and-import-prep]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,5 +12,23 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npx tsx tests/contactConfig.test.ts
+      - run: npx tsx tests/orderQuote.test.ts
+      - run: npx tsx tests/workerApi.test.ts
+      - run: npx tsx tests/assistant.test.ts
+      - run: npx tsx tests/productVideos.test.ts
+      - run: npx tsx tests/seo.test.ts
+      - run: npx tsx tests/variantsModel.test.ts
+      - run: npx tsx tests/variantsEditor.test.ts
+      - run: npx tsx tests/mcp.test.ts
       - run: npm run build:cloudflare
+      - run: bash scripts/test-local-d1.sh
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: bash scripts/test-local-video.sh
+      - run: bash scripts/test-local-reviews.sh
+      - run: bash scripts/test-local-staff.sh
+      - run: bash scripts/test-local-erp.sh
+      - run: bash scripts/test-local-variants.sh
+      - run: bash scripts/test-local-mcp.sh
       - run: npx wrangler deploy --dry-run

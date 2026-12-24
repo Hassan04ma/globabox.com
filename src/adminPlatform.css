@@ -1,0 +1,131 @@
+
+/* GLOBABOX Commerce Console — coherent admin design layer.
+   Isolated under .gb-admin-platform so storefront components remain unchanged. */
+.gb-admin-platform{
+ --gb-green:#59483B;--gb-ink:#59483B;--gb-surface:#ffffff;--gb-line:#e8dfd1;
+ font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+ letter-spacing:-.005em;
+ -webkit-font-smoothing:antialiased;
+}
+.gb-admin-platform *{scrollbar-color:#e8dfd1 transparent;scrollbar-width:thin;}
+.gb-admin-platform .gb-admin-side-scroll{scrollbar-color:#536e6a transparent;}
+.gb-admin-platform main > div > div{max-width:100%;}
+.gb-admin-platform main .space-y-6 > section,
+.gb-admin-platform main .space-y-5 > section{scroll-margin-top:18px;}
+.gb-admin-platform main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.gb-admin-platform main textarea,
+.gb-admin-platform main select{font-family:inherit;}
+.gb-admin-platform main button,.gb-admin-platform main a{transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s;}
+.gb-admin-platform main button:focus-visible,
+.gb-admin-platform main a:focus-visible,
+.gb-admin-platform header button:focus-visible,
+.gb-admin-platform aside button:focus-visible{
+ outline:3px solid #B89455;outline-offset:2px;
+}
+.gb-admin-platform main table th{font-weight:750;text-transform:none;letter-spacing:.01em;}
+.gb-admin-platform main table tr:hover td{background-color:#F7F3ED;}
+.gb-admin-platform main details>summary{list-style:none;user-select:none;}
+.gb-admin-platform main details>summary::-webkit-details-marker{display:none;}
+.gb-admin-platform main details[open]>summary{border-bottom:1px solid #e8edeb;padding-bottom:12px;margin-bottom:12px;}
+.gb-admin-platform .gb-overview-icon{display:flex;width:40px;height:40px;align-items:center;justify-content:center;border-radius:12px;}
+.gb-admin-platform .gb-empty-orders{min-height:220px;}
+@media(max-width:767px){
+ .gb-admin-platform main table{min-width:680px;}
+ .gb-admin-platform main .gb-order-card{padding:14px;}
+}
+@media(prefers-reduced-motion:reduce){
+ .gb-admin-platform *{scroll-behavior:auto!important;transition-duration:.01ms!important;}
+}
+
+
+/* Admin workspace refresh — consistent surfaces, typography and responsive rhythm. */
+.gb-admin-platform{
+ --gb-admin-bg:#F7F3ED;
+ --gb-admin-card:#fff;
+ --gb-admin-border:#e8dfd1;
+ --gb-admin-text:#59483B;
+ --gb-admin-muted:#7d6c5e;
+ background:var(--gb-admin-bg);
+ color:var(--gb-admin-text);
+}
+.gb-admin-platform main{
+ scrollbar-gutter:stable;
+}
+.gb-admin-platform main > div{
+ padding:22px clamp(14px,2.2vw,34px) 42px;
+}
+.gb-admin-platform main > div > .space-y-6 > section,
+.gb-admin-platform main > div > .space-y-5 > section{
+ border-color:var(--gb-admin-border);
+ border-radius:18px;
+ box-shadow:0 2px 8px rgba(89,72,59,.04);
+}
+.gb-admin-platform main h2,
+.gb-admin-platform main h3,
+.gb-admin-platform main h4{
+ letter-spacing:-.025em;
+}
+.gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.gb-admin-platform main textarea,
+.gb-admin-platform main select{
+ border-radius:10px;
+}
+.gb-admin-platform main button{
+ font-weight:650;
+}
+.gb-admin-platform main table{
+ border-collapse:separate;
+ border-spacing:0;
+}
+.gb-admin-platform main table thead th{
+ position:sticky;
+ top:0;
+ z-index:2;
+ background:#F7F3ED;
+}
+.gb-admin-platform main table tbody tr:last-child td:first-child{border-bottom-left-radius:12px;}
+.gb-admin-platform main table tbody tr:last-child td:last-child{border-bottom-right-radius:12px;}
+.gb-admin-platform main section:focus-within{
+ scroll-margin-top:18px;
+}
+.gb-admin-platform aside button,
+.gb-admin-platform header button,
+.gb-admin-platform main button,
+.gb-admin-platform main a{
+ -webkit-tap-highlight-color:transparent;
+}
+@media(min-width:1280px){
+ .gb-admin-platform main > div{padding-top:28px;}
+}
+@media(max-width:767px){
+ .gb-admin-platform main > div{padding:14px 12px 30px;}
+ .gb-admin-platform main .space-y-6{gap:14px;}
+ .gb-admin-platform main table{min-width:720px;}
+ .gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+ .gb-admin-platform main select{min-height:44px;}
+}
+
+
+/* GLOBABOX final premium release — white, ivory and champagne-gold admin identity. */
+.gb-admin-platform{
+ --gb-admin-bg:#F7F3ED;--gb-admin-card:#fff;--gb-admin-border:#e8dfd1;
+ --gb-admin-text:#59483B;--gb-admin-muted:#7d6c5e;
+ font-family:"Inter",ui-sans-serif,system-ui,sans-serif;
+ background:var(--gb-admin-bg);color:var(--gb-admin-text);
+}
+.gb-admin-platform[dir="rtl"],.gb-admin-platform [dir="rtl"]{font-family:"Cairo","Inter",sans-serif;}
+.gb-admin-platform *{scrollbar-color:#d9ccb8 transparent;}
+.gb-admin-platform main button:focus-visible,.gb-admin-platform main a:focus-visible,
+.gb-admin-platform header button:focus-visible,.gb-admin-platform aside button:focus-visible{outline:3px solid rgba(184,148,85,.55);outline-offset:2px;}
+.gb-admin-platform main table tr:hover td{background-color:#fbf8f3;}
+.gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+.gb-admin-platform main textarea:focus,.gb-admin-platform main select:focus{border-color:#B89455;box-shadow:0 0 0 3px rgba(184,148,85,.15);}
+.gb-admin-platform main > div > .space-y-6 > section,.gb-admin-platform main > div > .space-y-5 > section{border-color:var(--gb-admin-border);}
+.gb-admin-platform > aside{background:#fff;}
+.gb-admin-platform header{background:#fff;border-color:#e8dfd1;}
+.gb-admin-platform main{background:#F7F3ED;}
+.gb-admin-platform main h1,.gb-admin-platform main h2,.gb-admin-platform main h3,.gb-admin-platform main h4{color:#59483B;}
+.gb-admin-platform main table thead th{background:#F7F3ED;color:#7d6c5e;border-bottom:1px solid #e8dfd1;}
+.gb-admin-platform main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.gb-admin-platform main textarea,.gb-admin-platform main select{border-color:#e8dfd1;background-color:#fff;color:#59483B;}
+@media(max-width:1023px){.gb-admin-platform > aside{display:none;}}
