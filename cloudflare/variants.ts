@@ -67,9 +67,10 @@ export async function loadVariantData(db: D1Database, productId?: string): Promi
 }
 
 /** Ajoute les variantes à la vue publique du catalogue ; le prix d'achat et le stock exact n'en font jamais partie. */
-export async function withPublicVariants(db: D1Database, products: any[], productId?: string): Promise<any[]> {
+export async function withPublicVariants(db: D1Database, products: any[], productId?: string, unsaved?: Map<string, VariantData>): Promise<any[]> {
   if (!products.some(p => p?.variantMode)) return products;
-  const data = await loadVariantData(db, productId);
+  // `unsaved` : aperçu d'une révision pas encore enregistrée (voir cloudflare/mcp/products.ts).
+  const data = unsaved || await loadVariantData(db, productId);
   const guides = new Map<string, SizeGuide>();
   if ([...data.values()].some(d => d.config.sizeGuideId))
     for (const r of (await db.prepare("SELECT id, data_json, active FROM catalog_library WHERE kind = 'size_guide'").all<any>()).results) guides.set(r.id, { ...parse<any>(r.data_json, {}), id: r.id, active: r.active === 1 });

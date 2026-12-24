@@ -3,7 +3,7 @@
  * Everything comes from the real catalogue: no invented ratings, stock, prices or delivery promises.
  */
 import type { Language, Product } from './types';
-import { COLOR_ATTR, SIZE_ATTRS } from './variants/types';
+import { COLOR_ATTR, SIZE_ATTRS, type SpecValue } from './variants/types';
 import { mediaFor, valueOf, variantById, variantsOf } from './variants/model';
 
 const SITE = 'https://globabox.com';
@@ -84,7 +84,7 @@ export function buildPageMeta(opts: { language: Language; product?: Product | nu
       '@context': 'https://schema.org', '@type': 'Product', '@id': canonical + '#product',
       name: product.name?.fr || name, description: clip(product.description?.fr || desc, 500),
       image: [...new Set(images.map(absolute))].slice(0, 6), sku: product.sku || product.id,
-      brand: { '@type': 'Brand', name: BRAND }, category: opts.categoryName || product.category,
+      brand: { '@type': 'Brand', name: (product as { specs?: SpecValue[] }).specs?.find(s => s.attr === 'marque')?.value.fr || BRAND }, category: opts.categoryName || product.category,
       offers: {
         '@type': 'Offer', url: canonical, priceCurrency: 'MAD', price: price.toFixed(2),
         availability: outOfStock ? 'https://schema.org/OutOfStock' : product.stockStatus === 'limited' ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock',

@@ -40,6 +40,8 @@ export interface Product {
   purchasePrice?: number;
   image: string;
   images: string[];
+  /** Textes ALT des photos d’un produit sans variantes, par adresse de photo. */
+  imageAlts?: Record<string, { fr?: string; ar?: string; en?: string }>;
   fallbackImage?: string;
   fallbackImages?: string[];
   additionalImages: string[];

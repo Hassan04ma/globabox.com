@@ -67,7 +67,7 @@ export default function ProductDetailModal({
     const images = media.images.map(i => i.url);
     return { ...seen, image: images[0] || '', images, additionalImages: images.slice(1), fallbackImage: undefined, fallbackImages: undefined, videos: media.videos as Product['videos'], sizes: undefined, colors: undefined };
   }, [baseProduct, pv, media, variant, card?.price, card?.available]); // eslint-disable-line react-hooks/exhaustive-deps
-  const altOf = (url: string) => { const a = media?.images.find(i => i.url === url)?.alt; return a?.[language] || a?.fr; };
+  const altOf = (url: string) => { const a = media?.images.find(i => i.url === url)?.alt || baseProduct.imageAlts?.[url]; return a?.[language] || a?.fr; };
   useEffect(() => { if (pv) onVariantChange?.({ variantId: variant?.id, colorId }); }, [variant?.id, colorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [activeTab, setActiveTab] = useState<'info' | 'specs' | 'guarantees'>('info');

@@ -14,11 +14,16 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/api/*",
+      "/mcp",
+      "/.well-known/oauth-*",
       "/sitemap.xml"
     ]
   },
   "ai": {
     "binding": "AI"
+  },
+  "images": {
+    "binding": "IMAGES"
   },
   "d1_databases": [
     {
@@ -37,6 +42,27 @@
     "ai": {
       "binding": "AI"
     },
+    "images": {
+      "binding": "IMAGES"
+    },
+    "ratelimits": [
+      {
+        "name": "ADMIN_RATE_LIMITER",
+        "namespace_id": "71121",
+        "simple": {
+          "limit": 5,
+          "period": 60
+        }
+      },
+      {
+        "name": "MCP_RATE_LIMITER",
+        "namespace_id": "71123",
+        "simple": {
+          "limit": 120,
+          "period": 60
+        }
+      }
+    ],
     "d1_databases": [
       {
         "binding": "DB",
@@ -62,6 +88,14 @@
       "namespace_id": "71122",
       "simple": {
         "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "MCP_RATE_LIMITER",
+      "namespace_id": "71123",
+      "simple": {
+        "limit": 120,
         "period": 60
       }
     }
