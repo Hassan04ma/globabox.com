@@ -204,7 +204,7 @@ export async function audit(db: D1Database, request: Request, actor: Principal |
   } catch (e) { console.error('[GLOBABOX] audit log failed', e); }
 }
 
-async function createSession(env: StaffEnv, request: Request, userId: string) {
+export async function createSession(env: StaffEnv, request: Request, userId: string) {
   await ensureStaffSchema(env.DB);
   const token = randomHex(32);
   const expires = new Date(Date.now() + SESSION_TTL_S * 1000).toISOString().replace('T', ' ').slice(0, 19);
@@ -215,6 +215,35 @@ async function createSession(env: StaffEnv, request: Request, userId: string) {
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 const sameOrigin = (r: Request) => r.headers.get('origin') === new URL(r.url).origin;
 export const publicPrincipal = (p: Principal) => ({ id: p.id, username: p.username, name: p.name, role: p.role, isOwner: p.isOwner, permissions: [...p.permissions].sort(), mustChangePassword: !!p.mustChangePassword });
+
+/**
+ * Checks a username and password: owner (Cloudflare secrets) or staff account, with lockout and audit log.
+ * Shared by the admin login and by the owner pages of the ChatGPT connection (cloudflare/mcp). Callers rate-limit by IP.
+ */
+export async function verifyCredentials(request: Request, env: StaffEnv, username: string, password: string): Promise<Principal | null> {
+  if (env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 && safeEqual(username.toLowerCase(), (env.ADMIN_USERNAME || 'admin').toLowerCase())) {
+    if (!safeEqual(password, env.ADMIN_PASSWORD)) { await audit(env.DB, request, { id: 'owner', name: username }, 'login.failed', 'staff', 'owner'); return null; }
+    await audit(env.DB, request, ownerPrincipal(env), 'login', 'staff', 'owner');
+    return ownerPrincipal(env);
+  }
+  await ensureStaffSchema(env.DB);
+  const u = await env.DB.prepare('SELECT * FROM staff_users WHERE username=?').bind(username).first<any>();
+  // Same answer and similar cost for unknown users, wrong passwords, suspended and locked accounts.
+  if (!u) { await hashPassword(password, 'x'.repeat(32)); return null; }
+  if (u.locked_until && Date.parse(u.locked_until + 'Z') > Date.now()) { await hashPassword(password, u.password_salt); return null; }
+  const h = await hashPassword(password, u.password_salt, Number(u.password_iterations));
+  if (!safeEqual(h.hash, u.password_hash) || u.status !== 'active') {
+    const failed = Number(u.failed_logins) + 1;
+    await env.DB.prepare(`UPDATE staff_users SET failed_logins=?, locked_until=CASE WHEN ?>=${MAX_FAILED} THEN datetime('now','+${LOCK_MINUTES} minutes') ELSE locked_until END WHERE id=?`)
+      .bind(failed >= MAX_FAILED ? 0 : failed, failed, u.id).run();
+    await audit(env.DB, request, { id: u.id, name: u.username }, failed >= MAX_FAILED ? 'login.locked' : 'login.failed', 'staff', u.id);
+    return null;
+  }
+  await env.DB.prepare('UPDATE staff_users SET failed_logins=0, locked_until=NULL, last_login_at=CURRENT_TIMESTAMP WHERE id=?').bind(u.id).run();
+  await audit(env.DB, request, { id: u.id, name: u.username }, 'login', 'staff', u.id);
+  return { id: u.id, username: u.username, name: u.display_name || u.username, role: u.role, isOwner: false,
+    permissions: effectivePermissions(u.role, parseList(u.extra_permissions), parseList(u.denied_permissions)), mustChangePassword: Number(u.must_change_password) === 1 };
+}
 
 /** /api/admin/session, /login, /logout, /me/password. */
 export async function handleAuthRoutes(request: Request, env: StaffEnv): Promise<Response | null> {
@@ -235,31 +264,9 @@ export async function handleAuthRoutes(request: Request, env: StaffEnv): Promise
     if (!sameOrigin(request)) return json({ error: 'Origin mismatch' }, 403);
     let data: any; try { data = await request.json(); } catch { return json({ error: 'Invalid body' }, 400); }
     const username = String(data?.username || '').trim().slice(0, 64), password = String(data?.password || '').slice(0, 200);
-    // Primary owner (Cloudflare secrets)
-    if (env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 && safeEqual(username.toLowerCase(), (env.ADMIN_USERNAME || 'admin').toLowerCase())) {
-      if (!safeEqual(password, env.ADMIN_PASSWORD)) { await audit(env.DB, request, { id: 'owner', name: username }, 'login.failed', 'staff', 'owner'); return json({ error: 'Unauthorized' }, 401); }
-      const cookie = await createSession(env, request, 'owner');
-      await audit(env.DB, request, ownerPrincipal(env), 'login', 'staff', 'owner');
-      return json({ authenticated: true, user: publicPrincipal(ownerPrincipal(env)) }, 200, { 'Set-Cookie': cookie });
-    }
-    await ensureStaffSchema(env.DB);
-    const u = await env.DB.prepare('SELECT * FROM staff_users WHERE username=?').bind(username).first<any>();
-    // Same answer and similar cost for unknown users, wrong passwords, suspended and locked accounts.
-    if (!u) { await hashPassword(password, 'x'.repeat(32)); return json({ error: 'Unauthorized' }, 401); }
-    if (u.locked_until && Date.parse(u.locked_until + 'Z') > Date.now()) { await hashPassword(password, u.password_salt); return json({ error: 'Unauthorized' }, 401); }
-    const h = await hashPassword(password, u.password_salt, Number(u.password_iterations));
-    if (!safeEqual(h.hash, u.password_hash) || u.status !== 'active') {
-      const failed = Number(u.failed_logins) + 1;
-      await env.DB.prepare(`UPDATE staff_users SET failed_logins=?, locked_until=CASE WHEN ?>=${MAX_FAILED} THEN datetime('now','+${LOCK_MINUTES} minutes') ELSE locked_until END WHERE id=?`)
-        .bind(failed >= MAX_FAILED ? 0 : failed, failed, u.id).run();
-      await audit(env.DB, request, { id: u.id, name: u.username }, failed >= MAX_FAILED ? 'login.locked' : 'login.failed', 'staff', u.id);
-      return json({ error: 'Unauthorized' }, 401);
-    }
-    await env.DB.prepare('UPDATE staff_users SET failed_logins=0, locked_until=NULL, last_login_at=CURRENT_TIMESTAMP WHERE id=?').bind(u.id).run();
-    const cookie = await createSession(env, request, u.id);
-    await audit(env.DB, request, { id: u.id, name: u.username }, 'login', 'staff', u.id);
-    const principal: Principal = { id: u.id, username: u.username, name: u.display_name || u.username, role: u.role, isOwner: false,
-      permissions: effectivePermissions(u.role, parseList(u.extra_permissions), parseList(u.denied_permissions)), mustChangePassword: Number(u.must_change_password) === 1 };
+    const principal = await verifyCredentials(request, env, username, password);
+    if (!principal) return json({ error: 'Unauthorized' }, 401);
+    const cookie = await createSession(env, request, principal.id);
     return json({ authenticated: true, user: publicPrincipal(principal) }, 200, { 'Set-Cookie': cookie });
   }
   if (path === '/api/admin/me/password' && method === 'POST') {
