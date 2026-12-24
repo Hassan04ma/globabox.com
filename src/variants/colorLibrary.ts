@@ -4,6 +4,7 @@
  * Les HEX sont des approximations d'écran : la photo reste la référence de la teinte réelle.
  * Ce fichier n'est importé que par le serveur et l'administration, jamais par la vitrine publique.
  */
+export { COLOR_FAMILIES } from './families';
 import { slugify, type LibraryColor, type SwatchKind } from './types';
 
 const DATA: Record<string, string> = {
@@ -393,22 +394,6 @@ Imprimé cachemire|نقشة بيزلي|Paisley print|#7A0F2B,#D6B57C|floral
 Transparent|شفاف|Transparent|#F7FAFB,#DDE6EA|checks`,
 };
 
-export const COLOR_FAMILIES: Array<{ id: string; fr: string; ar: string; en: string; hex: string }> = [
-  { id: 'noir', fr: 'Noirs', ar: 'أسود', en: 'Blacks', hex: '#000000' },
-  { id: 'gris', fr: 'Gris', ar: 'رمادي', en: 'Greys', hex: '#808080' },
-  { id: 'blanc', fr: 'Blancs', ar: 'أبيض', en: 'Whites', hex: '#FFFFFF' },
-  { id: 'beige', fr: 'Beiges', ar: 'بيج', en: 'Beiges', hex: '#D9C3A0' },
-  { id: 'marron', fr: 'Marrons', ar: 'بني', en: 'Browns', hex: '#6B4423' },
-  { id: 'rouge', fr: 'Rouges', ar: 'أحمر', en: 'Reds', hex: '#B3122E' },
-  { id: 'rose', fr: 'Roses', ar: 'وردي', en: 'Pinks', hex: '#F29CB7' },
-  { id: 'orange', fr: 'Oranges', ar: 'برتقالي', en: 'Oranges', hex: '#F27A1A' },
-  { id: 'jaune', fr: 'Jaunes', ar: 'أصفر', en: 'Yellows', hex: '#F7D117' },
-  { id: 'vert', fr: 'Verts', ar: 'أخضر', en: 'Greens', hex: '#1F8A3B' },
-  { id: 'bleu', fr: 'Bleus', ar: 'أزرق', en: 'Blues', hex: '#1F5FBF' },
-  { id: 'violet', fr: 'Violets', ar: 'بنفسجي', en: 'Purples', hex: '#6A2C91' },
-  { id: 'metal', fr: 'Métallisés', ar: 'معدني', en: 'Metallics', hex: '#C9A227' },
-  { id: 'motif', fr: 'Multicolores & motifs', ar: 'متعدد الألوان ونقوش', en: 'Multicolour & patterns', hex: '#D0121B' },
-];
 
 export const BUILTIN_COLORS: LibraryColor[] = Object.entries(DATA).flatMap(([family, block]) =>
   block.split('\n').map(line => {

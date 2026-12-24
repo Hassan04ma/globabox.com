@@ -1,4 +1,5 @@
 import type { ProductVideo } from './productVideos';
+import type { L10n, OrderOption, PublicVariants, ShippingInfo, SizeGuide, SpecValue, SwatchKind } from './variants/types';
 import { CALL_PHONE_DISPLAY, WHATSAPP_BUSINESS_NUMBER, WHATSAPP_BUSINESS_LINK } from './contactConfig';
 export interface Product {
   id: string;
@@ -57,6 +58,19 @@ export interface Product {
   createdAt?: string;
   sizes?: string[];
   colors?: string[];
+  /** 'variants' : couleurs, tailles et options gérées par variante (prix, stock, photos propres). */
+  variantMode?: 'simple' | 'variants';
+  variants?: PublicVariants;
+  specs?: SpecValue[];
+  shippingInfo?: ShippingInfo;
+  sizeGuide?: SizeGuide;
+  /** Administration : brouillon dont le prix n'est pas encore confirmé. */
+  priceMissing?: boolean;
+  variantSummary?: { count: number; active: number; stock: number; low: number; colors: Array<{ hex?: string[]; kind?: SwatchKind; image?: string; label: L10n }> };
+  /** Renseignés quand le produit est vu à travers une variante (panier, commande). */
+  variantId?: string;
+  variantOptions?: OrderOption[];
+  variantMaxQty?: number;
   /** Clearly labelled, non-orderable sample item used only in isolated preview deployments. */
   isDemo?: boolean;
 }

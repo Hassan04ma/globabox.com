@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, ShoppingBag, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { X, ShoppingBag, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus, Share2, Check } from 'lucide-react';
 import { Product, Language } from '../types';
 import { TRANSLATIONS } from '../translations';
 import { triggerWhatsAppClick } from '../utils/analytics';
@@ -8,20 +8,32 @@ import ProductImage from './ProductImage';
 import WhatsAppIcon from './WhatsAppIcon';
 import ProductVideoPlayer from './ProductVideoPlayer';
 import { isVideoUrl, productVideosOf } from '../productVideos';
+import ColorSwatches from './variants/ColorSwatches';
+import OptionPicker from './variants/OptionPicker';
+import SizeGuideModal from './variants/SizeGuideModal';
+import { COLOR_ATTR, SIZE_ATTRS } from '../variants/types';
+import { cardView, colorLabelOf, findVariant, initialSelection, mediaFor, productForVariant, selectValue, sizeLabelOf, valueOf, valueState, variantsOf } from '../variants/model';
+import { whatsappLine } from '../variants/cart';
 
 interface ProductDetailModalProps {
   product: Product | null;
   language: Language;
   onClose: () => void;
-  onAddToCart: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string) => void;
-  onInstantCheckout: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string) => void;
+  onAddToCart: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
+  onInstantCheckout: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
+  /** Option ouverte depuis une carte ou un lien partagé. */
+  initialVariantId?: string;
+  initialColorId?: string;
+  onVariantChange?: (choice: { variantId?: string; colorId?: string }) => void;
+  /** Aperçu dans l'administration : ni avis, ni commande, ni plein écran. */
+  preview?: boolean;
   onWhatsAppOrder?: (params: any) => void;
   allProducts?: Product[];
   onSelectProduct?: (product: Product) => void;
 }
 
 export default function ProductDetailModal({
-  product,
+  product: baseProduct,
   language,
   onClose,
   onAddToCart,
@@ -29,8 +41,32 @@ export default function ProductDetailModal({
   onWhatsAppOrder,
   allProducts = [],
   onSelectProduct,
+  initialVariantId,
+  initialColorId,
+  onVariantChange,
+  preview = false,
 }: ProductDetailModalProps) {
-  if (!product) return null;
+  if (!baseProduct) return null;
+
+  // Produit à variantes : la fiche entière (photos, vidéos, prix, stock, SKU) est vue à travers le choix du client.
+  const pv = variantsOf(baseProduct);
+  const [selection, setSelection] = useState<Record<string, string | undefined>>(() => pv ? initialSelection(pv, { variantId: initialVariantId, colorId: initialColorId }) : {});
+  const [missing, setMissing] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [shared, setShared] = useState(false);
+  const variant = pv ? findVariant(pv, selection) : undefined;
+  const colorId = selection[COLOR_ATTR];
+  const card = pv && !variant ? cardView(baseProduct, colorId) : null;
+  const media = useMemo(() => pv ? mediaFor(pv, colorId, variant) : null, [pv, colorId, variant?.id]);
+  const product = useMemo<Product>(() => {
+    if (!pv || !media) return baseProduct;
+    const seen: Product = variant ? productForVariant(baseProduct, variant.id) : { ...baseProduct, price: card!.price, originalPrice: card!.originalPrice, inStock: card!.available, stockStatus: card!.available ? 'in_stock' : 'out_of_stock' };
+    if (!media.colorScoped && !media.images.length) return { ...seen, sizes: undefined, colors: undefined };
+    const images = media.images.map(i => i.url);
+    return { ...seen, image: images[0] || '', images, additionalImages: images.slice(1), fallbackImage: undefined, fallbackImages: undefined, videos: media.videos as Product['videos'], sizes: undefined, colors: undefined };
+  }, [baseProduct, pv, media, variant, card?.price, card?.available]); // eslint-disable-line react-hooks/exhaustive-deps
+  const altOf = (url: string) => { const a = media?.images.find(i => i.url === url)?.alt; return a?.[language] || a?.fr; };
+  useEffect(() => { if (pv) onVariantChange?.({ variantId: variant?.id, colorId }); }, [variant?.id, colorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [activeTab, setActiveTab] = useState<'info' | 'specs' | 'guarantees'>('info');
   const [selectedImage, setSelectedImage] = useState<string>(product.image);
@@ -56,7 +92,36 @@ export default function ProductDetailModal({
       setOpenSection(null);
       mobileScrollerRef.current?.scrollTo({ left: 0 });
     }
-  }, [product]);
+  }, [baseProduct]);
+  // Changement de couleur : la galerie entière est remplacée et repart de la photo principale de cette couleur.
+  useEffect(() => {
+    if (!pv) return;
+    setSelectedImage(product.image); setMobileIndex(0); setFailedImages({});
+    mobileScrollerRef.current?.scrollTo({ left: 0 });
+  }, [colorId, product.image]); // eslint-disable-line react-hooks/exhaustive-deps
+  const maxQty = variant ? Math.max(1, variant.maxQty) : 20;
+  useEffect(() => { if (pv && quantity > maxQty) setQuantity(maxQty); }, [maxQty]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choose = (attr: string, id: string) => { if (pv) { setSelection(s => selectValue(pv, s, attr, id)); setMissing(null); } };
+  /** Précharge uniquement la photo principale de la couleur survolée. */
+  const preload = (id: string) => { const url = pv?.colors.find(c => c.id === id)?.images[0]?.url; if (url) { const img = new Image(); img.src = url; } };
+  /** Vérifie que toutes les options sont choisies ; sinon indique laquelle manque. */
+  const ready = () => {
+    if (!pv) return true;
+    const axis = pv.axes.find(a => !selection[a.attr]);
+    if (axis) { setMissing(axis.attr); document.getElementById(`gb-axis-${axis.attr}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return false; }
+    return !!variant?.available;
+  };
+  const chosenSize = () => variant ? sizeLabelOf((product as Product).variantOptions) : selectedSize || undefined;
+  const chosenColor = () => variant ? colorLabelOf((product as Product).variantOptions) : selectedColor || undefined;
+  const share = async () => {
+    const url = new URL(window.location.origin + '/'); url.searchParams.set('product', baseProduct.id);
+    if (variant) url.searchParams.set('variant', variant.id); else if (colorId) url.searchParams.set('color', colorId);
+    try {
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) await navigator.share({ title: product.name[language] || product.name.fr, url: url.toString() });
+      else { await navigator.clipboard.writeText(url.toString()); setShared(true); window.setTimeout(() => setShared(false), 2200); }
+    } catch { /* partage annulé */ }
+  };
 
   const isRtl = language === "ar";
   const t = (key: string) => {
@@ -72,7 +137,7 @@ export default function ProductDetailModal({
   const isVideoMedia = (url: string) => videoByUrl.has(url) || isVideoUrl(url);
 
   // Compile image list safely, including automatic image folder detection
-  const rawImageGallery = product.images && product.images.length > 0
+  const rawImageGallery = media?.colorScoped || (product.images && product.images.length > 0)
     ? product.images
     : (product.additionalImages && product.additionalImages.length > 0)
       ? [product.image, ...product.additionalImages].filter(Boolean)
@@ -97,7 +162,7 @@ export default function ProductDetailModal({
   };
 
   const visibleGallery = [
-    ...imageGallery.filter((img) => img === product.image || !failedImages[img]),
+    ...imageGallery.filter((img) => (img && img === product.image) || !failedImages[img]),
     ...productVideos.map(v => v.url).filter(url => !failedImages[url]),
   ];
   const currentImageIdx = visibleGallery.indexOf(selectedImage);
@@ -116,6 +181,7 @@ export default function ProductDetailModal({
 
   // WhatsApp order builder
   const handleWhatsAppDirectOrder = () => {
+    if (preview || !ready()) return;
     const savedCity = localStorage.getItem('customer_city') || '';
     const subtotalVal = product.price * quantity;
     const shippingCostVal = subtotalVal >= 500 ? 0 : 35;
@@ -123,13 +189,7 @@ export default function ProductDetailModal({
     const isFree = subtotalVal >= 500;
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
 
-    let orderSpec = product.name[language] || product.name['fr'];
-    if (selectedSize || selectedColor) {
-      const parts = [];
-      if (selectedSize) parts.push(`Taille: ${selectedSize}`);
-      if (selectedColor) parts.push(`Couleur: ${selectedColor}`);
-      orderSpec += ` (${parts.join(', ')})`;
-    }
+    const line = { product, quantity, selectedSize: chosenSize(), selectedColor: chosenColor(), variantId: variant?.id };
 
     const messageText = `Bonjour Globabox, je souhaite confirmer ma commande.
 
@@ -141,10 +201,7 @@ Adresse:
 
 PRODUITS COMMANDÉS:
 
-1. ${orderSpec}
-   Quantité: ${quantity}
-   Prix unitaire: ${product.price} DH
-   Total produit: ${subtotalVal} DH
+${whatsappLine(line, 0, language)}
 
 LIVRAISON:
 ${deliveryStr}
@@ -163,12 +220,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
     if (onWhatsAppOrder) {
       onWhatsAppOrder({
-        items: [{
-          product,
-          quantity,
-          selectedSize: selectedSize || undefined,
-          selectedColor: selectedColor || undefined
-        }],
+        items: [line],
         customMessage: messageText,
         source: 'product_detail_whatsapp'
       });
@@ -238,7 +290,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       <ProductImage
         src={src}
         fallbackSrc={getFallbackForImage(src)}
-        alt={`${productName} — ${idx + 1}`}
+        alt={altOf(src) || [productName, colorId && pv ? valueOf(pv, COLOR_ATTR, colorId)?.label[language] : '', idx + 1].filter(Boolean).join(' — ')}
         loading={eager ? 'eager' : 'lazy'}
         language={language}
         className="h-full w-full cursor-zoom-in select-none object-contain"
@@ -248,6 +300,22 @@ Merci de confirmer la disponibilité et la livraison.`;
       />
     )
   );
+
+  const guide = pv?.sizeGuide || baseProduct.sizeGuide;
+  const noPhoto = (
+    <div role="status" className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#F7F3ED] px-6 text-center text-[#59483B]">
+      <img src="/brand/globabox-mark.svg" alt="" aria-hidden="true" className="h-12 w-12 opacity-80" />
+      <span className="text-[13px] font-medium">{pv && colorId ? L('Photos de cette couleur bientôt disponibles', 'صور هذا اللون ستتوفر قريباً', 'Photos of this colour coming soon') : L('Image bientôt disponible', 'الصورة ستتوفر قريباً', 'Image available soon')}</span>
+    </div>
+  );
+  // Caractéristiques et dimensions confirmées (celles de la variante priment sur celles du produit).
+  const dims = { ...(baseProduct.shippingInfo || {}), ...(variant?.dims || {}) } as Record<string, any>;
+  const unit = (k: string, u: string) => typeof dims[k] === 'number' && dims[k] > 0 ? `${dims[k]} ${u}` : '';
+  const details: Array<[string, string]> = ([
+    ...(baseProduct.specs || []).map(s => [s.name[language] || s.name.fr, s.value[language] || s.value.fr]),
+    [L('Longueur', 'الطول', 'Length'), unit('lengthCm', 'cm')], [L('Largeur', 'العرض', 'Width'), unit('widthCm', 'cm')], [L('Hauteur', 'الارتفاع', 'Height'), unit('heightCm', 'cm')], [L('Profondeur', 'العمق', 'Depth'), unit('depthCm', 'cm')],
+    [L('Bandoulière', 'حزام الكتف', 'Shoulder strap'), unit('strapCm', 'cm')], [L('Poids', 'الوزن', 'Weight'), unit('weightG', 'g')], [L('Référence', 'المرجع', 'Reference'), variant?.sku || ''],
+  ] as Array<[string, string]>).filter(([, v]) => v);
 
   const Accordion = ({ id, title, children }: { id: string; title: string; children: React.ReactNode }) => {
     const open = openSection === id;
@@ -270,9 +338,9 @@ Merci de confirmer la disponibilité et la livraison.`;
   return (
     <div
       style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-white"
-      role="dialog"
-      aria-modal="true"
+      className={preview ? 'relative bg-white' : 'fixed inset-0 z-50 overflow-y-auto bg-white'}
+      role={preview ? 'region' : 'dialog'}
+      aria-modal={preview ? undefined : true}
       aria-label={productName}
     >
       <div className="relative mx-auto flex min-h-screen w-full max-w-[1440px] flex-col bg-white">
@@ -307,9 +375,11 @@ Merci de confirmer la disponibilité et la livraison.`;
             <div className="relative lg:hidden">
               <div
                 ref={mobileScrollerRef}
+                key={`m-${colorId || ''}`}
                 onScroll={handleMobileScroll}
-                className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white"
+                className="gb-fade no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain bg-white"
               >
+                {!visibleGallery.length && <div className="aspect-square w-full shrink-0">{noPhoto}</div>}
                 {visibleGallery.map((src, idx) => (
                   <div key={`${src}-${idx}`} className="relative aspect-square w-full shrink-0 snap-center overflow-hidden bg-white">
                     {renderMedia(src, idx, idx === 0)}
@@ -338,7 +408,8 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
 
             {/* Desktop: editorial grid of square frames (800×800) */}
-            <div className={'hidden gap-1 lg:grid ' + (visibleGallery.length > 1 ? 'grid-cols-2' : 'mx-auto max-w-[800px] grid-cols-1')}>
+            <div key={`d-${colorId || ''}`} className={'gb-fade hidden gap-1 lg:grid ' + (visibleGallery.length > 1 ? 'grid-cols-2' : 'mx-auto max-w-[800px] grid-cols-1')}>
+              {!visibleGallery.length && <div className="aspect-square">{noPhoto}</div>}
               {visibleGallery.map((src, idx) => (
                 <div
                   key={`${src}-${idx}`}
@@ -361,8 +432,8 @@ Merci de confirmer la disponibilité et la livraison.`;
               </h1>
 
               <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-[19px] font-semibold text-[#59483B]">
-                  {product.price.toLocaleString('fr-MA')} {t('moroccoCurrency')}
+                <span className="text-[19px] font-semibold text-[#59483B]" aria-live="polite">
+                  {card?.from ? L('Dès ', 'ابتداءً من ', 'From ') : ''}{product.price.toLocaleString('fr-MA')} {t('moroccoCurrency')}
                 </span>
                 {discountPercent > 0 && product.originalPrice && (
                   <>
@@ -378,6 +449,10 @@ Merci de confirmer la disponibilité et la livraison.`;
                   {isOutOfStock ? t('stock_out_of_stock') : isLimited ? t('stock_limited') : t('stock_in_stock')}
                 </span>
                 {product.bestSeller && <span className="text-[#7f6334]">{t('filterBestSellers')}</span>}
+                {variant?.promoUntil && <span className="normal-case tracking-normal text-[#b94735]">{L('Promotion jusqu’au ', 'العرض حتى ', 'Offer until ')}{new Date(variant.promoUntil).toLocaleDateString(language === 'ar' ? 'ar-MA' : language === 'en' ? 'en-GB' : 'fr-FR')}</span>}
+                {pv && <button type="button" onClick={() => void share()} className="inline-flex items-center gap-1 text-[#7f6334] underline-offset-4 hover:underline">
+                  {shared ? <Check size={12} /> : <Share2 size={12} />}{shared ? L('Lien copié', 'تم نسخ الرابط', 'Link copied') : L('Partager', 'مشاركة', 'Share')}
+                </button>}
                 <button
                   type="button"
                   onClick={() => document.getElementById('product-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
@@ -406,8 +481,19 @@ Merci de confirmer la disponibilité et la livraison.`;
                 </div>
               )}
 
-              {/* Options */}
-              {!isOutOfStock && (product.colors?.length || product.sizes?.length) ? (
+              {/* Options : couleur, taille, attributs — mises à jour sans rechargement */}
+              {pv && (
+                <div className="mt-7 space-y-6 border-t border-[#e9e1d6] pt-6">
+                  {pv.axes.map(axis => axis.attr === COLOR_ATTR ? (
+                    <ColorSwatches key={axis.attr} values={axis.values} value={selection[axis.attr]} onSelect={id => choose(axis.attr, id)} state={id => valueState(pv, selection, axis.attr, id)}
+                      label={axis.name[language] || axis.name.fr} language={language} onPreload={preload} />
+                  ) : (
+                    <OptionPicker key={axis.attr} axis={axis} value={selection[axis.attr]} onSelect={id => choose(axis.attr, id)} state={id => valueState(pv, selection, axis.attr, id)}
+                      language={language} missing={missing === axis.attr} onGuide={guide && SIZE_ATTRS.includes(axis.attr) ? () => setGuideOpen(true) : undefined} />
+                  ))}
+                </div>
+              )}
+              {!pv && !isOutOfStock && (product.colors?.length || product.sizes?.length) ? (
                 <div className="mt-7 space-y-6 border-t border-[#e9e1d6] pt-6">
                   {product.colors && product.colors.length > 0 && (
                     <div>
@@ -469,7 +555,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                     <Clock className="h-5 w-5 text-[#7f6334]" />
                     <span className="text-[13px] font-semibold uppercase tracking-[.14em] text-[#59483B]">{t('stock_soon_available')}</span>
                     <p className="text-[12px] leading-relaxed text-[#6b5a4c]">
-                      {L('Cet article est temporairement en rupture de stock. Revenez bientôt.', 'هذا المنتج غير متوفر حالياً في المخزن، وسيتم توفيره قريباً.', 'This item is temporarily out of stock. Please check back soon.')}
+                      {pv ? L('Cette option est épuisée. Choisissez une autre couleur ou une autre taille.', 'هذا الاختيار نفد من المخزون. اختر لوناً أو مقاساً آخر.', 'This option is sold out. Please choose another colour or size.') : L('Cet article est temporairement en rupture de stock. Revenez bientôt.', 'هذا المنتج غير متوفر حالياً في المخزن، وسيتم توفيره قريباً.', 'This item is temporarily out of stock. Please check back soon.')}
                     </p>
                   </div>
                 ) : (
@@ -481,7 +567,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                           <Minus size={14} strokeWidth={1.8} />
                         </button>
                         <span className="w-8 text-center text-[14px] font-semibold text-[#59483B]">{quantity}</span>
-                        <button type="button" onClick={() => setQuantity(quantity + 1)} className="flex h-10 w-10 items-center justify-center text-[#59483B] hover:bg-[#F7F3ED]" aria-label={L('Augmenter la quantité', 'زيادة الكمية', 'Increase quantity')}>
+                        <button type="button" onClick={() => setQuantity(Math.min(pv ? maxQty : 99, quantity + 1))} disabled={!!pv && quantity >= maxQty} className="flex h-10 w-10 items-center justify-center text-[#59483B] hover:bg-[#F7F3ED] disabled:opacity-30" aria-label={L('Augmenter la quantité', 'زيادة الكمية', 'Increase quantity')}>
                           <Plus size={14} strokeWidth={1.8} />
                         </button>
                       </div>
@@ -490,7 +576,8 @@ Merci de confirmer la disponibilité et la livraison.`;
                     <button
                       type="button"
                       onClick={() => {
-                        onInstantCheckout(product, quantity, selectedSize || undefined, selectedColor || undefined);
+                        if (!ready() || preview) return;
+                        onInstantCheckout(baseProduct, quantity, chosenSize(), chosenColor(), variant?.id);
                         onClose();
                       }}
                       className="flex min-h-[52px] w-full items-center justify-center gap-2 bg-[#59483B] px-4 text-[12px] font-semibold uppercase tracking-[.2em] text-white transition hover:bg-[#B89455]"
@@ -509,7 +596,8 @@ Merci de confirmer la disponibilité et la livraison.`;
                       <button
                         type="button"
                         onClick={() => {
-                          onAddToCart(product, quantity, selectedSize || undefined, selectedColor || undefined);
+                          if (!ready() || preview) return;
+                          onAddToCart(baseProduct, quantity, chosenSize(), chosenColor(), variant?.id);
                           onClose();
                         }}
                         className="flex min-h-12 items-center justify-center gap-2 border border-[#e2d9cc] px-3 text-[11px] font-semibold uppercase tracking-[.14em] text-[#59483B] transition hover:border-[#59483B]"
@@ -530,6 +618,13 @@ Merci de confirmer la disponibilité et la livraison.`;
 
               {/* Details on demand, like the big fashion houses */}
               <div className="mt-8 border-t border-[#e9e1d6]">
+                {details.length > 0 && (
+                  <Accordion id="details" title={L('Caractéristiques', 'المميزات', 'Details')}>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
+                      {details.map(([k, v]) => <React.Fragment key={k}><dt className="text-[#7f6334]">{k}</dt><dd className="text-[#59483B]">{v}</dd></React.Fragment>)}
+                    </dl>
+                  </Accordion>
+                )}
                 {features.length > 0 && (
                   <Accordion id="specs" title={getLocalText(localTxt.specificationsTitle)}>
                     <ul className="space-y-1.5">
@@ -554,12 +649,12 @@ Merci de confirmer la disponibilité et la livraison.`;
               </div>
 
               {/* Live customer reviews: ratings are stored per product in D1. */}
-              <ProductReviews productId={product.id} product={product} language={language} />
+              {!preview && <ProductReviews productId={baseProduct.id} product={baseProduct} language={language} />}
             </div>
           </div>
         </div>
         {(() => {
-          const candidates = allProducts.filter(candidate => {
+          const candidates = (preview ? [] : allProducts).filter(candidate => {
             if (candidate.id === product.id || candidate.isActive === false || candidate.inStock === false || candidate.stockStatus === 'out_of_stock') return false;
             const sameCategory = candidate.category === product.category;
             const sameSubcategory = !!product.subcategory && candidate.subcategory === product.subcategory;
@@ -597,6 +692,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           );
         })()}
       </div>
+      {guideOpen && guide && <SizeGuideModal guide={guide} language={language} onClose={() => setGuideOpen(false)} />}
       {zoomOpen && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-white p-3 sm:p-6"
@@ -620,6 +716,9 @@ Merci de confirmer la disponibilité et la livraison.`;
       )}
     </div>
   );
+}
+
+/** Hors du composant parent : sinon les avis seraient rechargés à chaque clic sur une couleur. */
 function ProductReviews({ productId, product, language }: { productId: string; product: Product; language: Language }) {
   const [reviews, setReviews] = useState<Array<{id:string; name:string; rating:number; comment:string; createdAt:string; verified:boolean}>>([]);
   const [rating, setRating] = useState(5);
@@ -746,5 +845,4 @@ function ProductReviews({ productId, product, language }: { productId: string; p
       </div>
     </section>
   );
-}
 }
