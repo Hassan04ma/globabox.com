@@ -212,6 +212,7 @@ export default {
         Number(request.headers.get('content-length') || 0) > (isProductWrite(path) ? MAX_PRODUCT_JSON_BYTES : MAX_JSON_BYTES))
       return json({error:'Request body too large'},413);
     if (path === '/api/launch-readiness' && method === 'GET') {
+      if (url.searchParams.has('diag')) return json({ passwordPresent: !!env.ADMIN_PASSWORD, passwordLongEnough: (env.ADMIN_PASSWORD || '').length >= 12, sessionPresent: !!env.ADMIN_SESSION_SECRET, sessionLongEnough: (env.ADMIN_SESSION_SECRET || '').length >= 32, similarNames: Object.keys(env).filter(k => /admin|pass|session/i.test(k)) });
       // Safe public preflight: no tokens, credentials, order data or table contents.
       const adminConfigured = !!(env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 &&
         env.ADMIN_SESSION_SECRET && env.ADMIN_SESSION_SECRET.length >= 32);
