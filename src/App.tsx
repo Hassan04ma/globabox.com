@@ -23,6 +23,8 @@ import GlobaAssistant, { type NavAction } from './components/GlobaAssistant';
 import OrderSuccessModal from './components/OrderSuccessModal';
 
 import WhatsAppIcon from './components/WhatsAppIcon';
+import AddedToast from './components/AddedToast';
+import { checkoutAttemptId, endCheckoutAttempt } from './checkoutForm';
 import { saveMyOrder } from './utils/myOrders';
 import StoreFooter from './components/StoreFooter';
 import HomeReviewsCarousel from './components/HomeReviewsCarousel';
@@ -292,7 +294,15 @@ export default function App() {
   const [isOrdersApiConfigured, setIsOrdersApiConfigured] = useState<boolean>(false);
 
   // Cart & checkout states
-  const [cart, setCart] = useState<CartItem[]>([]);
+  // Le panier survit à une page rechargée ou à un retour depuis Instagram/WhatsApp ; prix et stock sont relus au chargement du catalogue.
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('gb_cart_v1') || '[]');
+      return Array.isArray(saved) ? saved.filter(i => i?.product?.id && i.product.name && Number.isFinite(i.product.price) && Number.isInteger(i.quantity) && i.quantity > 0).slice(0, 30) : [];
+    } catch { return []; }
+  });
+  useEffect(() => { try { localStorage.setItem('gb_cart_v1', JSON.stringify(cart)); } catch { /* stockage indisponible : panier en mémoire */ } }, [cart]);
+  const [justAdded, setJustAdded] = useState<{ item: CartItem; stamp: number } | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProductState] = useState<any>(null);
   // Option affichée sur la fiche ouverte (couleur choisie sur la carte, lien partagé, clic du client).
@@ -434,6 +444,7 @@ export default function App() {
           // The server catalogue is authoritative, including an intentional empty list.
           // Do not revive obsolete products from browser localStorage.
           setProducts(fetchedProducts);
+          setCart(prev => prev.length ? prev.map(line => refreshLine(line, fetchedProducts)) : prev);
           localStorage.removeItem('globabox_products_v1');
         }
       })
@@ -519,9 +530,9 @@ export default function App() {
     const { variants: _heavy, ...seen } = productForVariant(source as Product, variant.id);
     return { product: seen as Product, quantity: Math.min(quantity, variant.maxQty), selectedSize: sizeLabelOf(seen.variantOptions), selectedColor: colorLabelOf(seen.variantOptions), variantId: variant.id };
   };
-  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string, variantId?: string): boolean => {
     const line = toCartLine(product, quantity, selectedSize, selectedColor, variantId);
-    if (!line) return;
+    if (!line) return false;
     setCart((prev) => prev.some(item => lineKey(item) === lineKey(line))
       ? prev.map(item => lineKey(item) === lineKey(line) ? { ...item, ...line, quantity: Math.min(maxQtyOf(line), item.quantity + line.quantity) } : item)
       : [...prev, line]);
@@ -529,8 +540,9 @@ export default function App() {
     // Trigger marketing and analytics pixel
     triggerAddToCart(trackedOf(line.product), line.quantity);
 
-    // Trigger small notifier / or open drawer
-    setIsCartOpen(true);
+    // Confirmation discrète : le client continue ses achats, le panier reste à un geste.
+    setJustAdded({ item: line, stamp: Date.now() });
+    return true;
   };
 
   const isLine = (item: CartItem, productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) =>
@@ -745,7 +757,8 @@ Merci de confirmer la disponibilité et la livraison.`;
 
 
     // Do not show a success screen or clear the cart until the database confirms the write.
-    const persisted = await saveOrderToBackend(newOrder, language);
+    const checkoutId = checkoutAttemptId([successData.form, newOrder.items.map(i => [i.variantId || i.productId, i.selectedSize, i.selectedColor, i.quantity, i.price])]);
+    const persisted = await saveOrderToBackend({ ...newOrder, checkoutId }, language);
     if (!persisted.success) {
       // Stock ou prix modifié entre-temps : relire le catalogue pour que le client voie la situation réelle.
       if (persisted.refresh) {
@@ -755,6 +768,7 @@ Merci de confirmer la disponibilité et la livraison.`;
       throw new Error(persisted.error || 'Commande non enregistrée. Veuillez réessayer.');
     }
 
+    endCheckoutAttempt();
     const confirmedOrder = persisted.savedOrder!;
     // Use the server-generated order ID, reference, item prices and delivery total.
     const confirmedSuccessData = {
@@ -1076,6 +1090,10 @@ Merci de confirmer la disponibilité et la livraison.`;
             language={language}
             onClose={() => setSelectedProduct(null)}
             onAddToCart={handleAddToCart}
+            cartCount={totalCartItems}
+            onOpenCart={() => setIsCartOpen(true)}
+            isFavorite={wishlist.has(selectedProduct.id)}
+            onToggleFavorite={() => wishlist.toggle(selectedProduct.id)}
             onInstantCheckout={handleInstantCheckout}
             onWhatsAppOrder={handleWhatsAppOrderSubmit}
             allProducts={products}
@@ -1153,6 +1171,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         )}
       </Suspense>
 
+      {justAdded && !isCartOpen && !isAdminOpen && <AddedToast item={justAdded.item} stamp={justAdded.stamp} language={language} onClose={() => setJustAdded(null)} onView={() => { setJustAdded(null); setIsCartOpen(true); }}/>}
+
       {!isAdminOpen && <CookieConsent language={language}/>}
 
       {/* Persistent WhatsApp shortcut, kept separate from the return-to-top control. */}
@@ -1163,7 +1183,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           rel="noopener noreferrer"
           aria-label={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
           title={language === 'ar' ? 'تواصل معنا عبر واتساب' : language === 'en' ? 'Contact us on WhatsApp' : 'Contacter GLOBABOX sur WhatsApp'}
-          className="fixed bottom-5 end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-[#25D366] text-white shadow-[0_8px_26px_rgba(37,211,102,.38)] transition duration-200 hover:-translate-y-1 hover:bg-[#1ebe5d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] sm:bottom-6 sm:end-6"
+          className="gb-dock fixed bottom-5 end-5 z-50 flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-[#25D366] text-white shadow-[0_8px_26px_rgba(37,211,102,.38)] transition duration-200 hover:-translate-y-1 hover:bg-[#1ebe5d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] sm:bottom-6 sm:end-6"
         >
           <WhatsAppIcon className="h-7 w-7" />
         </a>
@@ -1177,7 +1197,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           selectedProduct={selectedProduct}
           cart={cart}
           hidden={isCartOpen || isSuccessModalOpen || isTrackingOpen}
-          onAddToCart={handleAddToCart}
+          onAddToCart={(...line) => { if (handleAddToCart(...line)) setIsCartOpen(true); }}
           onInstantCheckout={handleInstantCheckout}
           onOpenProduct={(product) => setSelectedProduct(product)}
           onUpdateQuantity={handleUpdateQuantity}
@@ -1192,7 +1212,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           onClick={() => window.scrollTo({top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})}
           aria-label={language === 'ar' ? 'الرجوع لأعلى الصفحة' : language === 'en' ? 'Back to top' : 'Retour en haut'}
           title={language === 'ar' ? 'الرجوع للفوق' : language === 'en' ? 'Back to top' : 'Retour en haut'}
-          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#e8dfd1] bg-[#59483B] text-white shadow-[0_6px_24px_rgba(11,48,39,.25)] transition-colors hover:bg-[#59483B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B] sm:bottom-24 sm:end-7">
+          className="fixed bottom-24 end-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-[#B89455] bg-white text-gb-gold-text shadow-[0_6px_20px_rgba(89,72,59,.16)] transition-colors hover:bg-gb-cream focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B] sm:bottom-24 sm:end-7">
           <ArrowUp size={21} strokeWidth={2.5}/>
         </button>
       )}

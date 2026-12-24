@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Heart, ShoppingBag } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Check, Heart, ShoppingBag } from 'lucide-react';
 import { Product, Language } from '../types';
 import { TRANSLATIONS } from '../translations';
 import ProductImage from './ProductImage';
+import Price, { DiscountBadge, discountOf } from './Price';
 import { Swatch } from './variants/ColorSwatches';
 import { cardView, colorAxis, mediaFor, valueState, variantsOf, type CardProduct } from '../variants/model';
 
@@ -12,7 +13,8 @@ interface ProductCardProps {
   language: Language;
   /** La couleur choisie sur la carte est conservée à l'ouverture de la fiche. */
   onViewDetails: (product: Product, choice?: { colorId?: string }) => void;
-  onAddToCart: (product: Product) => void;
+  /** Renvoie false si une option reste à choisir (la fiche s'ouvre alors). */
+  onAddToCart: (product: Product) => boolean;
   onInstantOrder: (product: Product) => void;
   onWhatsAppOrder?: (params: any) => void;
   isFavorite?: boolean;
@@ -22,7 +24,7 @@ interface ProductCardProps {
 }
 const MAX_SWATCHES = 4;
 
-export default function ProductCard({ product, language, onViewDetails, isFavorite = false, onToggleFavorite, preferredColor }: ProductCardProps) {
+export default function ProductCard({ product, language, onViewDetails, onAddToCart, isFavorite = false, onToggleFavorite, preferredColor }: ProductCardProps) {
   const isRtl = language === 'ar';
   const t = (key: string) => TRANSLATIONS[key]?.[language] || key;
   const pv = variantsOf(product), axis = colorAxis(pv);
@@ -32,13 +34,26 @@ export default function ProductCard({ product, language, onViewDetails, isFavori
   const view = cardView(product, color);
   const colorName = view.label ? view.label[language] || view.label.fr : '';
   const name = product.name[language] || product.name.fr || '';
-  const discountPercent = view.originalPrice && view.originalPrice > view.price ? Math.round(((view.originalPrice - view.price) / view.originalPrice) * 100) : 0;
+  const discountPercent = discountOf(view.price, view.originalPrice);
   const open = () => onViewDetails(product, { colorId: view.colorId });
   const preload = (id: string) => { const url = pv && mediaFor(pv, id).images[0]?.url; if (url) { const img = new Image(); img.src = url; } };
   // La couleur affichée reste visible même si elle fait partie des « +N ».
   const values = axis?.values || [], first = values.slice(0, MAX_SWATCHES);
   const shown = values.length > MAX_SWATCHES && view.colorId && !first.some(v => v.id === view.colorId) ? [...first.slice(0, MAX_SWATCHES - 1), values.find(v => v.id === view.colorId)!] : first;
   const more = values.length - shown.length;
+  // Ajout direct seulement quand il n'y a rien à choisir ; sinon la fiche s'ouvre pour sélectionner taille et couleur.
+  const available = pv ? view.available : product.inStock !== false && product.stockStatus !== 'out_of_stock';
+  const needsChoice = !!pv || (product.sizes?.length || 0) > 0 || (product.colors?.length || 0) > 0;
+  const [added, setAdded] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const act = () => {
+    if (!available || needsChoice) return open();
+    if (!onAddToCart(product)) return;
+    setAdded(true); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setAdded(false), 1800);
+  };
+  const action = !available ? { fr: 'Voir le produit', ar: 'اكتشف المنتج', en: 'View product' } : needsChoice ? { fr: 'Choisir', ar: 'اختر', en: 'Choose' } : added ? { fr: 'Ajouté', ar: 'تمت الإضافة', en: 'Added' } : { fr: 'Ajouter', ar: 'أضف للسلة', en: 'Add to cart' };
+  const actionLong = available && needsChoice ? { fr: 'Choisir les options', ar: 'اختر المقاس أو اللون', en: 'Choose options' } : available && !added ? { fr: 'Ajouter au panier', ar: 'أضف إلى السلة', en: 'Add to cart' } : action;
   const soldOut = { fr: 'Épuisé', ar: 'نفد المخزون', en: 'Sold out' }[language];
 
   return (
@@ -54,15 +69,15 @@ export default function ProductCard({ product, language, onViewDetails, isFavori
             containerClassName="h-full w-full"/>
         </div>
         {product.isDemo && <span className="absolute start-3 bottom-3 rounded-full bg-[#F7F3ED] px-2.5 py-1 text-[9px] font-bold tracking-wide text-[#59483B] ring-1 ring-[#B89455]">DEMO · EXAMPLE</span>}
-        {discountPercent > 0 && <span className="absolute start-3 top-3 rounded-full bg-[#b94735] px-3 py-1.5 text-[10px] font-black tracking-wide text-white shadow-sm">-{discountPercent}%</span>}
-        {pv && !view.available && <span className="absolute bottom-3 start-3 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-bold tracking-wide text-[#59483B] ring-1 ring-[#e2d9cc]">{soldOut}</span>}
+        {discountPercent > 0 && <DiscountBadge percent={discountPercent} className="absolute start-3 top-3 shadow-sm"/>}
+        {!available && <span className="absolute bottom-3 start-3 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-bold tracking-wide text-[#59483B] ring-1 ring-[#e2d9cc]">{soldOut}</span>}
         <span className="absolute bottom-3 end-3 flex h-9 w-9 translate-y-2 items-center justify-center rounded-full bg-white/95 text-[#59483B] opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100"><ArrowUpRight size={17}/></span>
       </button>
       {onToggleFavorite && (
         <button type="button" onClick={() => onToggleFavorite(product)} aria-pressed={isFavorite}
           aria-label={isFavorite ? (language === 'ar' ? 'إزالة من المفضلة' : language === 'en' ? 'Remove from wishlist' : 'Retirer des favoris') : (language === 'ar' ? 'إضافة إلى المفضلة' : language === 'en' ? 'Add to wishlist' : 'Ajouter aux favoris')}
-          className={'absolute end-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border bg-white/95 shadow-sm transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B89455] ' + (isFavorite ? 'border-[#e8c7c7] text-[#c2413b]' : 'border-[#ece4d8] text-[#59483B] hover:text-[#c2413b]')}>
-          <Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} strokeWidth={1.9}/>
+          className={'absolute end-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border bg-white/95 shadow-sm transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B89455] ' + (isFavorite ? 'border-[#f3cdd6] text-gb-rose' : 'border-[#ece4d8] text-gb-rose hover:border-[#f3cdd6]')}>
+          <Heart key={String(isFavorite)} className={isFavorite ? 'gb-pop' : ''} size={17} fill={isFavorite ? 'currentColor' : 'none'} strokeWidth={1.9}/>
         </button>
       )}
 
@@ -84,13 +99,13 @@ export default function ProductCard({ product, language, onViewDetails, isFavori
           className="min-h-[2.7rem] text-start text-[13px] font-semibold leading-5 text-[#59483B] line-clamp-2 transition-colors hover:text-[#8f6f3c] focus-visible:outline-none focus-visible:underline sm:text-sm">
           {name}{product.cardColor && colorName ? ` — ${colorName}` : ''}
         </button>
-        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-[#eeeae4] pt-3">
-          <span className="text-lg font-black tracking-tight text-[#59483B] sm:text-xl">{view.from && <small className="text-[11px] font-semibold">{{ fr: 'Dès ', ar: 'ابتداءً من ', en: 'From ' }[language]}</small>}{view.price.toLocaleString('fr-MA')} <small className="text-[11px] font-bold">DH</small></span>
-          {discountPercent > 0 && view.originalPrice && <del className="text-xs font-medium text-[#776757]">{view.originalPrice.toLocaleString('fr-MA')} DH</del>}
+        <div className="mt-auto border-t border-[#eeeae4] pt-3">
+          <Price price={view.price} original={view.originalPrice} from={view.from} language={language}/>
         </div>
-        <button type="button" onClick={open}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#59483B] px-3 py-2 text-xs font-bold text-white transition-all hover:bg-[#B89455] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B89455] focus-visible:ring-offset-2">
-          <ShoppingBag size={15}/>{language === 'ar' ? 'اكتشف المنتج' : language === 'en' ? 'View product' : 'Voir le produit'}
+        <button type="button" onClick={act} aria-label={`${actionLong[language]} — ${name}`}
+          className={'gb-btn-cart min-h-11 w-full rounded-lg px-2 py-2 text-xs font-bold ' + (added ? 'is-done' : '')}>
+          {added ? <Check key="ok" size={16} className="gb-pop"/> : <ShoppingBag size={16} strokeWidth={1.8}/>}
+          <span className="sm:hidden">{action[language]}</span><span className="hidden sm:inline">{actionLong[language]}</span>
         </button>
       </div>
     </article>

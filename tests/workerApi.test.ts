@@ -230,6 +230,26 @@ assert.equal(data.order.items[0].productName, 'Tente Dôme Camping 2-3 Personnes
 assert.equal(savedOrders.length, 1);
 assert.equal(savedOrders[0].id, data.order.id, 'Persisted order ID matches response');
 
+// Same checkout attempt sent twice (lost response, double tap): one order, same reference.
+{
+  const attempt = '3f2b8c1e-5a74-4d09-9b6e-0c1d2e3f4a5b', withSecret = {...env, ADMIN_SESSION_SECRET: 'unit-test-secret-not-for-production-0123456789'};
+  const send = (checkoutId: string) => worker.fetch(new Request('https://preview.example.test/api/orders', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(makePayload({checkoutId})) }), withSecret);
+  const before = savedOrders.length;
+  const one = await send(attempt), first = await one.json() as any;
+  assert.equal(one.status, 201);
+  savedOrders.at(-1).internalNote = 'staff only';
+  const two = await send(attempt), again = await two.json() as any;
+  assert.equal(two.status, 200); assert.equal(again.duplicate, true);
+  assert.equal(again.order.reference, first.order.reference); assert.equal(again.order.total, first.order.total);
+  assert.ok(!('internalNote' in again.order), 'staff data never reaches the customer');
+  assert.notEqual(first.order.id, attempt, 'the order id cannot be chosen by the browser');
+  assert.equal(savedOrders.length, before + 1, 'a retry never creates a second order');
+  assert.equal((await send('3f2b8c1e-5a74-4d09-9b6e-0c1d2e3f4a5c')).status, 201, 'a new purchase stays possible');
+  assert.equal(savedOrders.length, before + 2);
+  savedOrders.splice(before);
+}
+
 const freeResponse = await checkout(makePayload({
   items: [{productId:'tente-dome-camping-2-3-personnes',quantity:2}],
   subtotal:800, shippingCost:0, total:800

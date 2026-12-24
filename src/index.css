@@ -17,6 +17,20 @@
   --color-gb-gold: #b89455;
   --color-gb-gold-dark: #8f6f3c;
   --color-gb-brown: #59483b;
+  /* Couleurs fonctionnelles — chaque teinte identifie une seule fonction (docs/BRAND_IDENTITY.md). */
+  --color-gb-green: #247a50;
+  --color-gb-green-dark: #1c6241;
+  --color-gb-green-soft: #e6f4ec;
+  --color-gb-price: #176b45;
+  --color-gb-sale: #c62828;
+  --color-gb-sale-soft: #fff3c4;
+  --color-gb-cream: #fff9ec;
+  --color-gb-gold-text: #7a5a22;
+  --color-gb-gold-icon: #ad8743;
+  --color-gb-blue: #2878c8;
+  --color-gb-violet: #8060b5;
+  --color-gb-rose: #d9536f;
+  --color-gb-teal: #1f8a8a;
 }
 
 @layer utilities {
@@ -90,7 +104,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* Trust strip */
 .gb-trust-strip { background: var(--gb-ivory); border-top: 1px solid var(--gb-line); border-bottom: 1px solid var(--gb-line); }
-.gb-trust-strip svg { color: var(--gb-gold) !important; }
 
 /* Catalog */
 #product-catalog h2, .gb-fashion-section-title { font-family: var(--font-display); font-weight: 500; letter-spacing: -.02em; color: var(--gb-brown); }
@@ -190,3 +203,49 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @keyframes gb-fade-in { from { opacity: .25; } to { opacity: 1; } }
 .gb-fade { animation: gb-fade-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .gb-fade { animation: none; } }
+
+/* ── Design system fonctionnel ───────────────────────────────── */
+.gb-price { color: var(--color-gb-price); font-weight: 800; letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gb-price-old { display: inline-flex; border-radius: 6px; background: var(--color-gb-sale-soft); color: var(--color-gb-sale); padding: 2px 7px; font-weight: 600; white-space: nowrap; }
+.gb-price-old del { text-decoration-thickness: 1.5px; }
+.gb-discount { display: inline-flex; border-radius: 999px; border: 1px solid #f5cfcf; background: #fdecec; color: #b3261e; padding: 3px 9px; font-size: 11px; line-height: 1.3; font-weight: 800; white-space: nowrap; }
+
+.gb-btn-order, .gb-btn-cart, .gb-btn-main, .gb-btn-wa { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .15s ease; }
+.gb-btn-order { background: var(--color-gb-green); color: #fff; box-shadow: 0 6px 18px rgba(36,122,80,.18); }
+.gb-btn-order:hover { background: var(--color-gb-green-dark); }
+.gb-btn-cart { background: var(--color-gb-cream); color: var(--color-gb-gold-text); border: 1px solid var(--gb-gold); }
+.gb-btn-cart:hover { background: #fbeed2; border-color: #9c7a3d; }
+.gb-btn-cart.is-done { background: var(--color-gb-green-soft); border-color: var(--color-gb-green); color: var(--color-gb-green-dark); }
+.gb-btn-main { background: #866632; color: #fff; }
+.gb-btn-main:hover { background: #6f5427; }
+.gb-btn-wa { background: #fff; color: #14613f; border: 1px solid #25d366; }
+.gb-btn-wa:hover { background: #effbf3; }
+.gb-btn-wa svg { color: #25d366; }
+.gb-btn-order:active, .gb-btn-cart:active, .gb-btn-main:active, .gb-btn-wa:active { transform: scale(.985); }
+.gb-btn-order:disabled, .gb-btn-main:disabled { cursor: wait; opacity: .65; }
+.gb-btn-order:focus-visible, .gb-btn-main:focus-visible { outline: 2px solid var(--color-gb-green-dark); outline-offset: 2px; }
+
+/* Pastilles d'icônes de service */
+.gb-chip { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px; }
+.gb-chip-delivery { background: #e8f2fc; color: var(--color-gb-blue); }
+.gb-chip-cod, .gb-chip-secure { background: var(--color-gb-green-soft); color: var(--color-gb-green); }
+.gb-chip-support { background: #f1ecfa; color: var(--color-gb-violet); }
+.gb-chip-returns { background: #e3f5f4; color: var(--color-gb-teal); }
+.gb-chip-gold { background: var(--color-gb-cream); color: var(--color-gb-gold-icon); }
+
+/* Micro-interactions */
+@keyframes gb-pop { 0% { transform: scale(.5); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes gb-toast-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes gb-bar-in { from { transform: translateY(100%); } to { transform: none; } }
+.gb-pop { animation: gb-pop .38s cubic-bezier(.2,.8,.3,1) both; }
+.gb-toast { animation: gb-toast-in .28s ease-out both; }
+.gb-buybar { animation: gb-bar-in .25s ease-out both; padding-bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); }
+
+/* Fiche produit sur mobile : les boutons flottants remontent au-dessus de la barre d'achat,
+   et s'effacent quand les boutons d'achat (WhatsApp compris) sont à l'écran. */
+@media (max-width: 1023px) {
+  .gb-dock { transition: margin-bottom .25s ease, opacity .2s ease, visibility .2s; }
+  html[data-buy="bar"] .gb-dock { margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  html[data-buy="inline"] .gb-dock { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .gb-pop, .gb-toast, .gb-buybar { animation: none; } }

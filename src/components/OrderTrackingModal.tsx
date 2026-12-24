@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, Clock3, Head
 import type { Language } from '../types';
 import { ORDER_SUPPORT_NUMBER, buildWhatsAppUrl } from '../data';
 import WhatsAppIcon from './WhatsAppIcon';
+import { formatMoney } from './Price';
+import { latinDigits } from '../checkoutForm';
 import OrderReviewForms from './OrderReviewForms';
 import { listMyOrders, removeMyOrder, findMyOrder, type MyOrder } from '../utils/myOrders';
 
@@ -117,57 +119,57 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
  const stage=result?.status;
  const index=stage&&stage!=='cancelled'?stages.indexOf(stage):-1;
  const issue=stage==='delivery_failed'||stage==='refused';
- return <div role="presentation" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#2b221b]/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+ return <div role="presentation" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#59483B]/45 p-3 backdrop-blur-sm sm:p-6" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
    <div role="dialog" aria-modal="true" aria-label={t.title} dir={rtl?'rtl':'ltr'}
-    className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
-    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-[#F7F3ED] px-5 py-5 sm:px-8">
+    className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[24px] border border-[#ebe2d5] bg-white shadow-2xl">
+    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[#ebe2d5] bg-[#F7F3ED] px-5 py-5 sm:px-8">
       <div className="flex items-start gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e5f1e9] text-[#59483B]"><PackageCheck size={25}/></span>
         <div><p className="mb-1 text-[11px] font-bold uppercase tracking-[.14em] text-[#25766b]">GLOBABOX · {t.secure}</p>
          <h2 className="text-xl font-black text-[#59483B] sm:text-2xl">{t.title}</h2>
-         <p className="mt-1 text-xs leading-6 text-slate-500">{t.intro}</p>
+         <p className="mt-1 text-xs leading-6 text-[#6b5a4c]">{t.intro}</p>
         </div>
       </div>
-      <button type="button" onClick={onClose} aria-label={rtl?'إغلاق':'Close'} className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:bg-[#f5f5f4]"><X size={19}/></button>
+      <button type="button" onClick={onClose} aria-label={rtl?'إغلاق':'Close'} className="rounded-xl border border-[#ebe2d5] bg-white p-2.5 text-[#6b5a4c] transition hover:bg-[#f5f5f4]"><X size={19}/></button>
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
       {!result&&myOrders.length>0&&<section className="mx-auto mb-7 max-w-lg" aria-label={mine.title}>
         <h3 className="text-sm font-black text-[#59483B]">{mine.title}</h3>
-        <p className="mt-1 text-[11px] text-slate-500">{mine.hint}</p>
+        <p className="mt-1 text-[11px] text-[#6b5a4c]">{mine.hint}</p>
         <ul className="mt-3 space-y-2.5">{myOrders.map(order=><li key={order.reference} className="flex items-center gap-3 rounded-2xl border border-[#e8dfd1] bg-white p-3 shadow-[0_2px_8px_rgba(89,72,59,.05)]">
           <div className="flex shrink-0 -space-x-3 rtl:space-x-reverse">{order.items.slice(0,3).map((item,i)=><img key={i} src={item.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-12 w-12 rounded-xl border-2 border-white bg-[#F7F3ED] object-cover"/>)}</div>
           <div className="min-w-0 flex-1">
             <p className="font-mono text-xs font-black text-[#59483B]" dir="ltr">{order.reference}</p>
-            <p className="mt-0.5 truncate text-[11px] text-slate-500">{fmtDate(order.date)} · {order.items.reduce((n,i)=>n+i.quantity,0)} art. · {order.total} DH</p>
+            <p className="mt-0.5 truncate text-[11px] text-[#6b5a4c]">{fmtDate(order.date)} · × {order.items.reduce((n,i)=>n+i.quantity,0)} · <bdi>{formatMoney(order.total,language)}</bdi></p>
           </div>
           <button type="button" disabled={loading} onClick={()=>{setReference(order.reference);setPhone(order.phone);void lookup(order.reference,order.phone);}}
-            className="min-h-10 shrink-0 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white hover:bg-[#46382d] disabled:opacity-60">{mine.track}</button>
+            className="min-h-10 shrink-0 rounded-xl bg-[#866632] px-4 text-xs font-extrabold text-white hover:bg-[#6f5427] disabled:opacity-60">{mine.track}</button>
           <button type="button" aria-label={mine.remove} title={mine.remove} onClick={()=>{removeMyOrder(order.reference);setMyOrders(listMyOrders());}}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:bg-slate-50 hover:text-slate-600"><X size={15}/></button>
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#ebe2d5] text-[#7d6c5e] hover:bg-[#FBF8F3] hover:text-[#6b5a4c]"><X size={15}/></button>
         </li>)}</ul>
-        <p className="mt-6 border-t border-slate-100 pt-5 text-center text-[11px] font-bold uppercase tracking-[.14em] text-[#B89455]">{mine.or}</p>
+        <p className="mt-6 border-t border-[#ebe2d5] pt-5 text-center text-[11px] font-bold uppercase tracking-[.14em] text-gb-gold-text">{mine.or}</p>
       </section>}
       {!result ? <form onSubmit={search} className="mx-auto max-w-lg space-y-5">
         <div className="flex items-start gap-3 rounded-xl border border-[#d7e9df] bg-[#f4faf6] p-4 text-xs leading-6 text-[#315448]"><ShieldCheck size={20} className="mt-1 shrink-0 text-[#59483B]"/>{t.explain}</div>
         <div><label htmlFor="gb-track-ref" className="mb-2 block text-xs font-extrabold text-[#59483B]">{t.ref}</label>
-          <div className="relative"><ClipboardList size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-slate-400"/>
+          <div className="relative"><ClipboardList size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7d6c5e]"/>
             <input ref={firstInput} id="gb-track-ref" value={reference} onChange={e=>setReference(e.target.value)}
               autoComplete="off" maxLength={39} placeholder={t.refHint}
-              className="h-12 w-full rounded-xl border border-slate-200 bg-white ps-11 pe-4 text-sm font-semibold text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/10" dir="ltr"/>
+              className="h-12 w-full rounded-xl border border-[#ebe2d5] bg-white ps-11 pe-4 text-sm font-semibold text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/10" dir="ltr"/>
           </div>
         </div>
         <div><label htmlFor="gb-track-phone" className="mb-2 block text-xs font-extrabold text-[#59483B]">{t.phone}</label>
-          <div className="relative"><PhoneCall size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-slate-400"/>
+          <div className="relative"><PhoneCall size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7d6c5e]"/>
             <input id="gb-track-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} maxLength={32}
-              onChange={e=>setPhone(e.target.value)} placeholder={t.phoneHint}
-              className="h-12 w-full rounded-xl border border-slate-200 bg-white ps-11 pe-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/10" dir="ltr"/>
+              onChange={e=>setPhone(latinDigits(e.target.value))} placeholder={t.phoneHint}
+              className="h-12 w-full rounded-xl border border-[#ebe2d5] bg-white ps-11 pe-4 text-sm text-[#59483B] outline-none focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/10" dir="ltr"/>
           </div>
         </div>
         {error&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-6 font-semibold text-red-700">{error}</div>}
-        <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#59483B] px-5 text-sm font-extrabold text-white transition hover:bg-[#0c3931] disabled:cursor-wait disabled:opacity-70">
+        <button type="submit" disabled={loading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#866632] px-5 text-sm font-extrabold text-white transition hover:bg-[#6f5427] disabled:cursor-wait disabled:opacity-70">
           <Search size={19}/>{loading?t.busy:t.action}
         </button>
-        <p className="flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-slate-500"><ShieldCheck size={15}/>{t.privacy}</p>
+        <p className="flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-[#6b5a4c]"><ShieldCheck size={15}/>{t.privacy}</p>
       </form> : <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#e8dfd1] bg-[#f0f8f3] p-5">
           <div><p className="mb-1 text-xs font-semibold text-[#42675a]">{t.ready}</p>
@@ -181,24 +183,24 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
         :<ol className="grid gap-2 sm:grid-cols-5" aria-label={t.current}>
           {stages.map((key,i)=>{
             const Icon=icons[key],completed=i<=index;
-            return <li key={key} aria-current={i===index?'step':undefined} className={'flex items-center gap-2 rounded-xl border p-3 sm:flex-col sm:items-start '+(completed?'border-[#a6d0b9] bg-[#F7F3ED] text-[#59483B]':'border-slate-200 bg-white text-slate-400')}>
-              <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-full '+(completed?'bg-[#59483B] text-white':'bg-slate-100 text-slate-400')}>{i<index?<Check size={18}/>:<Icon size={18}/>}</span>
+            return <li key={key} aria-current={i===index?'step':undefined} className={'flex items-center gap-2 rounded-xl border p-3 sm:flex-col sm:items-start '+(completed?'border-[#a6d0b9] bg-[#F7F3ED] text-[#59483B]':'border-[#ebe2d5] bg-white text-[#7d6c5e]')}>
+              <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-full '+(completed?'bg-[#866632] text-white':'bg-[#FBF8F3] text-[#7d6c5e]')}>{i<index?<Check size={18}/>:<Icon size={18}/>}</span>
               <span className="text-xs font-bold">{t[key]}</span>
             </li>;
           })}
          </ol>}
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.placed}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.date?new Date(result.date).toLocaleDateString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR'):t.dateUnknown}</p></div>
-          <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.items}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.itemCount}</p></div>
-          <div className="rounded-xl border border-slate-200 p-4"><p className="text-[11px] text-slate-500">{t.total}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.total!==null?result.total.toFixed(2)+' DH':'—'}</p></div>
+          <div className="rounded-xl border border-[#ebe2d5] p-4"><p className="text-[11px] text-[#6b5a4c]">{t.placed}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.date?new Date(result.date).toLocaleDateString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR'):t.dateUnknown}</p></div>
+          <div className="rounded-xl border border-[#ebe2d5] p-4"><p className="text-[11px] text-[#6b5a4c]">{t.items}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.itemCount}</p></div>
+          <div className="rounded-xl border border-[#ebe2d5] p-4"><p className="text-[11px] text-[#6b5a4c]">{t.total}</p><p className="mt-2 text-sm font-bold text-[#59483B]">{result.total!==null?formatMoney(result.total,language):'—'}</p></div>
         </div>
         {local&&local.items.length>0&&<div className="rounded-2xl border border-[#e8dfd1] bg-white p-4">
           <p className="mb-3 text-xs font-extrabold text-[#59483B]">{mine.items}</p>
           <ul className="space-y-3">{local.items.map((item,i)=><li key={i} className="flex items-center gap-3">
             <img src={item.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-16 w-16 shrink-0 rounded-xl border border-[#efe8de] bg-[#F7F3ED] object-cover"/>
             <div className="min-w-0 flex-1"><p className="line-clamp-2 text-xs font-bold leading-snug text-[#59483B]">{item.name}</p>
-              <p className="mt-1 text-[11px] text-slate-500">{[item.size,item.color].filter(Boolean).join(' · ')}{(item.size||item.color)?' · ':''}x{item.quantity}</p></div>
-            <span className="shrink-0 text-xs font-black text-[#59483B]">{item.price*item.quantity} DH</span>
+              <p className="mt-1 text-[11px] text-[#6b5a4c]">{[item.size,item.color].filter(Boolean).join(' · ')}{(item.size||item.color)?' · ':''}x{item.quantity}</p></div>
+            <bdi className="gb-price shrink-0 text-[13px]">{formatMoney(item.price*item.quantity,language)}</bdi>
           </li>)}</ul>
         </div>}
         {result.status==='delivered'&&!!result.reviewableItems?.length&&<OrderReviewForms items={result.reviewableItems} reference={result.reference} phone={phone} language={language}/>}
@@ -209,17 +211,17 @@ export default function OrderTrackingModal({isOpen,onClose,language}:Props){
             <p className="mt-1 break-all font-mono text-xs">{language==='ar'?'رقم التتبع':language==='en'?'Tracking reference':'Référence du colis'}: <strong>{result.trackingNumber}</strong></p>
             {result.shipment?.estimatedDelivery&&<p className="mt-1 text-xs">{language==='ar'?'التوصيل المتوقع حسب شركة التوصيل':language==='en'?'Estimated delivery (from carrier)':'Livraison estimée (transporteur)'}: <strong>{new Date(result.shipment.estimatedDelivery).toLocaleDateString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR')}</strong></p>}
             {result.shipment?.trackingUrl&&<a href={result.shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[#B89455] bg-white px-3 py-2 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]">{language==='ar'?'تتبع عند شركة التوصيل':language==='en'?'Track on carrier website':'Suivre sur le site du transporteur'}</a>}
-            {!!result.shipment?.events?.length&&<ol className="mt-3 space-y-1.5 border-s-2 border-[#e8dfd1] ps-3 text-[11px]">{result.shipment.events.map((e,i)=><li key={i}><span className="text-slate-500">{new Date(/Z|T/.test(e.at)?e.at:e.at.replace(' ','T')+'Z').toLocaleString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR')}</span> · <strong>{(t as Record<string,string>)[({created:'processing',in_transit:'shipped'} as Record<string,string>)[e.status]||e.status]||e.status}</strong>{e.location?` · ${e.location}`:''}</li>)}</ol>}
+            {!!result.shipment?.events?.length&&<ol className="mt-3 space-y-1.5 border-s-2 border-[#e8dfd1] ps-3 text-[11px]">{result.shipment.events.map((e,i)=><li key={i}><span className="text-[#6b5a4c]">{new Date(/Z|T/.test(e.at)?e.at:e.at.replace(' ','T')+'Z').toLocaleString(language==='ar'?'ar-MA':language==='en'?'en-GB':'fr-FR')}</span> · <strong>{(t as Record<string,string>)[({created:'processing',in_transit:'shipped'} as Record<string,string>)[e.status]||e.status]||e.status}</strong>{e.location?` · ${e.location}`:''}</li>)}</ol>}
             <p className="mt-2 text-[11px] text-[#6b8172]">{t.noCourier}</p>
           </div>}
-        {!result.courierTrackingAvailable&&<div className="flex items-start gap-3 rounded-xl bg-[#F7F3ED] px-4 py-3 text-xs leading-6 text-slate-600"><Truck size={18} className="mt-1 shrink-0 text-[#59483B]"/>{t.noCourier}</div>}
-        <button type="button" onClick={()=>{setResult(null);setError('');}} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-[#59483B] hover:bg-slate-50">{rtl?<ArrowRight size={16}/>:<ArrowLeft size={16}/>} {t.again}</button>
+        {!result.courierTrackingAvailable&&<div className="flex items-start gap-3 rounded-xl bg-[#F7F3ED] px-4 py-3 text-xs leading-6 text-[#6b5a4c]"><Truck size={18} className="mt-1 shrink-0 text-[#59483B]"/>{t.noCourier}</div>}
+        <button type="button" onClick={()=>{setResult(null);setError('');}} className="inline-flex items-center gap-2 rounded-lg border border-[#ebe2d5] px-4 py-2.5 text-xs font-bold text-[#59483B] hover:bg-[#FBF8F3]">{rtl?<ArrowRight size={16}/>:<ArrowLeft size={16}/>} {t.again}</button>
       </div>}
-      <div className="mt-7 border-t border-slate-100 pt-6">
+      <div className="mt-7 border-t border-[#ebe2d5] pt-6">
         <p className="mb-3 text-xs font-bold text-[#59483B]">{t.contact}</p>
         <div className="grid gap-3 sm:grid-cols-2">
          <button type="button" onClick={whatsapp} className="flex min-h-12 items-center justify-center gap-3 rounded-xl border border-[#b4e3c5] bg-[#eff9f0] px-4 text-xs font-bold text-[#14613f] transition hover:bg-[#e2f6e7]"><WhatsAppIcon className="h-5 w-5"/>{t.whatsapp}</button>
-         <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="flex min-h-12 items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#59483B] transition hover:bg-slate-50"><PhoneCall size={18}/>{t.call}</a>
+         <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="flex min-h-12 items-center justify-center gap-3 rounded-xl border border-[#ebe2d5] bg-white px-4 text-xs font-bold text-[#59483B] transition hover:bg-[#FBF8F3]"><PhoneCall size={18}/>{t.call}</a>
         </div>
       </div>
     </div>

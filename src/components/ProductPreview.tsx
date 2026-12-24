@@ -24,7 +24,7 @@ export default function ProductPreview({ token }: { token: string }) {
         <div className="flex gap-1">
           {LANGUAGES.map(([id, label]) => (
             <button key={id} type="button" aria-pressed={language === id} onClick={() => setLanguage(id)}
-              className={`min-h-11 rounded-lg px-3 ${language === id ? 'bg-[#59483B] font-semibold text-white' : 'hover:bg-white'}`}>{label}</button>
+              className={`min-h-11 rounded-lg px-3 ${language === id ? 'bg-[#866632] font-semibold text-white' : 'hover:bg-white'}`}>{label}</button>
           ))}
         </div>
       </div>

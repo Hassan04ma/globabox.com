@@ -34,7 +34,7 @@ export default function StoreLocation({ language, mapsLink }: { language: Langua
             <li className="flex items-center gap-3"><MapPin size={18} className="shrink-0 text-[#B89455]" aria-hidden="true" />{t.city}</li>
             <li className="flex items-center gap-3"><Truck size={18} className="shrink-0 text-[#B89455]" aria-hidden="true" />{t.delivery}</li>
           </ul>
-          <a href={mapsLink || DIRECTIONS} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex min-h-11 w-fit items-center gap-3 rounded-full bg-[#59483B] px-6 text-[12px] font-semibold tracking-wide text-white transition hover:bg-[#B89455]">
+          <a href={mapsLink || DIRECTIONS} target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex min-h-11 w-fit items-center gap-3 rounded-full bg-[#866632] px-6 text-[12px] font-semibold tracking-wide text-white transition hover:bg-[#6f5427]">
             <Navigation size={16} aria-hidden="true" />{t.directions}
           </a>
         </div>

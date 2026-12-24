@@ -41,14 +41,14 @@ export default function CatalogFilters({ language, products, count, filters: f, 
     ...(minPrice !== '' || maxPrice !== '' ? [{ key: 'price', label: `${minPrice || 0} – ${maxPrice || '∞'} DH`, off: () => onPrice('', '') }] : []),
   ];
   const Group = ({ title, children }: { title: string; children: ReactNode }) => <fieldset className="border-b border-[#efe8de] py-5"><legend className="float-start mb-3 w-full text-[11px] font-semibold uppercase tracking-[.18em] text-[#6b5a4c]">{title}</legend><div className="clear-both">{children}</div></fieldset>;
-  const pill = (on: boolean) => 'min-h-10 border px-3 text-[12px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B89455] ' + (on ? 'border-[#59483B] bg-[#59483B] font-semibold text-white' : 'border-[#e2d9cc] bg-white text-[#59483B] hover:border-[#59483B]');
+  const pill = (on: boolean) => 'min-h-10 border px-3 text-[12px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B89455] ' + (on ? 'border-[#59483B] bg-[#866632] font-semibold text-white' : 'border-[#e2d9cc] bg-white text-[#59483B] hover:border-[#59483B]');
   const pills = (list: Facet[], on: string[], set: (v: string[]) => void) => <div className="flex flex-wrap gap-2">{list.map(x => <button key={x.id} type="button" aria-pressed={on.includes(x.id)} onClick={() => set(toggle(on, x.id))} className={pill(on.includes(x.id))}>{text(x)} <span className="opacity-60">({x.count})</span></button>)}</div>;
   const field = 'min-h-11 w-full border border-[#e2d9cc] bg-white px-3 text-[13px] text-[#59483B] outline-none focus:border-[#59483B]';
 
   return <div className="mb-5">
     <div className="flex items-center justify-between gap-3 border-y border-[#efe8de] py-2">
       <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className="inline-flex min-h-11 items-center gap-2 px-1 text-[12px] font-semibold uppercase tracking-[.14em] text-[#59483B] hover:text-[#8f6f3c]">
-        <SlidersHorizontal size={16} strokeWidth={1.7} />{t.filter}{n > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#59483B] px-1.5 text-[11px] text-white">{n}</span>}
+        <SlidersHorizontal size={16} strokeWidth={1.7} />{t.filter}{n > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#866632] px-1.5 text-[11px] text-white">{n}</span>}
       </button>
       <label className="flex items-center gap-2 text-[12px] text-[#6b5a4c]"><span className="hidden sm:inline">{t.sort}</span>
         <select value={sort} aria-label={t.sort} onChange={e => onSort(e.target.value as Sort)} className="min-h-11 bg-transparent text-[12px] font-semibold text-[#59483B] outline-none focus-visible:underline">
@@ -61,7 +61,7 @@ export default function CatalogFilters({ language, products, count, filters: f, 
       <button type="button" onClick={clear} className="min-h-9 px-2 text-[12px] font-semibold text-[#8f6f3c] underline underline-offset-4">{t.clear}</button>
     </div>}
 
-    {open && <div className="fixed inset-0 z-[90] flex justify-end bg-[#2b221b]/50" onClick={() => setOpen(false)}>
+    {open && <div className="fixed inset-0 z-[90] flex justify-end bg-[#59483B]/45" onClick={() => setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-label={t.filter} dir={language === 'ar' ? 'rtl' : 'ltr'} onClick={e => e.stopPropagation()} className="flex h-full w-full flex-col bg-white sm:max-w-[420px]">
         <header className="flex items-center justify-between border-b border-[#efe8de] px-5 py-3">
           <h2 className="text-[13px] font-semibold uppercase tracking-[.18em] text-[#59483B]">{t.filter}</h2>
@@ -80,11 +80,11 @@ export default function CatalogFilters({ language, products, count, filters: f, 
           </div> })}
           {Group({ title: t.category, children: <select aria-label={t.category} value={category} onChange={e => onCategory(e.target.value)} className={field}><option value="">{t.all}</option>{categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select> })}
           {facets.attrs.map(a => <div key={a.attr}>{Group({ title: a.name[language] || a.name.fr, children: pills(a.values, f.attrs[a.attr] || [], v => onChange({ ...f, attrs: { ...f.attrs, [a.attr]: v } })) })}</div>)}
-          {Group({ title: t.more, children: <div className="space-y-1">{([['available', t.stock], ['promo', t.promo], ['isNew', t.isNew]] as const).map(([k, label]) => <label key={k} className="flex min-h-11 cursor-pointer items-center justify-between text-[13px] text-[#59483B]">{label}<input type="checkbox" checked={f[k]} onChange={e => onChange({ ...f, [k]: e.target.checked })} className="h-5 w-5 accent-[#59483B]" /></label>)}</div> })}
+          {Group({ title: t.more, children: <div className="space-y-1">{([['available', t.stock], ['promo', t.promo], ['isNew', t.isNew]] as const).map(([k, label]) => <label key={k} className="flex min-h-11 cursor-pointer items-center justify-between text-[13px] text-[#59483B]">{label}<input type="checkbox" checked={f[k]} onChange={e => onChange({ ...f, [k]: e.target.checked })} className="h-5 w-5 accent-gb-green" /></label>)}</div> })}
         </div>
         <footer className="grid grid-cols-[auto_1fr] gap-3 border-t border-[#efe8de] p-4">
           <button type="button" onClick={clear} className="min-h-12 border border-[#e2d9cc] px-5 text-[12px] font-semibold text-[#59483B] hover:border-[#59483B]">{t.clear}</button>
-          <button type="button" onClick={() => setOpen(false)} className="min-h-12 bg-[#59483B] px-5 text-[12px] font-semibold uppercase tracking-[.12em] text-white hover:bg-[#B89455]">{t.show}</button>
+          <button type="button" onClick={() => setOpen(false)} className="min-h-12 bg-[#866632] px-5 text-[12px] font-semibold uppercase tracking-[.12em] text-white hover:bg-[#6f5427]">{t.show}</button>
         </footer>
       </div>
     </div>}

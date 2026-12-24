@@ -1,4 +1,4 @@
-import { Search, ShoppingCart, Truck, Menu, ShieldCheck, Home, UserRound, Heart, ChevronDown } from 'lucide-react';
+import { Search, ShoppingCart, Truck, Menu, Banknote, Headphones, Home, UserRound, Heart, ChevronDown } from 'lucide-react';
 import type { Language, CartItem, Category } from '../types';
 import type { SocialLinks } from '../storefrontSettings';
 import { WHATSAPP_LINK } from '../data';
@@ -34,9 +34,9 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
  return <header className="gb-fashion-header sticky top-0 z-50 bg-white" dir={rtl?'rtl':'ltr'}>
   <div className="gb-fashion-topline flex min-h-[38px] items-center justify-between gap-3 px-3 text-[11px] font-medium sm:px-6 sm:text-xs lg:px-10">
    <div className="flex min-w-0 items-center gap-3 sm:gap-6">
-    <span className="flex items-center gap-2 whitespace-nowrap"><Truck size={16} className="text-[#B89455]" aria-hidden="true"/><span>{c.delivery}</span></span>
-    <span className="hidden items-center gap-2 whitespace-nowrap border-s border-[#e4d9c8] ps-5 sm:flex"><ShieldCheck size={16} className="text-[#B89455]" aria-hidden="true"/>{c.secure}</span>
-    <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="hidden items-center gap-2 whitespace-nowrap border-s border-[#e4d9c8] ps-5 hover:text-[#8f6f3c] md:flex"><WhatsAppBrandIcon className="h-4 w-4"/>{c.support}</a>
+    <span className="flex items-center gap-2 whitespace-nowrap"><Truck size={16} className="text-gb-blue" aria-hidden="true"/><span>{c.delivery}</span></span>
+    <span className="hidden items-center gap-2 whitespace-nowrap border-s border-[#e4d9c8] ps-5 sm:flex"><Banknote size={16} className="text-gb-green" aria-hidden="true"/>{c.secure}</span>
+    <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="hidden items-center gap-2 whitespace-nowrap border-s border-[#e4d9c8] ps-5 hover:text-[#8f6f3c] md:flex"><Headphones size={16} className="text-gb-violet" aria-hidden="true"/>{c.support}</a>
    </div>
    <div className="flex shrink-0 items-center gap-2 sm:gap-4">
     <nav className="hidden items-center gap-2.5 border-e border-[#e4d9c8] pe-4 sm:flex" aria-label={c.social}>
@@ -51,8 +51,8 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
   </div>
   <div className="gb-fashion-middle mx-auto grid min-h-[84px] w-full max-w-[1680px] grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 sm:min-h-[96px] sm:px-6 lg:px-10">
    <div className="flex min-w-0 items-center gap-1 sm:gap-5">
-    <button type="button" onClick={onOpenTracking} aria-label={c.account+' — '+c.track} className="flex h-10 items-center gap-2 px-1 text-[12px] font-semibold text-[#59483B] transition hover:text-[#8f6f3c]"><UserRound size={22} className="text-[#B89455]" aria-hidden="true"/><span className="hidden text-start leading-4 sm:block">{c.account}<small className="block text-[10px] font-normal text-[#7d6c5e]">{c.track}</small></span></button>
-    <button type="button" onClick={onOpenWishlist} aria-label={c.wishlist+' ('+wishlistCount+')'} className="relative flex h-10 items-center gap-2 px-1 text-[#59483B] transition hover:text-[#8f6f3c]"><Heart size={23} strokeWidth={1.8} className="text-[#B89455]" aria-hidden="true"/><span className="hidden text-[12px] font-semibold lg:inline">{c.wishlist}</span>{wishlistCount>0&&<span className="absolute -top-0.5 start-5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#8f6f3c] px-1 text-[9px] font-bold text-white">{wishlistCount}</span>}</button>
+    <button type="button" onClick={onOpenTracking} aria-label={c.account+' — '+c.track} className="flex h-10 items-center gap-2 px-1 text-[12px] font-semibold text-[#59483B] transition hover:text-[#8f6f3c]"><UserRound size={22} className="text-gb-gold-icon" aria-hidden="true"/><span className="hidden text-start leading-4 sm:block">{c.account}<small className="block text-[10px] font-normal text-[#7d6c5e]">{c.track}</small></span></button>
+    <button type="button" onClick={onOpenWishlist} aria-label={c.wishlist+' ('+wishlistCount+')'} className="relative flex h-10 items-center gap-2 px-1 text-[#59483B] transition hover:text-[#8f6f3c]"><Heart size={23} strokeWidth={1.8} fill={wishlistCount>0?'currentColor':'none'} className="text-gb-rose" aria-hidden="true"/><span className="hidden text-[12px] font-semibold lg:inline">{c.wishlist}</span>{wishlistCount>0&&<span key={wishlistCount} className="gb-pop absolute -top-0.5 start-5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#b83a57] px-1 text-[10px] font-bold text-white">{wishlistCount}</span>}</button>
    </div>
    <a href="/" onClick={e=>{e.preventDefault();all();}} aria-label={c.home_aria} className="flex min-w-0 justify-center">
     <img src="/brand/globabox-logo.svg" alt="GLOBABOX" width="300" height="70" className="h-[38px] w-auto max-w-[46vw] object-contain sm:h-[52px] lg:h-[58px]"/>
@@ -62,9 +62,9 @@ export default function Header({language,setLanguage,searchTerm,onSearchChange,s
      <input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[#9b8b7d]"/>
      <span className="flex h-full w-12 items-center justify-center bg-[#8f6f3c] text-white" aria-hidden="true"><Search size={18}/></span>
     </label>
-    <button type="button" onClick={()=>setIsCartOpen(true)} aria-label={c.cart+' ('+count+')'} className="relative flex h-10 items-center gap-2 px-1 text-[#59483B] transition hover:text-[#8f6f3c]"><ShoppingCart size={25} strokeWidth={1.8} className="text-[#B89455]" aria-hidden="true"/><span className="hidden text-[12px] font-semibold lg:inline">{c.cart}</span><span className="absolute -top-0.5 start-5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#59483B] px-1 text-[9px] font-bold text-white">{count}</span></button>
+    <button type="button" onClick={()=>setIsCartOpen(true)} aria-label={c.cart+' ('+count+')'} className="relative flex h-10 items-center gap-2 px-1 text-[#59483B] transition hover:text-[#8f6f3c]"><ShoppingCart size={25} strokeWidth={1.8} className="text-gb-gold-icon" aria-hidden="true"/><span className="hidden text-[12px] font-semibold lg:inline">{c.cart}</span><span key={count} className="gb-pop absolute -top-0.5 start-5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gb-green px-1 text-[10px] font-bold text-white">{count}</span></button>
    </div>
-   <div className="col-span-3 pb-3 lg:hidden"><label className="gb-fashion-search flex h-10 items-center gap-3 overflow-hidden rounded-full border ps-4"><Search size={16} className="text-[#B89455]" aria-hidden="true"/><input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/></label></div>
+   <div className="col-span-3 pb-3 lg:hidden"><label className="gb-fashion-search flex h-10 items-center gap-3 overflow-hidden rounded-full border ps-4"><Search size={16} className="text-gb-gold-icon" aria-hidden="true"/><input type="search" value={searchTerm} aria-label={c.search} placeholder={c.search} onChange={e=>onSearchChange(e.target.value)} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/></label></div>
   </div>
   <nav aria-label={c.all} className="gb-fashion-nav no-scrollbar flex min-h-[52px] w-full items-center overflow-x-auto border-y px-3 py-1.5 text-[12px] font-semibold sm:px-6 lg:px-10 xl:text-[13px] 2xl:text-[14px]">
    {/* w-max + mx-auto: centred when it fits, scrollable from the first item when it does not. */}

@@ -17,29 +17,29 @@ export default function CookieConsent({language}:{language:Language}){
  const submit=(a:boolean,m:boolean)=>{saveTrackingConsent({analytics:a,marketing:m});setDecision(getTrackingConsent());setSettings(false);};
  return <>
   <button type="button" onClick={()=>{setAnalytics(Boolean(getTrackingConsent()?.analytics));setMarketing(Boolean(getTrackingConsent()?.marketing));setSettings(true);}}
-    className="fixed bottom-4 start-4 z-30 flex min-h-10 items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 text-[11px] font-bold text-[#59483B] shadow-sm hover:bg-[#F7F3ED]" aria-label={t.manage}>
+    className="fixed bottom-4 start-4 z-30 flex min-h-10 items-center gap-2 rounded-full border border-[#ebe2d5] bg-white/95 px-3 text-[11px] font-bold text-[#59483B] shadow-sm hover:bg-[#F7F3ED]" aria-label={t.manage}>
     <Cookie size={16}/><span className="hidden sm:inline">{t.manage}</span>
   </button>
-  {(!decision||settings)&&<div className="fixed inset-0 z-[110] flex items-end justify-center bg-[#10241a]/45 p-3 sm:items-center" role="presentation">
+  {(!decision||settings)&&<div className="fixed inset-0 z-[110] flex items-end justify-center bg-[#59483B]/40 p-3 sm:items-center" role="presentation">
     <section role="dialog" aria-modal="true" aria-label={t.title} dir={language==='ar'?'rtl':'ltr'}
       className="w-full max-w-xl rounded-[22px] border border-[#d5e5d9] bg-white p-5 shadow-2xl sm:p-7">
       <div className="flex items-start justify-between gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eaf5ee] text-[#59483B]"><ShieldCheck size={24}/></span>
-        {decision&&<button type="button" onClick={()=>setSettings(false)} aria-label="Close" className="rounded-lg p-2 hover:bg-slate-100"><X size={19}/></button>}
+        {decision&&<button type="button" onClick={()=>setSettings(false)} aria-label="Close" className="rounded-lg p-2 hover:bg-[#FBF8F3]"><X size={19}/></button>}
       </div>
       <h2 className="mt-4 text-xl font-black text-[#59483B]">{t.title}</h2>
-      <p className="mt-3 text-sm leading-7 text-slate-600">{t.intro}</p>
+      <p className="mt-3 text-sm leading-7 text-[#6b5a4c]">{t.intro}</p>
       {settings&&<div className="mt-5 space-y-2">
         <div className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F3ED] px-4 py-3 text-sm text-[#59483B]"><span>{t.required}</span><strong className="text-[11px] text-[#59483B]">{t.mandatory}</strong></div>
-        <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-[#59483B]">{t.analytics}<input type="checkbox" checked={analytics} onChange={e=>setAnalytics(e.target.checked)} className="h-5 w-5 accent-[#59483B]"/></label>
-        <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-[#59483B]">{t.marketing}<input type="checkbox" checked={marketing} onChange={e=>setMarketing(e.target.checked)} className="h-5 w-5 accent-[#59483B]"/></label>
-        <p className="text-xs leading-6 text-slate-500">{t.details}</p>
+        <label className="flex items-center justify-between gap-4 rounded-xl border border-[#ebe2d5] px-4 py-3 text-sm font-bold text-[#59483B]">{t.analytics}<input type="checkbox" checked={analytics} onChange={e=>setAnalytics(e.target.checked)} className="h-5 w-5 accent-gb-green"/></label>
+        <label className="flex items-center justify-between gap-4 rounded-xl border border-[#ebe2d5] px-4 py-3 text-sm font-bold text-[#59483B]">{t.marketing}<input type="checkbox" checked={marketing} onChange={e=>setMarketing(e.target.checked)} className="h-5 w-5 accent-gb-green"/></label>
+        <p className="text-xs leading-6 text-[#6b5a4c]">{t.details}</p>
       </div>}
       <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button type="button" onClick={()=>submit(false,false)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-xs font-extrabold text-[#59483B] hover:bg-slate-50">{t.reject}</button>
-        {settings?<button type="button" onClick={()=>submit(analytics,marketing)} className="min-h-11 flex-1 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white hover:bg-[#59483B]">{t.save}</button>:<>
+        <button type="button" onClick={()=>submit(false,false)} className="min-h-11 rounded-xl border border-[#ebe2d5] px-4 text-xs font-extrabold text-[#59483B] hover:bg-[#FBF8F3]">{t.reject}</button>
+        {settings?<button type="button" onClick={()=>submit(analytics,marketing)} className="min-h-11 flex-1 rounded-xl bg-[#866632] px-4 text-xs font-extrabold text-white hover:bg-[#6f5427]">{t.save}</button>:<>
          <button type="button" onClick={()=>setSettings(true)} className="min-h-11 rounded-xl border border-[#b5d7c1] px-4 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]"><Settings2 size={15} className="me-2 inline"/>{t.custom}</button>
-         <button type="button" onClick={()=>submit(true,true)} className="min-h-11 flex-1 rounded-xl bg-[#59483B] px-4 text-xs font-extrabold text-white hover:bg-[#59483B]">{t.all}</button>
+         <button type="button" onClick={()=>submit(true,true)} className="min-h-11 flex-1 rounded-xl bg-[#866632] px-4 text-xs font-extrabold text-white hover:bg-[#6f5427]">{t.all}</button>
         </>}
       </div>
     </section>

@@ -1,13 +1,14 @@
 import { STORE_DEPARTMENTS } from '../storefrontDepartments';
 import { getStoreSubcategories } from '../storefrontSubcategories';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { X, ShoppingBag, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus, Share2, Check } from 'lucide-react';
+import { X, ShoppingBag, ShoppingCart, Banknote, Heart, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus, Share2, Check } from 'lucide-react';
 import { Product, Language } from '../types';
 import { TRANSLATIONS } from '../translations';
 import { triggerWhatsAppClick } from '../utils/analytics';
 import { buildWhatsAppUrl } from '../data';
 import ProductImage from './ProductImage';
 import WhatsAppIcon from './WhatsAppIcon';
+import Price, { formatMoney } from './Price';
 import ProductVideoPlayer from './ProductVideoPlayer';
 import { isVideoUrl, productVideosOf } from '../productVideos';
 import ColorSwatches from './variants/ColorSwatches';
@@ -21,7 +22,7 @@ interface ProductDetailModalProps {
   product: Product | null;
   language: Language;
   onClose: () => void;
-  onAddToCart: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
+  onAddToCart: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => boolean | void;
   onInstantCheckout: (product: Product, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
   /** Option ouverte depuis une carte ou un lien partagé. */
   initialVariantId?: string;
@@ -30,6 +31,10 @@ interface ProductDetailModalProps {
   /** Aperçu dans l'administration : ni avis, ni commande, ni plein écran. */
   preview?: boolean;
   onWhatsAppOrder?: (params: any) => void;
+  cartCount?: number;
+  onOpenCart?: () => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: () => void;
   allProducts?: Product[];
   onSelectProduct?: (product: Product) => void;
 }
@@ -41,6 +46,10 @@ export default function ProductDetailModal({
   onAddToCart,
   onInstantCheckout,
   onWhatsAppOrder,
+  cartCount = 0,
+  onOpenCart,
+  isFavorite = false,
+  onToggleFavorite,
   allProducts = [],
   onSelectProduct,
   initialVariantId,
@@ -80,6 +89,21 @@ export default function ProductDetailModal({
   const [openSection, setOpenSection] = useState<string | null>(null);
   const mobileScrollerRef = useRef<HTMLDivElement>(null);
 
+  // Barre d'achat mobile : visible seulement quand les boutons d'achat de la fiche sont hors de l'écran.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [showBar, setShowBar] = useState(false);
+  const [added, setAdded] = useState(false);
+  const addedTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(addedTimer.current), []);
+  const buyable = !preview && !(product.inStock === false || product.stockStatus === 'out_of_stock');
+  useEffect(() => {
+    const root = document.documentElement, el = actionsRef.current;
+    if (!buyable || !el || typeof IntersectionObserver === 'undefined') { setShowBar(false); return; }
+    const io = new IntersectionObserver(([entry]) => { setShowBar(!entry.isIntersecting); root.dataset.buy = entry.isIntersecting ? 'inline' : 'bar'; }, { rootMargin: '-56px 0px 0px 0px' });
+    io.observe(el);
+    return () => { io.disconnect(); delete root.dataset.buy; };
+  }, [buyable, baseProduct.id]);
+
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
 
@@ -116,6 +140,16 @@ export default function ProductDetailModal({
   };
   const chosenSize = () => variant ? sizeLabelOf((product as Product).variantOptions) : selectedSize || undefined;
   const chosenColor = () => variant ? colorLabelOf((product as Product).variantOptions) : selectedColor || undefined;
+  const orderNow = () => {
+    if (!ready() || preview) return;
+    onInstantCheckout(baseProduct, quantity, chosenSize(), chosenColor(), variant?.id);
+    onClose();
+  };
+  const addToCart = () => {
+    if (!ready() || preview) return;
+    if (onAddToCart(baseProduct, quantity, chosenSize(), chosenColor(), variant?.id) === false) return;
+    setAdded(true); window.clearTimeout(addedTimer.current); addedTimer.current = window.setTimeout(() => setAdded(false), 2000);
+  };
   const share = async () => {
     const url = new URL(window.location.origin + '/'); url.searchParams.set('product', baseProduct.id);
     if (variant) url.searchParams.set('variant', variant.id); else if (colorId) url.searchParams.set('color', colorId);
@@ -244,11 +278,6 @@ Merci de confirmer la disponibilité et la livraison.`;
       ar: "• التوصيل 35 درهم للطلبات أقل من 500 درهم، ومجاني ابتداءً من 500 درهم.\n• يتم تأكيد الآجال والتوفر قبل الإرسال.\n• الدفع عند الاستلام بعد تأكيد الطلب.",
       en: "• Delivery costs 35 DH below 500 DH, and is free from 500 DH.\n• Timing and availability confirmed before dispatch.\n• Cash on delivery after order confirmation."
     },
-    codBadgeByLang: {
-      fr: "Paiement à la Livraison Actif",
-      ar: "الدفع عند الاستلام مفعّل",
-      en: "Cash on Delivery Active"
-    },
     specificationsTitle: {
       fr: "Caractéristiques & Fiche Technique",
       ar: "المواصفات التقنية والخصائص",
@@ -262,9 +291,6 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   const productName = product.name[language] || product.name.fr;
   const L = (fr: string, ar: string, en: string) => (language === 'ar' ? ar : language === 'en' ? en : fr);
-  const discountPercent = product.originalPrice && product.originalPrice > product.price
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 0;
   const categoryLabel = STORE_DEPARTMENTS.find(d => d.id === product.category)?.name[language] || product.category.replace(/[_-]+/g, ' ');
   const descriptionText = product.description?.[language] || product.description?.fr || '';
   const longDescription = descriptionText.length > 320;
@@ -357,14 +383,12 @@ Merci de confirmer la disponibilité et la livraison.`;
             {isRtl ? <ChevronRight size={22} strokeWidth={1.6} /> : <ChevronLeft size={22} strokeWidth={1.6} />}
           </button>
           <span className="truncate text-center text-[13px] font-semibold tracking-[.32em] text-[#59483B]">GLOBABOX</span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={L('Fermer', 'إغلاق', 'Close')}
-            className="flex h-11 w-11 items-center justify-center justify-self-end rounded-full text-[#59483B] transition hover:bg-[#F7F3ED]"
-          >
-            <X size={20} strokeWidth={1.6} />
-          </button>
+          {onOpenCart && !preview && (
+            <button type="button" onClick={onOpenCart} aria-label={`${L('Panier', 'السلة', 'Cart')} (${cartCount})`} className="relative flex h-11 w-11 items-center justify-center justify-self-end rounded-full transition hover:bg-[#F7F3ED]">
+              <ShoppingCart size={23} strokeWidth={1.8} className="text-gb-gold-icon" />
+              <span key={cartCount} className="gb-pop absolute end-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gb-green px-1 text-[10px] font-bold text-white">{cartCount}</span>
+            </button>
+          )}
         </div>
 
         {product.isDemo && <div className="mx-4 mt-3 border border-[#B89455] bg-[#f7f2e9] px-4 py-3 text-sm font-semibold text-[#6f5838] sm:mx-6 lg:mx-8">{L('Produit de démonstration uniquement. Prix, tailles et disponibilité indicatifs ; commande désactivée sur cette prévisualisation.', 'هذا منتج تجريبي للمعاينة فقط. الثمن والمقاسات والتوفر افتراضية، والطلب معطل في نسخة التجربة.', 'Preview sample only. Price, sizes and availability are illustrative; checkout is disabled in this preview.')}</div>}
@@ -401,7 +425,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                         onClick={() => goToMobileSlide(idx)}
                         aria-label={`${videoByUrl.has(src) ? L('Vidéo', 'فيديو', 'Video') : L('Photo', 'صورة', 'Photo')} ${idx + 1}`}
                         aria-current={mobileIndex === idx}
-                        className={'h-[3px] transition-all ' + (mobileIndex === idx ? 'w-6 bg-[#59483B]' : 'w-3 bg-[#d9cdbb]')}
+                        className={'h-[3px] transition-all ' + (mobileIndex === idx ? 'w-6 bg-[#866632]' : 'w-3 bg-[#d9cdbb]')}
                       />
                     ))}
                   </div>
@@ -429,20 +453,20 @@ Merci de confirmer la disponibilité et la livraison.`;
               <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-[#7f6334]">
                 {categoryLabel}{product.subcategory ? ` · ${getStoreSubcategories(product.category).find(x => x.id === product.subcategory)?.name[language] || product.subcategory.replace(/[_-]+/g, ' ')}` : ''}
               </p>
-              <h1 className="mt-3 text-[19px] font-medium uppercase leading-snug tracking-[.06em] text-[#59483B] sm:text-[22px]">
-                {productName}
-              </h1>
-
-              <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-[19px] font-semibold text-[#59483B]" aria-live="polite">
-                  {card?.from ? L('Dès ', 'ابتداءً من ', 'From ') : ''}{product.price.toLocaleString('fr-MA')} {t('moroccoCurrency')}
-                </span>
-                {discountPercent > 0 && product.originalPrice && (
-                  <>
-                    <del className="text-[14px] text-[#a99a8b]">{product.originalPrice.toLocaleString('fr-MA')} {t('moroccoCurrency')}</del>
-                    <span className="bg-[#b94735] px-2 py-0.5 text-[11px] font-semibold text-white">-{discountPercent}%</span>
-                  </>
+              <div className="mt-3 flex items-start justify-between gap-3">
+                <h1 className="text-[19px] font-medium uppercase leading-snug tracking-[.06em] text-[#59483B] sm:text-[22px]">
+                  {productName}
+                </h1>
+                {onToggleFavorite && !preview && (
+                  <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite} aria-label={isFavorite ? L('Retirer des favoris', 'إزالة من المفضلة', 'Remove from wishlist') : L('Ajouter aux favoris', 'إضافة إلى المفضلة', 'Add to wishlist')}
+                    className="-mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#f1dbe0] text-gb-rose transition hover:bg-[#fdf3f5]">
+                    <Heart key={String(isFavorite)} size={19} strokeWidth={1.8} fill={isFavorite ? 'currentColor' : 'none'} className={isFavorite ? 'gb-pop' : ''} />
+                  </button>
                 )}
+              </div>
+
+              <div className="mt-4" aria-live="polite">
+                <Price price={product.price} original={product.originalPrice} from={card?.from} language={language} size="lg" showDiscount />
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] uppercase tracking-[.14em]">
@@ -538,7 +562,7 @@ Merci de confirmer la disponibilité et la livraison.`;
                               type="button"
                               onClick={() => setSelectedSize(size)}
                               aria-pressed={active}
-                              className={'min-h-11 border px-2 text-[12px] transition ' + (active ? 'border-[#59483B] bg-[#59483B] font-semibold text-white' : 'border-[#e2d9cc] bg-white text-[#59483B] hover:border-[#59483B]')}
+                              className={'min-h-11 border px-2 text-[12px] transition ' + (active ? 'border-[#59483B] bg-[#866632] font-semibold text-white' : 'border-[#e2d9cc] bg-white text-[#59483B] hover:border-[#59483B]')}
                             >
                               {size}
                             </button>
@@ -551,7 +575,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               ) : null}
 
               {/* Actions */}
-              <div className="mt-7 space-y-3">
+              <div ref={actionsRef} className="mt-7 space-y-3">
                 {isOutOfStock ? (
                   <div className="flex flex-col items-center gap-1.5 border border-[#e2d9cc] bg-[#F7F3ED] px-4 py-5 text-center">
                     <Clock className="h-5 w-5 text-[#7f6334]" />
@@ -575,47 +599,23 @@ Merci de confirmer la disponibilité et la livraison.`;
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!ready() || preview) return;
-                        onInstantCheckout(baseProduct, quantity, chosenSize(), chosenColor(), variant?.id);
-                        onClose();
-                      }}
-                      className="flex min-h-[52px] w-full items-center justify-center gap-2 bg-[#59483B] px-4 text-[12px] font-semibold uppercase tracking-[.2em] text-white transition hover:bg-[#B89455]"
-                    >
-                      {t('btnOrderNow')} · {(product.price * quantity).toLocaleString('fr-MA')} {t('moroccoCurrency')}
+                    <button type="button" onClick={orderNow} className="gb-btn-order min-h-[54px] w-full rounded-xl px-4 text-[15px] font-bold">
+                      {t('btnOrderNow')} · <bdi>{formatMoney(product.price * quantity, language)}</bdi>
                     </button>
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={handleWhatsAppDirectOrder}
-                        className="flex min-h-12 items-center justify-center gap-2 border border-[#59483B] px-3 text-[11px] font-semibold uppercase tracking-[.14em] text-[#59483B] transition hover:border-[#B89455] hover:text-[#B89455]"
-                      >
-                        <WhatsAppIcon className="h-4 w-4 shrink-0" />
-                        <span className="truncate">WhatsApp</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!ready() || preview) return;
-                          onAddToCart(baseProduct, quantity, chosenSize(), chosenColor(), variant?.id);
-                          onClose();
-                        }}
-                        className="flex min-h-12 items-center justify-center gap-2 border border-[#e2d9cc] px-3 text-[11px] font-semibold uppercase tracking-[.14em] text-[#59483B] transition hover:border-[#59483B]"
-                      >
-                        <ShoppingBag className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-                        <span className="truncate">{L('Ajouter', 'أضف للسلة', 'Add to bag')}</span>
-                      </button>
-                    </div>
+                    <button type="button" onClick={addToCart} className={'gb-btn-cart min-h-[50px] w-full rounded-xl px-3 text-[14px] font-bold ' + (added ? 'is-done' : '')}>
+                      {added ? <Check key="ok" size={18} className="gb-pop" /> : <ShoppingBag size={18} strokeWidth={1.8} />}
+                      {added ? L('Ajouté au panier', 'تمت الإضافة إلى السلة', 'Added to your cart') : L('Ajouter au panier', 'أضف إلى السلة', 'Add to cart')}
+                    </button>
+                    <button type="button" onClick={handleWhatsAppDirectOrder} className="gb-btn-wa min-h-12 w-full rounded-xl px-3 text-[13px] font-bold">
+                      <WhatsAppIcon className="h-5 w-5 shrink-0" />{L('Commander sur WhatsApp', 'اطلب عبر واتساب', 'Order on WhatsApp')}
+                    </button>
                   </>
                 )}
 
-                <div className="space-y-2 pt-2 text-[12px] text-[#6b5a4c]">
-                  <p className="flex items-center gap-2"><Truck size={15} strokeWidth={1.6} className="shrink-0 text-[#B89455]" />{getLocalText(localTxt.deliveryTitleByLang)}</p>
-                  <p className="flex items-center gap-2"><ShieldCheck size={15} strokeWidth={1.6} className="shrink-0 text-[#B89455]" />{getLocalText(localTxt.codBadgeByLang)}</p>
-                </div>
-
+                <ul className="space-y-2.5 pt-2 text-[12.5px] leading-5 text-[#59483B]">
+                  <li className="flex items-center gap-3"><span className="gb-chip gb-chip-delivery h-9 w-9"><Truck size={18} strokeWidth={1.8} /></span>{getLocalText(localTxt.deliveryTitleByLang)}</li>
+                  <li className="flex items-center gap-3"><span className="gb-chip gb-chip-cod h-9 w-9"><Banknote size={18} strokeWidth={1.8} /></span>{L('Paiement en espèces à la livraison', 'الدفع نقداً عند الاستلام', 'Cash on delivery')}</li>
+                </ul>
               </div>
 
               {/* Details on demand, like the big fashion houses */}
@@ -642,10 +642,10 @@ Merci de confirmer la disponibilité et la livraison.`;
                 </Accordion>
                 <Accordion id="guarantees" title={t('productSafetyTab')}>
                   <ul className="space-y-2">
-                    <li className="flex gap-2"><ShieldCheck size={15} className="mt-1 shrink-0 text-[#B89455]" /><span><strong className="font-semibold text-[#59483B]">{t('trust_cod_title')}</strong> — {t('trust_cod_desc')}</span></li>
-                    <li className="flex gap-2"><Compass size={15} className="mt-1 shrink-0 text-[#B89455]" /><span><strong className="font-semibold text-[#59483B]">{t('trust_morocco_delivery_title')}</strong> — {t('trust_morocco_delivery_desc')}</span></li>
-                    <li className="flex gap-2"><Truck size={15} className="mt-1 shrink-0 text-[#B89455]" /><span><strong className="font-semibold text-[#59483B]">{t('trust_free_delivery_title')}</strong> — {t('trust_free_delivery_desc')}</span></li>
-                    <li className="flex gap-2"><MessageSquare size={15} className="mt-1 shrink-0 text-[#B89455]" /><span><strong className="font-semibold text-[#59483B]">{t('trust_whatsapp_title')}</strong> — {t('trust_whatsapp_desc')}</span></li>
+                    <li className="flex gap-2"><Banknote size={15} className="mt-1 shrink-0 text-gb-green" /><span><strong className="font-semibold text-[#59483B]">{t('trust_cod_title')}</strong> — {t('trust_cod_desc')}</span></li>
+                    <li className="flex gap-2"><Compass size={15} className="mt-1 shrink-0 text-gb-blue" /><span><strong className="font-semibold text-[#59483B]">{t('trust_morocco_delivery_title')}</strong> — {t('trust_morocco_delivery_desc')}</span></li>
+                    <li className="flex gap-2"><Truck size={15} className="mt-1 shrink-0 text-gb-blue" /><span><strong className="font-semibold text-[#59483B]">{t('trust_free_delivery_title')}</strong> — {t('trust_free_delivery_desc')}</span></li>
+                    <li className="flex gap-2"><MessageSquare size={15} className="mt-1 shrink-0 text-gb-violet" /><span><strong className="font-semibold text-[#59483B]">{t('trust_whatsapp_title')}</strong> — {t('trust_whatsapp_desc')}</span></li>
                   </ul>
                 </Accordion>
               </div>
@@ -670,22 +670,22 @@ Merci de confirmer la disponibilité et la livraison.`;
           if (!candidates.length) return null;
           return (
             <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14" aria-label={language === 'ar' ? 'منتجات مشابهة' : language === 'en' ? 'You may also like' : 'Produits similaires'}>
-              <div className="mb-5 flex items-end justify-between gap-3 border-t border-slate-200 pt-7">
+              <div className="mb-5 flex items-end justify-between gap-3 border-t border-[#ebe2d5] pt-7">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#7f6334]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
                   <h3 className="mt-1 text-[18px] font-medium uppercase tracking-[.08em] text-[#59483B] sm:text-[20px]">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
                 </div>
-                <span className="text-xs font-semibold text-slate-400">{candidates.length}</span>
+                <span className="text-xs font-semibold text-[#7d6c5e]">{candidates.length}</span>
               </div>
               <div className="no-scrollbar flex w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4 sm:gap-4">
                 {candidates.map(relatedProduct => (
                   <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group w-[47%] min-w-[47%] snap-start overflow-hidden border border-[#efe8de] bg-white text-start transition hover:-translate-y-0.5 hover:border-[#B89455]/50 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455] sm:w-[31%] sm:min-w-[31%] lg:w-[16%] lg:min-w-[16%]">
-                    <div className="aspect-square overflow-hidden bg-slate-100">
+                    <div className="aspect-square overflow-hidden bg-[#FBF8F3]">
                       <ProductImage src={relatedProduct.image} fallbackSrc={relatedProduct.fallbackImage} alt={relatedProduct.name[language] || relatedProduct.name.fr} loading="lazy" language={language} className="h-full w-full object-contain bg-white transition duration-300 group-hover:scale-[1.03]" containerClassName="h-full w-full" />
                     </div>
                     <div className="p-2.5 sm:p-3">
-                      <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-slate-800">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
-                      <p className="mt-2 text-sm font-black text-[#59483B]">{relatedProduct.price} DH</p>
+                      <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-[#59483B]">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
+                      <Price price={relatedProduct.price} original={relatedProduct.originalPrice} language={language} size="sm" className="mt-2" />
                     </div>
                   </button>
                 ))}
@@ -694,6 +694,18 @@ Merci de confirmer la disponibilité et la livraison.`;
           );
         })()}
       </div>
+      {showBar && buyable && (
+        <div className="gb-buybar fixed inset-x-0 bottom-0 z-40 flex items-center gap-2.5 border-t border-[#ebe2d5] bg-white px-3 pt-3 shadow-[0_-8px_24px_rgba(89,72,59,.10)] lg:hidden">
+          <div className="min-w-0 shrink leading-tight">
+            <Price price={product.price} from={card?.from} language={language} size="sm" className="text-base" />
+            <p className="max-w-[92px] truncate text-[11px] text-[#6b5a4c]">{[chosenColor(), chosenSize()].filter(Boolean).join(' · ') || productName}</p>
+          </div>
+          <button type="button" onClick={addToCart} aria-label={L('Ajouter au panier', 'أضف إلى السلة', 'Add to cart')} className={'gb-btn-cart h-[50px] w-[50px] shrink-0 rounded-xl ' + (added ? 'is-done' : '')}>
+            {added ? <Check size={20} className="gb-pop" /> : <ShoppingBag size={20} strokeWidth={1.8} />}
+          </button>
+          <button type="button" onClick={orderNow} className="gb-btn-order min-h-[50px] min-w-0 flex-1 rounded-xl px-3 text-[14px] font-bold">{t('btnOrderNow')}</button>
+        </div>
+      )}
       {guideOpen && guide && <SizeGuideModal guide={guide} language={language} onClose={() => setGuideOpen(false)} />}
       {zoomOpen && (
         <div
@@ -779,17 +791,17 @@ function ProductReviews({ productId, product, language }: { productId: string; p
     <section id="product-reviews" className="mt-8 border-t border-[#e9e1d6] bg-white pt-6" aria-label={language === 'ar' ? 'آراء العملاء' : language === 'en' ? 'Customer reviews' : 'Avis clients'}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#6b5a4c]">
             {language === 'ar' ? 'آراء العملاء' : language === 'en' ? 'Customer reviews' : 'Avis clients'}
           </p>
           <div className="mt-1 flex items-center gap-2">
             <span className="text-lg font-black text-[#59483B]">{count ? avg.toFixed(1) : '—'}</span>
-            <div className="flex items-center gap-0.5" aria-label={count ? `Rating ${avg.toFixed(1)} out of 5` : (language === 'ar' ? 'لا توجد تقييمات بعد' : language === 'en' ? 'No reviews yet' : 'Aucun avis pour le moment')}>
+            <div role="img" className="flex items-center gap-0.5" aria-label={count ? `Rating ${avg.toFixed(1)} out of 5` : (language === 'ar' ? 'لا توجد تقييمات بعد' : language === 'en' ? 'No reviews yet' : 'Aucun avis pour le moment')}>
               {[1,2,3,4,5].map(star => (
                 <Star key={star} size={14} className={star <= Math.round(avg) ? 'fill-[#B89455] text-[#B89455]' : 'text-slate-300'} />
               ))}
             </div>
-            <span className="text-[11px] font-semibold text-slate-500">({count})</span>
+            <span className="text-[11px] font-semibold text-[#6b5a4c]">({count})</span>
           </div>
         </div>
         <button type="button" onClick={() => setShowForm(v => !v)} className="rounded-full bg-[#f5f5f4] px-3 py-1.5 text-[10px] font-bold text-[#59483B] hover:bg-[#e8dfd1]">
@@ -798,9 +810,9 @@ function ProductReviews({ productId, product, language }: { productId: string; p
       </div>
 
       {showForm && (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-3">
+        <div className="mt-3 rounded-xl border border-[#ebe2d5] bg-[#FBF8F3] p-3 space-y-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">{language === 'ar' ? 'النجوم' : language === 'en' ? 'Stars' : 'Étoiles'}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#6b5a4c] mb-1">{language === 'ar' ? 'النجوم' : language === 'en' ? 'Stars' : 'Étoiles'}</p>
             <div className="flex items-center gap-1">
               {[1,2,3,4,5].map(star => (
                 <button key={star} type="button" onClick={() => setRating(star)} aria-label={`${star} out of 5`} className="p-1">
@@ -809,15 +821,15 @@ function ProductReviews({ productId, product, language }: { productId: string; p
               ))}
             </div>
           </div>
-          <input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder={language === 'ar' ? 'الاسم (اختياري)' : language === 'en' ? 'Name (optional)' : 'Nom (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#B89455]/20" />
-          <textarea value={comment} onChange={e => setComment(e.target.value)} maxLength={1000} rows={3} placeholder={language === 'ar' ? 'اكتب رأيك في المنتوج...' : language === 'en' ? 'Write your review...' : 'Écrivez votre avis...'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#B89455]/20" />
+          <input value={name} onChange={e => setName(e.target.value)} maxLength={80} placeholder={language === 'ar' ? 'الاسم (اختياري)' : language === 'en' ? 'Name (optional)' : 'Nom (optionnel)'} className="w-full rounded-lg border border-[#ebe2d5] bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#B89455]/20" />
+          <textarea value={comment} onChange={e => setComment(e.target.value)} maxLength={1000} rows={3} placeholder={language === 'ar' ? 'اكتب رأيك في المنتوج...' : language === 'en' ? 'Write your review...' : 'Écrivez votre avis...'} className="w-full rounded-lg border border-[#ebe2d5] bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#B89455]/20" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input value={orderReference} onChange={e => setOrderReference(e.target.value)} maxLength={50} placeholder={language === 'ar' ? 'مرجع الطلب للتأكيد (اختياري)' : language === 'en' ? 'Order reference for verification (optional)' : 'Référence de commande (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none" />
-            <input value={phone} onChange={e => setPhone(e.target.value)} maxLength={20} inputMode="tel" placeholder={language === 'ar' ? 'الهاتف للتأكيد (اختياري)' : language === 'en' ? 'Phone for verification (optional)' : 'Téléphone pour vérification (optionnel)'} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none" />
+            <input value={orderReference} onChange={e => setOrderReference(e.target.value)} maxLength={50} placeholder={language === 'ar' ? 'مرجع الطلب للتأكيد (اختياري)' : language === 'en' ? 'Order reference for verification (optional)' : 'Référence de commande (optionnel)'} className="w-full rounded-lg border border-[#ebe2d5] bg-white px-3 py-2 text-xs outline-none" />
+            <input value={phone} onChange={e => setPhone(e.target.value)} maxLength={20} inputMode="tel" placeholder={language === 'ar' ? 'الهاتف للتأكيد (اختياري)' : language === 'en' ? 'Phone for verification (optional)' : 'Téléphone pour vérification (optionnel)'} className="w-full rounded-lg border border-[#ebe2d5] bg-white px-3 py-2 text-xs outline-none" />
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-[#6b5a4c]">{language === 'ar' ? 'شارة «شراء مؤكد» كتعطى ملي الطلبية موصولة.' : language === 'en' ? '“Verified purchase” requires a delivered order.' : '« Achat vérifié » : commande livrée requise.'}</span>
-            <button type="button" disabled={saving} onClick={submitReview} className="rounded-lg bg-[#59483B] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
+            <button type="button" disabled={saving} onClick={submitReview} className="rounded-lg bg-[#866632] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60">
               {saving ? (language === 'ar' ? 'جاري الإرسال...' : language === 'en' ? 'Sending...' : 'Envoi...') : (language === 'ar' ? 'إرسال التقييم' : language === 'en' ? 'Submit review' : 'Envoyer l’avis')}
             </button>
           </div>
@@ -827,20 +839,20 @@ function ProductReviews({ productId, product, language }: { productId: string; p
       {message && <p role="status" className="mt-3 rounded-lg bg-[#F7F3ED] px-3 py-2 text-xs text-[#59483B]">{message}</p>}
       <div className="mt-3 space-y-2">
         {reviews.length ? reviews.slice(0, 5).map(review => (
-          <div key={review.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3">
+          <div key={review.id} className="rounded-xl border border-[#ebe2d5] bg-[#FBF8F3] px-3 py-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-800">{review.name || (language === 'ar' ? 'زبون' : 'Customer')}</span>
+                <span className="text-xs font-bold text-[#59483B]">{review.name || (language === 'ar' ? 'زبون' : 'Customer')}</span>
                 {review.verified && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[9px] font-bold text-[#59483B]">{language === 'ar' ? 'مشتري مؤكد' : language === 'en' ? 'Verified purchase' : 'Achat vérifié'}</span>}
               </div>
               <div className="flex gap-0.5">
                 {[1,2,3,4,5].map(star => <Star key={star} size={12} className={star <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} />)}
               </div>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{review.comment}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#6b5a4c]">{review.comment}</p>
           </div>
         )) : (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-xs leading-relaxed text-slate-500">
+          <div className="rounded-xl border border-dashed border-[#ebe2d5] bg-[#FBF8F3] px-3 py-3 text-xs leading-relaxed text-[#6b5a4c]">
             {language === 'ar' ? 'لا توجد تقييمات بعد. كن أول من يقيّم هذا المنتج.' : language === 'en' ? 'No reviews yet. Be the first to review this product.' : 'Aucun avis pour le moment. Soyez le premier à évaluer ce produit.'}
           </div>
         )}

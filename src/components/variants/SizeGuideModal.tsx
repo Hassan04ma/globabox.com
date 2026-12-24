@@ -7,7 +7,7 @@ type Lang = 'fr' | 'ar' | 'en';
 export default function SizeGuideModal({ guide, language, onClose }: { guide: SizeGuide; language: Lang; onClose: () => void }) {
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onClose]);
   const t = { fr: ['Guide des tailles', 'Correspondances propres à cette marque.', 'Fermer'], ar: ['دليل المقاسات', 'هذه المقاسات خاصة بهذه الماركة فقط.', 'إغلاق'], en: ['Size guide', 'Conversions specific to this brand.', 'Close'] }[language];
-  return <div className="fixed inset-0 z-[110] flex items-end justify-center bg-[#2b221b]/60 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t[0]} onClick={onClose} dir={language === 'ar' ? 'rtl' : 'ltr'}>
+  return <div className="fixed inset-0 z-[110] flex items-end justify-center bg-[#59483B]/45 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t[0]} onClick={onClose} dir={language === 'ar' ? 'rtl' : 'ltr'}>
     <div className="max-h-[85vh] w-full max-w-xl overflow-auto bg-white p-5 sm:p-7" onClick={e => e.stopPropagation()}>
       <div className="flex items-start justify-between gap-4">
         <div><h3 className="text-[15px] font-semibold uppercase tracking-[.12em] text-[#59483B]">{t[0]}</h3>
