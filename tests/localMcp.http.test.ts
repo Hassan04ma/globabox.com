@@ -202,7 +202,12 @@ let link = '';
   assert.match(await (await approveAt(link)).text(), /Accord enregistré/); assert.equal((await ok('preview_product', { product_id: id })).approved_by_owner, true);
   // Toute modification après l'accord l'annule.
   await ok('update_product', { product_id: id, price: 289 }); await no('publish_product', { product_id: id }, 'owner_approval_required');
-  await approveAt(link); assert.equal((await ok('publish_product', { product_id: id })).result, 'published');
+  // Un enregistrement refusé ne fait pas perdre l'accord du propriétaire (SKU pris entre-temps par un autre produit).
+  await approveAt(link); const clash = (await ok('get_product', { product_id: id })).variants[0].sku;
+  sql(`INSERT INTO products (id, category, name_fr, price_mad, image_url, active, data_json) VALUES ('conflit', 'sacs', 'Conflit', 1, '', 0, json_object('id','conflit','name',json_object('fr','Conflit'),'sku','${clash}'))`);
+  await no('publish_product', { product_id: id }, 'duplicate_sku'); assert.equal(await find(id), undefined);
+  sql("DELETE FROM products WHERE id = 'conflit'"); assert.equal((await ok('preview_product', { product_id: id })).approved_by_owner, true, 'approval kept after a failed save');
+  assert.equal((await ok('publish_product', { product_id: id })).result, 'published');
   const live = await find(id); assert.ok(live); assert.equal(live.price > 0, true); assert.ok(!JSON.stringify(live).includes('purchasePrice'));
   assert.equal((await ok('publish_product', { product_id: id })).result, 'already_published');
   assert.equal((await f('/api/mcp/preview/' + 'a'.repeat(64))).status, 404);

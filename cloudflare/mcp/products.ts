@@ -358,9 +358,14 @@ export async function publish(ctx: Ctx, id: string): Promise<'published' | 'alre
   if (blocking.length) throw new ToolError('publish_blocked', 'La fiche est incomplète. Rien n’a été publié.', { problems: blocking });
   const version = await versionOf(s.payload);
   // L'accord est consommé en une seule opération : il ne peut servir qu'une fois, pour cette version exacte.
-  const ok = await ctx.env.DB.prepare('DELETE FROM mcp_approvals WHERE product_id = ? AND version = ? AND expires_at > ? RETURNING product_id').bind(id, version, Date.now()).first();
+  const ok = await ctx.env.DB.prepare('DELETE FROM mcp_approvals WHERE product_id = ? AND version = ? AND expires_at > ? RETURNING approved_by, expires_at').bind(id, version, Date.now()).first<{ approved_by: string; expires_at: number }>();
   if (!ok) throw new ToolError('owner_approval_required', 'Le propriétaire doit d’abord donner son accord sur globabox.com. Envoyez-lui le lien ci-dessous, attendez qu’il confirme, puis rappelez publish_product.', { approval_url: (await newPreview(ctx, id)).url });
-  await write(ctx, 'PUT', id, { ...s.payload, isActive: true, visibilityChanged: true });
+  try { await write(ctx, 'PUT', id, { ...s.payload, isActive: true, visibilityChanged: true }); }
+  catch (e) {
+    // Rien n'a été publié : l'accord, toujours lié à cette version exacte et à son échéance, est rendu.
+    if (e instanceof ToolError) await ctx.env.DB.prepare('INSERT INTO mcp_approvals (product_id, version, approved_by, expires_at) VALUES (?,?,?,?) ON CONFLICT(product_id) DO NOTHING').bind(id, version, ok.approved_by, ok.expires_at).run();
+    throw e;
+  }
   await dropRevision(ctx, id).run();
   return 'published';
 }
