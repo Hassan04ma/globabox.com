@@ -8,6 +8,7 @@ import { challenge, verifyAccess, type Access } from './oauth';
 import { check } from './schema';
 import { chatgptPrincipal, INSTRUCTIONS, logCall, toolList, TOOLS } from './tools';
 import type { Ctx } from './products';
+import { ensureVariantSchema } from '../variants';
 
 export const MODERN = '2026-07-28', LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const SUPPORTED = [MODERN, ...LEGACY], META = 'io.modelcontextprotocol/';
@@ -31,6 +32,7 @@ async function callTool(ctx: Ctx, access: Access, params: any) {
   const errors: string[] = [], args = check(tool.inputSchema, params.arguments ?? {}, '', errors);
   if (errors.length) { await logCall(ctx, tool, args, 'invalid_arguments'); return answer({ error: 'invalid_arguments', message: 'Certains champs sont invalides. Corrigez-les puis recommencez.', details: errors }, true); }
   try {
+    await ensureVariantSchema(ctx.env.DB);
     const out = await tool.run(ctx, args);
     await logCall(ctx, tool, args, String(out.result || 'ok'), String(out.product_id || ''));
     return answer(out);

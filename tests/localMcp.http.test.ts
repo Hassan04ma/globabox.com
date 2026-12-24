@@ -125,6 +125,8 @@ for (const p of ['/api/orders', '/api/admin/customers', '/api/admin/crm/customer
 
 section('Catégories, couleurs, tailles');
 {
+  // Tout premier appel sur une base sans les tables de variantes.
+  assert.equal((await ok('search_products', { query: 'atl' })).total, 0);
   const c = await ok('list_categories'); assert.ok(c.categories.some((x: any) => x.id === 'chaussures')); assert.ok(c.categories.find((x: any) => x.id === 'women').subcategories.length);
   assert.ok((await ok('list_attributes', { kind: 'colors', query: 'noir' })).items.some((x: any) => x.id === 'noir'));
   assert.ok((await ok('list_attributes', { kind: 'colors', query: 'أسود' })).total > 0);
