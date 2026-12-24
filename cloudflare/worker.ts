@@ -7,7 +7,10 @@ import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/tracking
 import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Principal } from './staff';
 import { handleShipping, publicShipment } from './erp/shipping';
 import { handleFinance } from './erp/finance';
-import { handleInventory } from './erp/inventory';
+import { checkoutLines, handleInventory, holdStatements, isShortage, releaseHold, reserveAgain, syncLines } from './erp/inventory';
+import { adminVariantPayload, COMPUTED_FIELDS, planVariantSave, withPublicVariants, withVariantSummary } from './variants';
+import { handleLibrary } from './library';
+import { merchantFeed } from './merchantFeed';
 import { handleCrm } from './erp/crm';
 import { handleReports } from './erp/reports';
 import { handleOrderWorkflow, filterOrdersFor, canSeeOrder, checkStatusChange, logOrderEvent } from './orderWorkflow';
@@ -19,17 +22,20 @@ import { synthesize } from './assistant/tts';
 interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string; MEDIA_BUCKET?: R2Bucket }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const MAX_JSON_BYTES = 64 * 1024;
-const readBody = async (request: Request) => {
+/** A product with hundreds of variants and one gallery per colour is larger than any other JSON request. */
+const MAX_PRODUCT_JSON_BYTES = 1024 * 1024;
+const isProductWrite = (path: string) => /^\/api\/products(\/[a-zA-Z0-9_-]+)?$/.test(path) || path.startsWith('/api/admin/library/');
+const readBody = async (request: Request, max = MAX_JSON_BYTES) => {
   try {
-    if (Number(request.headers.get('content-length') || 0) > MAX_JSON_BYTES) return null;
+    if (Number(request.headers.get('content-length') || 0) > max) return null;
     const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_JSON_BYTES) return null;
+    if (new TextEncoder().encode(raw).byteLength > max) return null;
     return JSON.parse(raw) as any;
   } catch { return null; }
 };
 const publicProduct = (p: any) => p && p.isActive !== false;
 /** Internal sourcing and cost data never leave the admin API. */
-const INTERNAL_PRODUCT_FIELDS = ['supplier','sourceUrl','purchasePrice','needsSupplierVerification','imageRightsConfirmed','readyToPublish','adminDeletedAt','internalNotes','visibilityChanged'];
+const INTERNAL_PRODUCT_FIELDS = ['supplier','sourceUrl','purchasePrice','needsSupplierVerification','imageRightsConfirmed','readyToPublish','adminDeletedAt','internalNotes','visibilityChanged','priceMissing'];
 const publicProductView = (p: any) => { const out = {...p}; for (const k of INTERNAL_PRODUCT_FIELDS) delete out[k]; return out; };
 const withoutCosts = (p: any) => { const { purchasePrice: _c, ...rest } = p || {}; return rest; };
 // AMEEX /Delivery/Cities returns {type:"success",cities:{"63":{id:63,name:"Agadir"},...}}.
@@ -151,8 +157,12 @@ async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<
     paymentMethod:'Cash on delivery', source:diagnostic ? 'admin-checkout-diagnostic' : 'website',
     syncStatus:'synced', ...(diagnostic ? {diagnostic:true} : {})
   };
-  const written = await db.prepare('INSERT INTO orders (id,status,total_mad,data_json) VALUES (?,?,?,?)')
-    .bind(id,'pending',record.total,JSON.stringify(record)).run();
+  // Stock is reserved in the same atomic batch: if one line is short, neither the order nor any reservation is written.
+  const lines = diagnostic ? [] : await checkoutLines(db, record.items);
+  const insert = db.prepare('INSERT INTO orders (id,status,total_mad,data_json) VALUES (?,?,?,?)')
+    .bind(id,'pending',record.total,JSON.stringify(record));
+  const written = lines.length ? (await db.batch([...holdStatements(db, id, lines), insert])).at(-1)! : await insert.run();
+  if (lines.length) await syncLines(db, lines).catch(e => console.error('[GLOBABOX] storefront stock sync failed', e));
   if (!written.success || written.meta?.changes !== 1)
     throw new Error('D1 did not confirm checkout write');
   const row = await db.prepare('SELECT data_json FROM orders WHERE id=?')
@@ -177,7 +187,7 @@ async function sitemapResponse(env: Env, origin: string): Promise<Response> {
       for (const r of rows.results) {
         let p: any; try { p = JSON.parse(r.data_json); } catch { continue; }
         if (!p?.id || p.adminDeletedAt || p.isActive === false || p.isDemo || !isPublicStoreCategory(p.category)) continue;
-        const image = typeof p.image === 'string' && /^https:\/\//.test(p.image) ? p.image : undefined;
+        const image = typeof p.image === 'string' && /^(https:\/\/|\/api\/)/.test(p.image) ? (p.image.startsWith('/') ? site + p.image : p.image) : undefined;
         urls.push({loc: `${site}/?product=${encodeURIComponent(p.id)}`, lastmod: String(r.updated_at || '').slice(0,10) || today, priority: '0.7', image});
       }
     }
@@ -260,7 +270,7 @@ export default {
     if (reviewPhotoPath && method === 'POST' && Number(request.headers.get('content-length') || 0) > MAX_PHOTO_BYTES)
       return json({error:'Image too large'},413);
     if (['POST','PUT','PATCH'].includes(method) && path !== '/api/admin/media' && !reviewPhotoPath && path !== '/api/assistant/transcribe' && path !== '/api/admin/videos' &&
-        Number(request.headers.get('content-length') || 0) > MAX_JSON_BYTES)
+        Number(request.headers.get('content-length') || 0) > (isProductWrite(path) ? MAX_PRODUCT_JSON_BYTES : MAX_JSON_BYTES))
       return json({error:'Request body too large'},413);
     if (path === '/api/launch-readiness' && method === 'GET') {
       // Safe public preflight: no tokens, credentials, order data or table contents.
@@ -319,7 +329,7 @@ export default {
         if (!row || !Array.isArray(row.body)) return json({error:'Image not found'},404);
         return new Response(Uint8Array.from(row.body), {
           headers: {'Content-Type':row.content_type,'X-Content-Type-Options':'nosniff',
-            'Cache-Control':'public, max-age=86400'}
+            'Cache-Control':'public, max-age=31536000, immutable'}
         });
       }
       // ---- Product videos: files in R2, metadata in the product record (D1) ----
@@ -635,7 +645,25 @@ export default {
           .bind(id,JSON.stringify(category),category.isActive?1:0).run();
         return saved.success ? json({success:true,category}) : json({error:'Mise à jour non confirmée'},503);
       }
-      if (path === '/api/products' && method === 'GET') return json((await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')).map(publicProductView));
+      if (path === '/api/products' && method === 'GET') {
+        // Always revalidated (price, stock), but an unchanged catalogue answers 304 without a body.
+        const body = JSON.stringify((await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'))).map(publicProductView));
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
+        const etag = 'W/"' + Array.from(digest.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('') + '"';
+        const headers = { ETag: etag, 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/json' };
+        return request.headers.get('if-none-match') === etag ? new Response(null, { status: 304, headers }) : new Response(body, { headers });
+      }
+      if (path === '/api/feeds/google-merchant.xml' && method === 'GET')
+        return merchantFeed((await withPublicVariants(env.DB, await listProducts(env.DB, false, false))).filter((p: any) => !p.isDemo && isPublicStoreCategory(p.category)), url.origin);
+      {
+        const res = await handleLibrary(request, env as any, url, () => readBody(request, MAX_PRODUCT_JSON_BYTES));
+        if (res) return res;
+      }
+      const variantsMatch = path.match(/^\/api\/admin\/products\/([a-zA-Z0-9_-]+)\/variants$/);
+      if (variantsMatch && method === 'GET') {
+        const g = await guard('products.view'); if (!g.ok) return g.response;
+        return json(await adminVariantPayload(env.DB, variantsMatch[1], g.principal.permissions.has('product_costs.view')));
+      }
       // GLOBA AI shopping assistant: reads the same live, published catalog as GET /api/products.
       if (path === '/api/assistant/status' && method === 'GET') return json(await assistantStatus(env));
       // GLOBA's spoken voice (server TTS; the provider key never leaves the Worker).
@@ -651,7 +679,7 @@ export default {
           .filter(c => c.isActive && !HIDDEN_LEGACY_CATEGORIES.has(c.id));
         const visible = (id: string) => isPublicStoreCategory(id) || liveCategories.some(c => c.id === id);
         const result = await assistantResponse(await readBody(request), env, {
-          products: async () => (await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'))
+          products: async () => (await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')))
             .filter((p: any) => p && p.isActive !== false && p.isActive !== 'FALSE' && visible(String(p.category || ''))),
           categories: async () => liveCategories.map(c => ({ id: c.id, name: c.name })),
         });
@@ -661,7 +689,7 @@ export default {
         const g = await guard('products.view'); if (!g.ok) return g.response;
         // The authenticated admin catalogue must include unpublished drafts.
         // Never mix bundled demo products into the real merchant inventory.
-        const list = await listProducts(env.DB, true, false);
+        const list = await withVariantSummary(env.DB, await listProducts(env.DB, true, false));
         // Purchase prices are hidden from staff without the product_costs.view permission.
         return json(g.principal.permissions.has('product_costs.view') ? list : list.map(withoutCosts));
       }
@@ -721,10 +749,12 @@ export default {
         if (env.STORE_ACCEPTING_ORDERS !== 'true')
           return json({error:'La boutique n’accepte pas encore de commandes. Veuillez revenir bientôt.'},503);
         const requestBody = await readBody(request);
-        const catalog = await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true');
+        const catalog = await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'));
         const quote = quoteOrder(requestBody, catalog);
-        if ('error' in quote) return json({ error: quote.error }, quote.status);
-        const record = await persistValidatedOrder(env.DB,quote);
+        if ('error' in quote) { const { ok: _ok, status, ...detail } = quote; return json(detail, status); }
+        let record: Awaited<ReturnType<typeof persistValidatedOrder>>;
+        try { record = await persistValidatedOrder(env.DB,quote); }
+        catch (e) { if (isShortage(e)) return json({ error: 'Not enough stock for this option.', code: 'insufficient_stock' }, 409); throw e; }
         return json({ success: true, order: record }, 201);
       }
       const orderMatch = path.match(/^\/api\/orders\/([^/]+)$/);
@@ -757,6 +787,7 @@ export default {
           ).bind(JSON.stringify(hiddenOrder), resolvedId).run();
           if (!write.success || write.meta?.changes !== 1)
             return json({error:'D1 did not confirm order archive'},503);
+          await releaseHold(env.DB, resolvedId, principal!.username);
           await audit(env.DB, request, principal!, 'order.archived', 'order', oldOrder.reference || resolvedId);
           return json({success:true, archived:true, orderId:resolvedId});
         }
@@ -772,6 +803,9 @@ export default {
           if (!statusCheck.ok) return json({error:(statusCheck as any).error},400);
         }
         const status=update.status===undefined ? oldOrder.status : update.status;
+        // Re-opening a cancelled or returned order takes its units back from stock first; refused when they were sold meanwhile.
+        if (status!==oldOrder.status && ['cancelled','returned','refused'].includes(oldOrder.status) && !['cancelled','returned','refused'].includes(status) &&
+            !await reserveAgain(env.DB, resolvedId, principal!.username)) return json({error:'insufficient_stock'},409);
         const nextShipping={...oldOrder.shipping};
         if(update.shipping!==undefined){
           if(!update.shipping || typeof update.shipping!=='object' || Array.isArray(update.shipping))
@@ -867,7 +901,7 @@ export default {
       const productMatch = path.match(/^\/api\/products\/([^/]+)$/);
       if ((path === '/api/products' && method === 'POST') || (productMatch && ['PUT','DELETE'].includes(method))) {
         { const g = await guard(...(method === 'POST' ? ['products.create'] : method === 'DELETE' ? ['products.delete'] : ['products.edit'])); if (!g.ok) return g.response; }
-        const payload = method === 'DELETE' ? null : await readBody(request);
+        const payload = method === 'DELETE' ? null : await readBody(request, MAX_PRODUCT_JSON_BYTES);
         const id = productMatch?.[1] || (typeof payload?.id === 'string' ? payload.id.trim() : '');
         if (!id || id.length > 100 || !/^[a-zA-Z0-9_-]+$/.test(id)) return json({error:'Invalid product ID'},400);
         if (method === 'DELETE') {
@@ -890,7 +924,9 @@ export default {
           return json({success:true,product:withoutCosts(hidden)});
         }
         const p = payload;
-        if (!p || typeof p.name?.fr !== 'string' || !Number.isFinite(p.price) || p.price <= 0) return json({error:'Invalid product'},400);
+        // A draft may be saved before its price is known (never invented); it cannot be published until a price exists.
+        const priceMissing = p?.priceMissing === true && !(p.price > 0);
+        if (!p || typeof p.name?.fr !== 'string' || !p.name.fr.trim() || (!priceMissing && (!Number.isFinite(p.price) || p.price <= 0))) return json({error:'Invalid product'},400);
         if (method === 'POST') {
           const already = await env.DB.prepare('SELECT data_json FROM products WHERE id=?').bind(id).first<{data_json:string}>();
           if (already && !JSON.parse(already.data_json)?.adminDeletedAt) return json({error:'Product ID already exists'},409);
@@ -920,7 +956,9 @@ export default {
             return json({error:'Publish blocked: verify stock, supplier, image rights and six distinct product photos.'},422);
           }
         }
-        const { adminDeletedAt: _ignored, ...cleanPayload } = p;
+        const { adminDeletedAt: _ignored, variantConfig: variantInput, ...cleanPayload } = p;
+        for (const k of COMPUTED_FIELDS) delete cleanPayload[k];
+        delete cleanPayload.variantMode; delete cleanPayload.priceMissing;
         // Only validated video metadata is stored; the files stay in R2 or at their HTTPS source.
         const videos = sanitizeProductVideos(p.videos, url.host);
         const row: any = { ...cleanPayload, id, isActive: active };
@@ -936,13 +974,31 @@ export default {
           if (storedBefore?.purchasePrice !== undefined) row.purchasePrice = storedBefore.purchasePrice;
         }
         if (videos.length) row.videos = videos; else delete row.videos;
-        await env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
-          .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,p.price,p.image || '',row.isActive ? 1 : 0,JSON.stringify(row)).run();
+        if (priceMissing) { row.price = 0; row.priceMissing = true; }
+        // Variants: validated here, then written in the same atomic batch as the product.
+        // Older clients that do not send variantConfig leave the stored variants untouched.
+        if (storedBefore?.variantMode) row.variantMode = storedBefore.variantMode;
+        const input = variantInput && typeof variantInput === 'object' ? variantInput
+          : active && previous?.active !== 1 && row.variantMode === 'variants' ? await adminVariantPayload(env.DB, id, true).then(d => ({ config: d.config, variants: d.variants.map((v: any) => ({ ...v, stockBefore: v.stock })) })) : null;
+        const plan = input ? await planVariantSave(env.DB, row, active, input, principal!, url.host) : null;
+        if (plan && !plan.ok) return json((plan as any).body, (plan as any).status);
+        if (plan?.ok) Object.assign(row, plan.patch);
+        else if (row.variantMode === 'variants' && storedBefore) for (const k of ['image','images','additionalImages','colors','sizes']) row[k] = storedBefore[k];
+        if (active && row.price <= 0 && row.variantMode !== 'variants') return json({error:'publish_blocked',problems:[{code:'missing_price'}]},422);
+        const saveProduct = env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
+          .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,row.price > 0 ? row.price : 0.01,row.image || '',row.isActive ? 1 : 0,JSON.stringify(row));
+        if (plan?.ok) {
+          try { await env.DB.batch([saveProduct, ...plan.statements]); }
+          catch (e) { if (/UNIQUE constraint failed/i.test(String((e as any)?.message))) return json({error:'duplicate_sku'},409); throw e; }
+          await audit(env.DB, request, principal!, 'product.variants_saved', 'product', id, undefined, plan.summary);
+        } else await saveProduct.run();
         // Uploaded videos removed or replaced in this edit are deleted from R2 (after the product is saved).
         if (previous && env.MEDIA_BUCKET) {
           const before = sanitizeProductVideos(JSON.parse(previous.data_json)?.videos, url.host).map(v => uploadedVideoKey(v.url)).filter(Boolean) as string[];
           const kept = new Set(videos.map(v => uploadedVideoKey(v.url)).filter(Boolean));
-          const removed = before.filter(k => !kept.has(k)).map(k => 'products/videos/' + k);
+          // A video moved into a colour gallery or a variant is still in use.
+          const inVariants = input ? JSON.stringify(input) : row.variantMode ? JSON.stringify(await adminVariantPayload(env.DB, id, false)) : '';
+          const removed = before.filter(k => !kept.has(k) && !inVariants.includes(k)).map(k => 'products/videos/' + k);
           if (removed.length) {
             try {
               await env.MEDIA_BUCKET.delete(removed);

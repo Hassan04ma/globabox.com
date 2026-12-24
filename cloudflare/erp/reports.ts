@@ -74,6 +74,11 @@ export async function reportOverview(db: D1Database, from: string, to: string, p
     .map(g => { const [id, name] = g.key.split('\u0001'); return { ...g, key: id, name }; });
   const byCategory = group(orders, o => [...new Map((o.items || []).map((i: any) => [cats.get(i.productId) || '—', 0])).keys()].map(c => [c as string, (o.items || []).filter((i: any) => (cats.get(i.productId) || '—') === c).reduce((s: number, i: any) => s + (Number(i.quantity) || 0), 0),
     (o.items || []).filter((i: any) => (cats.get(i.productId) || '—') === c).reduce((s: number, i: any) => s + lineVal(i), 0)] as [string, number, number]));
+  // Variant statistics come from the snapshot stored on each order line, so later product edits never change them.
+  const lines = (pick: (i: any) => string | undefined) => group(orders, o => (o.items || []).flatMap((i: any) => { const k = pick(i); return k ? [[k, Number(i.quantity) || 0, lineVal(i)] as [string, number, number]] : []; }));
+  const byVariant = lines(i => i.sku ? `${i.sku}\u0001${i.productName || i.productId} — ${[i.selectedColor, i.selectedSize, ...(i.options || []).filter((x: any) => !['couleur', 'taille', 'pointure'].includes(x.attr)).map((x: any) => x.value?.fr)].filter(Boolean).join(' / ')}` : undefined)
+    .map(g => { const [sku, name] = g.key.split('\u0001'); return { ...g, key: sku, name }; });
+  const byColor = lines(i => i.selectedColor), bySize = lines(i => i.selectedSize);
   const byCity = group(orders, o => [[city(o), 1, Number(o.total) || 0]]);
   // Daily series and timing heatmap
   const daily = new Map<string, { day: string; orders: number; delivered: number; revenue: number }>();
@@ -115,7 +120,7 @@ export async function reportOverview(db: D1Database, from: string, to: string, p
   const carrierRows = [...carriers.values()].map(({ daysSum, daysN, ...g }) => ({ ...g, deliveryRate: pct(g.delivered, g.delivered + g.returned), avgDays: daysN ? Math.round((daysSum / daysN) * 10) / 10 : null }));
   const cancelReasons: Record<string, number> = {};
   for (const o of orders) if (o.status === 'cancelled') cancelReasons[o.cancelReason || 'other'] = (cancelReasons[o.cancelReason || 'other'] || 0) + 1;
-  return { range: { from, to, prevFrom, prevTo }, kpis: kpis(orders), previous: kpis(prev), daily: [...daily.values()], heat, byProduct: byProduct.slice(0, 50), byCategory, byCity: byCity.slice(0, 50), agents, carriers: carrierRows, cancelReasons };
+  return { range: { from, to, prevFrom, prevTo }, kpis: kpis(orders), previous: kpis(prev), daily: [...daily.values()], heat, byProduct: byProduct.slice(0, 50), byCategory, byVariant: byVariant.slice(0, 100), byColor: byColor.slice(0, 50), bySize: bySize.slice(0, 50), byCity: byCity.slice(0, 50), agents, carriers: carrierRows, cancelReasons };
 }
 
 export async function handleReports(request: Request, env: StaffEnv, url: URL): Promise<Response | null> {
@@ -135,6 +140,9 @@ export async function handleReports(request: Request, env: StaffEnv, url: URL): 
     const row = (x: any) => [x.orders, x.units, x.delivered, x.returned, x.revenue, x.deliveryRate ?? ''];
     if (type === 'cities') return csvResponse(`globabox-villes-${r.from}-${r.to}.csv`, [['Ville', ...head], ...d.byCity.map(x => [x.key, ...row(x)])]);
     if (type === 'categories') return csvResponse(`globabox-categories-${r.from}-${r.to}.csv`, [['Catégorie', ...head], ...d.byCategory.map(x => [x.key, ...row(x)])]);
+    if (type === 'variants') return csvResponse(`globabox-variantes-${r.from}-${r.to}.csv`, [['Variante', 'SKU', ...head], ...d.byVariant.map((x: any) => [x.name, x.key, ...row(x)])]);
+    if (type === 'colors') return csvResponse(`globabox-couleurs-${r.from}-${r.to}.csv`, [['Couleur', ...head], ...d.byColor.map(x => [x.key, ...row(x)])]);
+    if (type === 'sizes') return csvResponse(`globabox-tailles-${r.from}-${r.to}.csv`, [['Taille', ...head], ...d.bySize.map(x => [x.key, ...row(x)])]);
     if (type === 'daily') return csvResponse(`globabox-journalier-${r.from}-${r.to}.csv`, [['Jour', 'Commandes', 'Livrées', 'CA livré MAD'], ...d.daily.map(x => [x.day, x.orders, x.delivered, x.revenue])]);
     return csvResponse(`globabox-produits-${r.from}-${r.to}.csv`, [['Produit', 'Réf.', ...head], ...d.byProduct.map((x: any) => [x.name, x.key, ...row(x)])]);
   }

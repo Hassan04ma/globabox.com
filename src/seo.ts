@@ -3,6 +3,8 @@
  * Everything comes from the real catalogue: no invented ratings, stock, prices or delivery promises.
  */
 import type { Language, Product } from './types';
+import { COLOR_ATTR, SIZE_ATTRS } from './variants/types';
+import { mediaFor, valueOf, variantById, variantsOf } from './variants/model';
 
 const SITE = 'https://globabox.com';
 const DEFAULT_IMAGE = SITE + '/campaign/globabox-hero-v3.jpg';
@@ -68,7 +70,7 @@ const absolute = (url: string | undefined) => {
 
 export interface PageMeta { title: string; description: string; canonical: string; image: string; type: 'website' | 'product'; jsonLd: object | null }
 
-export function buildPageMeta(opts: { language: Language; product?: Product | null; category?: string; categoryName?: string }): PageMeta {
+export function buildPageMeta(opts: { language: Language; product?: Product | null; variantId?: string; category?: string; categoryName?: string }): PageMeta {
   const { language: lang, product, category } = opts;
   if (product) {
     const name = product.name?.[lang] || product.name?.fr || '';
@@ -90,13 +92,27 @@ export function buildPageMeta(opts: { language: Language; product?: Product | nu
       },
     };
     if (product.barcode && /^\d{8,14}$/.test(product.barcode)) jsonLd.gtin = product.barcode;
+    // Product sold in variants: one ProductGroup, one Product (own SKU, price, photo, shareable URL) per variant.
+    const pv = variantsOf(product);
+    if (pv) {
+      const attrs = pv.axes.map(a => a.attr === COLOR_ATTR ? 'https://schema.org/color' : SIZE_ATTRS.includes(a.attr) ? 'https://schema.org/size' : '').filter(Boolean);
+      const { offers, sku: _s, gtin: _g, ...group } = jsonLd as Record<string, any>;
+      for (const k of Object.keys(jsonLd)) delete jsonLd[k];
+      Object.assign(jsonLd, group, { '@type': 'ProductGroup', productGroupID: product.id, url: canonical, ...(attrs.length ? { variesBy: attrs } : {}),
+        hasVariant: pv.items.map(v => {
+          const imgs = mediaFor(pv, v.options[COLOR_ATTR], v).images.map(i => absolute(i.url)), color = valueOf(pv, COLOR_ATTR, v.options[COLOR_ATTR])?.label.fr, sizeAttr = SIZE_ATTRS.find(a => v.options[a]);
+          const size = sizeAttr && valueOf(pv, sizeAttr, v.options[sizeAttr])?.label.fr;
+          return { '@type': 'Product', sku: v.sku, name: [product.name?.fr || name, color, size].filter(Boolean).join(' - '), ...(imgs.length ? { image: imgs.slice(0, 6) } : {}), ...(color ? { color } : {}), ...(size ? { size } : {}), ...(v.barcode ? { gtin: v.barcode } : {}),
+            offers: { ...offers, url: `${canonical}&variant=${encodeURIComponent(v.id)}`, price: v.price.toFixed(2), availability: `https://schema.org/${!v.available ? 'OutOfStock' : v.low ? 'LimitedAvailability' : 'InStock'}` } };
+        }) });
+    }
     // Ratings only when real, verified reviews exist.
     if (Number(product.reviewsCount) > 0 && Number(product.rating) > 0)
       jsonLd.aggregateRating = { '@type': 'AggregateRating', ratingValue: Number(product.rating).toFixed(1), reviewCount: Number(product.reviewsCount) };
     return {
       title: clip(product.seoTitle || `${name} | ${SUFFIX[lang]}`, 70),
       description: clip(product.seoDescription || (desc ? `${clip(desc, 120)} ${tail}` : tail), 160),
-      canonical, image: absolute(images[0]), type: 'product', jsonLd,
+      canonical, image: absolute((pv && opts.variantId && mediaFor(pv, variantById(pv, opts.variantId)?.options[COLOR_ATTR]).images[0]?.url) || images[0]), type: 'product', jsonLd,
     };
   }
   if (category) {

@@ -15,6 +15,7 @@
 import { audit, requirePermission, type StaffEnv } from '../staff';
 import { clean, csvResponse, isoDate, json, money, newId, once, parseCsv, readJson } from './common';
 import { ensureShippingSchema } from './shipping';
+import { ensureVariantSchema } from '../variants';
 import { loadOrderJson, onOrderStatus, saveOrderJson } from './hooks';
 
 export const EXPENSE_CATEGORIES = ['advertising', 'packaging', 'salaries', 'rent', 'software', 'shipping_other', 'fees', 'stock_purchase', 'other'] as const;
@@ -38,15 +39,23 @@ onOrderStatus('finance.cost_snapshot', async (db, orderId, _from, to) => {
   if (!CONFIRMED_PLUS.has(to)) return;
   const order = await loadOrderJson(db, orderId);
   if (!order?.items?.length || order.items.every((i: any) => typeof i.unitCost === 'number')) return;
-  const costs = await productCosts(db, order.items.map((i: any) => i.productId));
+  const costs = await productCosts(db, order.items);
   let changed = false;
-  for (const it of order.items) if (typeof it.unitCost !== 'number' && typeof costs.get(it.productId) === 'number') { it.unitCost = costs.get(it.productId); changed = true; }
+  for (const it of order.items) { const c = costOf(costs, it); if (typeof it.unitCost !== 'number' && typeof c === 'number') { it.unitCost = c; changed = true; } }
   if (changed) await saveOrderJson(db, orderId, order);
 });
 
-async function productCosts(db: D1Database, ids: string[]) {
+/** Purchase cost of an order line: the variant's own cost, otherwise the product's. */
+const costOf = (costs: Map<string, number>, it: any) => costs.get(it.variantId) ?? costs.get(it.productId);
+async function productCosts(db: D1Database, items: any[]) {
   const out = new Map<string, number>();
-  const unique = [...new Set(ids.filter(Boolean))];
+  const variants = [...new Set(items.map(i => i.variantId).filter(Boolean))] as string[];
+  if (variants.length) {
+    await ensureVariantSchema(db);
+    const rows = await db.prepare('SELECT id, cost FROM product_variants WHERE cost IS NOT NULL AND id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(variants)).all<{ id: string; cost: number }>();
+    for (const r of rows.results) out.set(r.id, r.cost);
+  }
+  const unique = [...new Set(items.map(i => i.productId).filter(Boolean))] as string[];
   for (let i = 0; i < unique.length; i += 50) {
     const chunk = unique.slice(i, i + 50);
     const rows = await db.prepare(`SELECT id, json_extract(data_json,'$.purchasePrice') AS cost FROM products WHERE id IN (${chunk.map(() => '?').join(',')})`).bind(...chunk).all<{ id: string; cost: number | null }>();
@@ -73,7 +82,7 @@ async function ordersInRange(db: D1Database, from: string, to: string) {
 export async function financeSummary(db: D1Database, from: string, to: string) {
   await ensureFinanceSchema(db); await ensureShippingSchema(db);
   const orders = await ordersInRange(db, from, to);
-  const costs = await productCosts(db, orders.flatMap(o => (o.items || []).map((i: any) => i.productId)));
+  const costs = await productCosts(db, orders.flatMap(o => o.items || []));
   const ids = orders.map(o => o.id);
   const shipments = new Map<string, any>();
   for (let i = 0; i < ids.length; i += 50) {
@@ -120,7 +129,7 @@ export async function financeSummary(db: D1Database, from: string, to: string) {
     if (o.status !== 'delivered') continue;
     t.delivered++; t.deliveredRevenue += total; d.delivered += total;
     for (const it of o.items || []) {
-      const q = Number(it.quantity) || 0, unit = typeof it.unitCost === 'number' ? it.unitCost : costs.get(it.productId);
+      const q = Number(it.quantity) || 0, unit = typeof it.unitCost === 'number' ? it.unitCost : costOf(costs, it);
       const p = products.get(it.productId) || { name: typeof it.name === 'string' ? it.name : (it.name?.fr || it.productId), quantity: 0, revenue: 0, cost: 0 }; products.set(it.productId, p);
       p.quantity += q; p.revenue += (Number(it.price) || 0) * q;
       if (typeof unit === 'number') { t.cogs += unit * q; p.cost += unit * q; } else t.itemsWithoutCost += q;
@@ -203,9 +212,9 @@ export async function handleFinance(request: Request, env: StaffEnv, url: URL): 
     await audit(db, request, g.principal, 'finance.exported', 'finance', String(type), undefined, { from, to });
     if (type === 'orders') {
       const orders = await ordersInRange(db, from, to);
-      const costs = await productCosts(db, orders.flatMap(o => (o.items || []).map((i: any) => i.productId)));
+      const costs = await productCosts(db, orders.flatMap(o => o.items || []));
       return csvResponse(`globabox-commandes-${from}-${to}.csv`, [['Référence', 'Date', 'Statut', 'Ville', 'Articles', 'Total MAD', 'Coût marchandises MAD', 'Coût manquant'],
-        ...orders.map(o => { let c = 0, miss = 0; for (const it of o.items || []) { const u = typeof it.unitCost === 'number' ? it.unitCost : costs.get(it.productId); if (typeof u === 'number') c += u * it.quantity; else miss += it.quantity; }
+        ...orders.map(o => { let c = 0, miss = 0; for (const it of o.items || []) { const u = typeof it.unitCost === 'number' ? it.unitCost : costOf(costs, it); if (typeof u === 'number') c += u * it.quantity; else miss += it.quantity; }
           return [o.reference, String(o.createdAt || o.date || '').slice(0, 10), o.status, o.city, (o.items || []).reduce((a: number, i: any) => a + (Number(i.quantity) || 0), 0), o.total, r2(c), miss]; })]);
     }
     if (type === 'expenses') {
