@@ -1,3 +1,4 @@
+import { itemDetails } from '../../variants/model';
 import { useState } from 'react';
 import { ArrowLeft, Download, MessageCircle, Phone, Search, ShieldAlert } from 'lucide-react';
 import { STATUS_LABELS } from '../../orderStatuses';
@@ -76,7 +77,7 @@ function Detail({ lang, me, phone, back }: { lang: Lang; me: Me; phone: string; 
     <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
       <Table minWidth={560} head={[L(lang, 'Commande', 'الطلبية', 'Order'), L(lang, 'Articles', 'المنتجات', 'Items'), 'Total', L(lang, 'Statut', 'الحالة', 'Status')]}>
         {data.orders.map((o: any) => <tr key={o.id}><Td className="font-mono">{o.reference}<p className="text-[11px] text-slate-500">{fmtDate(o.createdAt, lang)}</p></Td>
-          <Td>{o.items.map((i: any, n: number) => <p key={n}>{i.quantity}× {i.name}{i.size ? ` · ${i.size}` : ''}{i.color ? ` · ${i.color}` : ''}</p>)}</Td><Td>{mad(o.total, lang)}</Td>
+          <Td>{o.items.map((i: any, n: number) => <p key={n}>{i.quantity}× {i.name}{itemDetails({ options: i.options, selectedColor: i.color, selectedSize: i.size, sku: i.sku }, lang)}</p>)}</Td><Td>{mad(o.total, lang)}</Td>
           <Td><Badge tone={o.status === 'delivered' ? 'ok' : ['returned', 'refused', 'cancelled'].includes(o.status) ? 'bad' : 'gold'}>{(STATUS_LABELS as any)[o.status]?.[lang] || o.status}</Badge></Td></tr>)}
       </Table>
       <div className="space-y-3">

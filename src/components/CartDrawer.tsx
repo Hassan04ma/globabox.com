@@ -5,14 +5,15 @@ import { TRANSLATIONS } from '../translations';
 import { MOROCCAN_CITIES, WHATSAPP_LINK } from '../data';
 import { triggerInitiateCheckout } from '../utils/analytics';
 import WhatsAppIcon from './WhatsAppIcon';
+import { lineKey, lineOptions, maxQtyOf } from '../variants/cart';
 
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   language: Language;
   cart: CartItem[];
-  onRemoveFromCart: (productId: string, selectedSize?: string, selectedColor?: string) => void;
-  onUpdateQuantity: (productId: string, quantity: number, selectedSize?: string, selectedColor?: string) => void;
+  onRemoveFromCart: (productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
+  onUpdateQuantity: (productId: string, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
   onClearCart: () => void;
   onOrderSuccess: (orderData: { reference: string; form: CheckoutForm; items: CartItem[]; subtotal?: number; shippingCost?: number; total: number; freeShipping?: boolean }) => void;
   onWhatsAppOrder?: (params: any) => void;
@@ -281,7 +282,7 @@ export default function CartDrawer({
                 </div>
                 <div className="divide-y divide-slate-100">
                   {cart.map((item) => (
-                    <article key={[item.product.id,item.selectedSize,item.selectedColor].join('-')}
+                    <article key={lineKey(item)}
                       className="flex gap-3 py-4 first:pt-0 last:pb-0 sm:gap-4">
                       <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-[#F7F3ED] sm:h-[92px] sm:w-[92px]">
                         {!item.product.image || failedImages[item.product.image] ? (
@@ -296,21 +297,20 @@ export default function CartDrawer({
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-[13px] font-bold leading-5 text-[#59483B]">{item.product.name[language]||item.product.name.fr}</p>
                         <p className="mt-1 text-[11px] font-medium text-slate-500">{copy.unitPrice}: {money(item.product.price)}</p>
-                        {(item.selectedSize||item.selectedColor)&&<p className="mt-1 text-[11px] text-slate-500">
-                          {[item.selectedSize,item.selectedColor].filter(Boolean).join(' · ')}
-                        </p>}
+                        {lineOptions(item,language)&&<p className="mt-1 text-[11px] text-slate-500">{lineOptions(item,language)}</p>}
+                        {item.product.inStock===false&&item.variantId&&<p role="alert" className="mt-1 text-[11px] font-bold text-red-700">{language==='ar'?'هذا الاختيار نفد: احذفه لإتمام الطلب.':language==='en'?'Sold out: remove it to complete your order.':'Option épuisée : retirez-la pour commander.'}</p>}
                         <p className="mt-2 text-sm font-black text-[#59483B]">{money(item.product.price * item.quantity)}</p>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                           <div className="inline-flex h-9 items-center overflow-hidden rounded-xl border border-slate-200 bg-white" role="group" aria-label={copy.quantity}>
                             <button type="button" disabled={item.quantity<=1} aria-label={copy.quantity+' -'}
-                              onClick={()=>onUpdateQuantity(item.product.id,Math.max(1,item.quantity-1),item.selectedSize,item.selectedColor)}
+                              onClick={()=>onUpdateQuantity(item.product.id,Math.max(1,item.quantity-1),item.selectedSize,item.selectedColor,item.variantId)}
                               className="flex h-9 w-9 items-center justify-center text-[#59483B] hover:bg-[#f5f5f4] disabled:opacity-30"><Minus size={15}/></button>
                             <span className="min-w-8 px-1 text-center text-xs font-black text-[#59483B]" aria-live="polite">{item.quantity}</span>
-                            <button type="button" disabled={item.quantity>=99} aria-label={copy.quantity+' +'}
-                              onClick={()=>onUpdateQuantity(item.product.id,Math.min(99,item.quantity+1),item.selectedSize,item.selectedColor)}
+                            <button type="button" disabled={item.quantity>=maxQtyOf(item)} aria-label={copy.quantity+' +'}
+                              onClick={()=>onUpdateQuantity(item.product.id,Math.min(maxQtyOf(item),item.quantity+1),item.selectedSize,item.selectedColor,item.variantId)}
                               className="flex h-9 w-9 items-center justify-center text-[#59483B] hover:bg-[#f5f5f4] disabled:opacity-30"><Plus size={15}/></button>
                           </div>
-                          <button type="button" onClick={()=>onRemoveFromCart(item.product.id,item.selectedSize,item.selectedColor)} aria-label={copy.remove} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
+                          <button type="button" onClick={()=>onRemoveFromCart(item.product.id,item.selectedSize,item.selectedColor,item.variantId)} aria-label={copy.remove} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
                             <Trash2 size={15}/><span>{copy.remove}</span>
                           </button>
                         </div>

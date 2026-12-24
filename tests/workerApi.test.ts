@@ -28,12 +28,13 @@ const db = {
         return null;
       },
       async all() {
-        if (sql.includes('FROM category_overrides')) return { results: [] };
+        if (sql.includes('FROM category_overrides') || sql.includes('FROM inventory_items')) return { results: [] };
         if (sql.includes('FROM products')) return { results: savedProducts.map(product => ({id:product.id,active:product.isActive===true?1:0,data_json:JSON.stringify(product)})) };
         if (sql.includes('FROM orders')) return { results: savedOrders.filter(order => !order.adminDeletedAt).map(order => ({data_json: JSON.stringify(order)})) };
         throw new Error('Unexpected all(): ' + sql);
       },
       async run() {
+        if (/^CREATE (TABLE|INDEX|UNIQUE INDEX) IF NOT EXISTS (?!store_settings|category_overrides)/.test(sql)) return {success:true,meta:{changes:0}};
         if(sql.startsWith('CREATE TABLE IF NOT EXISTS store_settings'))return {success:true,meta:{changes:0}};
         if(sql.startsWith('INSERT INTO store_settings')){savedTrackingConfig=String(params[0]);return {success:true,meta:{changes:1}};}
         if (sql.startsWith('CREATE TABLE IF NOT EXISTS category_overrides')) return {success:true,meta:{changes:0}};
@@ -71,7 +72,8 @@ const db = {
       }
     });
     return { ...execute(), bind: (...params: unknown[]) => execute(...params) };
-  }
+  },
+  async batch(statements: any[]) { const out = []; for (const s of statements) out.push(await s.run()); return out; }
 } as any;
 const env = {
   ADMIN_RATE_LIMITER: {limit: async () => ({success:true})},
@@ -208,7 +210,8 @@ const failedWritesDb={
       first:async()=>null
     }),
     all:async()=>({results:[]}),first:async()=>null
-  })
+  }),
+  batch:async()=>[]
 };
 const unverified=await worker.fetch(new Request('https://preview.example.test/api/orders',{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(makePayload())

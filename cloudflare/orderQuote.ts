@@ -2,6 +2,9 @@
  * First-party, server-side COD quote. Values supplied by a browser are never
  * authoritative for price, availability, item names, or delivery fees.
  */
+import { COLOR_ATTR, type OrderOption } from '../src/variants/types';
+import { colorLabelOf, mediaFor, optionList, resolveByLabels, sizeLabelOf, variantById, variantsOf } from '../src/variants/model';
+
 export interface CatalogProduct {
   id: string;
   name: { fr: string; ar?: string; en?: string };
@@ -10,6 +13,9 @@ export interface CatalogProduct {
   isActive?: boolean | string;
   inStock?: boolean;
   stockStatus?: string;
+  /** 'variants' : le produit parent n'est jamais commandable sans variante. */
+  variantMode?: string;
+  sku?: string;
 }
 
 export interface PricedOrder {
@@ -26,6 +32,10 @@ export interface PricedOrder {
     quantity: number;
     selectedSize?: string;
     selectedColor?: string;
+    /** Copie figée au moment de la commande : une modification ultérieure du produit ne la change jamais. */
+    variantId?: string;
+    sku?: string;
+    options?: OrderOption[];
   }>;
   subtotal: number;
   shippingCost: number;
@@ -36,7 +46,7 @@ export interface PricedOrder {
 
 export type QuoteResult =
   | { ok: true; order: PricedOrder }
-  | { ok: false; status: 400 | 409; error: string };
+  | { ok: false; status: 400 | 409; error: string; code?: string; productId?: string; variantId?: string; available?: number };
 
 const text = (value: unknown, max: number) =>
   typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
@@ -66,6 +76,7 @@ export function quoteOrder(data: unknown, catalog: readonly CatalogProduct[]): Q
   const catalogById = new Map(catalog.map(product => [product.id, product]));
   const items: PricedOrder['items'] = [];
   let subtotalCents = 0;
+  const perVariant = new Map<string, number>();
   for (const item of request.items as unknown[]) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       return { ok: false, status: 400, error: 'Invalid cart item' };
@@ -82,21 +93,39 @@ export function quoteOrder(data: unknown, catalog: readonly CatalogProduct[]): Q
         !Number.isFinite(product.price) || product.price <= 0 || product.price > 50000) {
       return { ok: false, status: 409, error: 'Product unavailable or price changed. Refresh your cart.' };
     }
-    const unitCents = Math.round(product.price * 100);
+    // Variante : identifiant exact, ou couleur + taille pour un panier créé avant les variantes. Prix et stock relus côté serveur.
+    const pv = variantsOf(product);
+    const variant = pv ? (raw.variantId ? variantById(pv, text(raw.variantId, 60)) : resolveByLabels(pv, text(raw.selectedColor, 60), text(raw.selectedSize, 60))) : undefined;
+    if ((product.variantMode === 'variants' || raw.variantId) && !variant)
+      return { ok: false, status: 409, error: 'Please choose an available option.', code: 'variant_unavailable', productId: id };
+    if (variant) {
+      const wanted = (perVariant.get(variant.id) || 0) + quantity;
+      perVariant.set(variant.id, wanted);
+      if (!variant.available || wanted > variant.maxQty)
+        return { ok: false, status: 409, error: 'Not enough stock for this option.', code: 'insufficient_stock', productId: id, variantId: variant.id, available: variant.maxQty };
+    }
+    const unitPrice = variant ? variant.price : product.price;
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > 50000) return { ok: false, status: 409, error: 'Product unavailable or price changed. Refresh your cart.' };
+    const unitCents = Math.round(unitPrice * 100);
     subtotalCents += unitCents * quantity;
     if (!Number.isSafeInteger(subtotalCents) || subtotalCents > 10_000_000) {
       return { ok: false, status: 400, error: 'Order exceeds allowed value' };
     }
-    const selectedSize = text(raw.selectedSize, 60);
-    const selectedColor = text(raw.selectedColor, 60);
+    const options = variant ? optionList(pv!, variant.options) : undefined;
+    const selectedSize = options ? sizeLabelOf(options) : text(raw.selectedSize, 60);
+    const selectedColor = options ? colorLabelOf(options) : text(raw.selectedColor, 60);
+    const photo = variant ? mediaFor(pv!, variant.options[COLOR_ATTR], variant).images[0]?.url || '' : product.image;
+    const sku = variant?.sku || (typeof product.sku === 'string' ? product.sku.slice(0, 60) : '');
     items.push({
       productId: product.id,
       productName: product.name.fr,
-      image: product.image,
+      image: photo,
       price: money(unitCents),
       quantity,
       ...(selectedSize ? { selectedSize } : {}),
-      ...(selectedColor ? { selectedColor } : {})
+      ...(selectedColor ? { selectedColor } : {}),
+      ...(variant ? { variantId: variant.id, options } : {}),
+      ...(sku ? { sku } : {})
     });
   }
   const subtotal = money(subtotalCents);

@@ -1,3 +1,4 @@
+import { itemDetails } from '../variants/model';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, Check, ChevronDown, History, Loader2, MapPin, MessageSquareText, Phone, RefreshCw, UserCheck, X } from 'lucide-react';
 import WhatsAppIcon from './WhatsAppIcon';
@@ -95,7 +96,7 @@ export default function AdminConfirmationWorkspace({ language, me }: { language:
             {o.duplicates?.length > 0 && <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900"><AlertTriangle size={14} />{t.duplicate} <span dir="ltr">{o.duplicates.join(', ')}</span></p>}
             <div className="mt-3 rounded-xl bg-[#fbf8f3] p-3 text-xs text-[#59483B]">
               <p className="mb-1 font-bold">{t.items}</p>
-              <ul className="space-y-0.5">{(o.items || []).map((it: any, i: number) => <li key={i}>{it.quantity} × {it.productName || it.name || it.productId}{[it.selectedSize, it.selectedColor].filter(Boolean).length ? ` (${[it.selectedSize, it.selectedColor].filter(Boolean).join(' · ')})` : ''} — {Number(it.price) * Number(it.quantity)} DH</li>)}</ul>
+              <ul className="space-y-0.5">{(o.items || []).map((it: any, i: number) => <li key={i}>{it.quantity} × {it.productName || it.name || it.productId}{itemDetails(it, language)} — {Number(it.price) * Number(it.quantity)} DH</li>)}</ul>
               <p className="mt-1 font-bold">{t.total} : {Number(o.total || 0).toFixed(2)} DH</p>
             </div>
             {isOpen && <OrderActions t={t} language={language} order={o} mine={mine} me={me} staff={staff} canAssign={can('orders.assign')} run={run} />}

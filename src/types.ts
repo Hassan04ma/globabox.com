@@ -1,4 +1,5 @@
 import { Product, Category } from './data';
+import type { OrderOption } from './variants/types';
 
 export type { Product, Category };
 
@@ -9,6 +10,8 @@ export interface CartItem {
   quantity: number;
   selectedSize?: string;
   selectedColor?: string;
+  /** Variante exacte ; `product` porte alors son prix, sa photo et son SKU. */
+  variantId?: string;
 }
 
 export interface Review {
@@ -44,6 +47,10 @@ export interface Order {
     image: string;
     selectedSize?: string;
     selectedColor?: string;
+    /** Copie figée au moment de la commande : une modification du produit ne la change jamais. */
+    variantId?: string;
+    options?: OrderOption[];
+    sku?: string;
   }[];
   total: number;
   subtotal?: number;

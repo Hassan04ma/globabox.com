@@ -185,3 +185,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   .globa-figure, .globa-hand, .globa-ring, .globa-dots i, .globa-sparkles i { animation: none !important; }
 }
+
+/* Changement de couleur : apparition douce de la nouvelle galerie. */
+@keyframes gb-fade-in { from { opacity: .25; } to { opacity: 1; } }
+.gb-fade { animation: gb-fade-in .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .gb-fade { animation: none; } }

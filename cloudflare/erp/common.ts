@@ -22,10 +22,10 @@ export const csvResponse = (name: string, rows: Array<Array<unknown>>) => new Re
   headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' },
 });
 
-/** Runs CREATE TABLE / INDEX statements once per isolate. */
+/** Runs CREATE TABLE / INDEX statements once per isolate, in a single D1 round trip. */
 export function once(statements: string[]) {
   let ready: Promise<void> | null = null;
-  return (db: D1Database) => ready ??= (async () => { for (const s of statements) await db.prepare(s).run(); })().catch(e => { ready = null; throw e; });
+  return (db: D1Database) => ready ??= (async () => { await db.batch(statements.map(s => db.prepare(s))); })().catch(e => { ready = null; throw e; });
 }
 
 /** Parses a semicolon/comma CSV (first line = headers) into objects with lower-case keys. */

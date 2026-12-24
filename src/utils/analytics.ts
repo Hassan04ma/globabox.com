@@ -150,13 +150,16 @@ export function triggerPageView(path:string){
   if(path.startsWith('/admin'))return;
   send('PageView',{page_path:path,page_title:typeof document!=='undefined'?document.title:''});
 }
-export function triggerViewContent(product:{id:string;name:string;price:number;category?:string}){
-  send('ViewContent',{content_ids:[product.id],content_name:product.name,content_category:product.category||'',content_type:'product',currency:'MAD',value:product.price,
-    items:[{item_id:product.id,item_name:product.name,item_category:product.category,price:product.price,quantity:1}]});
+/** Variante : son identifiant est celui du flux Merchant/Meta ; item_group_id relie toutes les options au produit parent. */
+type TrackedProduct={id:string;name:string;price:number;category?:string;variantId?:string;variantLabel?:string};
+const itemOf=(p:TrackedProduct,quantity:number)=>({item_id:p.variantId||p.id,item_name:p.name,item_category:p.category,price:p.price,quantity,...(p.variantId?{item_group_id:p.id,item_variant:p.variantLabel}:{})});
+export function triggerViewContent(product:TrackedProduct&{group?:boolean}){
+  send('ViewContent',{content_ids:[product.variantId||product.id],content_name:product.name,content_category:product.category||'',content_type:product.group&&!product.variantId?'product_group':'product',currency:'MAD',value:product.price,
+    items:[itemOf(product,1)]});
 }
-export function triggerAddToCart(product:{id:string;name:string;price:number;category?:string},quantity=1){
-  send('AddToCart',{content_ids:[product.id],content_name:product.name,content_category:product.category||'',content_type:'product',currency:'MAD',value:product.price*quantity,quantity,
-    items:[{item_id:product.id,item_name:product.name,price:product.price,quantity}]});
+export function triggerAddToCart(product:TrackedProduct,quantity=1){
+  send('AddToCart',{content_ids:[product.variantId||product.id],content_name:product.name,content_category:product.category||'',content_type:'product',currency:'MAD',value:product.price*quantity,quantity,
+    items:[itemOf(product,quantity)]});
 }
 /** Sends an event once per browser session for the same key (re-opening the cart or a re-render never duplicates it). */
 function once(key:string):boolean{
@@ -168,7 +171,7 @@ function once(key:string):boolean{
   return true;
 }
 /** Cart lines may be CartItem ({product, quantity}) or flat items ({id, name, price, quantity}). */
-const flatItems=(items:any[])=>items.map(x=>x&&x.product?{id:x.product.id,name:x.product.name?.fr||x.product.name||'',price:Number(x.product.price)||0,quantity:Number(x.quantity)||1}:x);
+const flatItems=(items:any[])=>items.map(x=>x&&x.product?{id:x.variantId||x.product.id,name:x.product.name?.fr||x.product.name||'',price:Number(x.product.price)||0,quantity:Number(x.quantity)||1}:x);
 export function triggerInitiateCheckout(rawItems:any[],totalPrice:number){
   const cartItems=flatItems(rawItems).filter(x=>x&&x.id);
   if(!cartItems.length)return;

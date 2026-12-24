@@ -2,12 +2,14 @@ import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 're
 import { Loader2 } from 'lucide-react';
 import type { Lang, Me } from './kit';
 
+const AttributesWorkspace = lazy(() => import('./AttributesWorkspace'));
 const ShippingWorkspace = lazy(() => import('./ShippingWorkspace'));
 const FinanceWorkspace = lazy(() => import('./FinanceWorkspace'));
 const InventoryWorkspace = lazy(() => import('./InventoryWorkspace'));
 const CrmWorkspace = lazy(() => import('./CrmWorkspace'));
 const ReportsWorkspace = lazy(() => import('./ReportsWorkspace'));
 const SECTIONS: Record<string, LazyExoticComponent<ComponentType<{ language: Lang; me: Me }>>> = {
+  attributes: AttributesWorkspace,
   shipping: ShippingWorkspace,
   finance: FinanceWorkspace,
   inventory: InventoryWorkspace,

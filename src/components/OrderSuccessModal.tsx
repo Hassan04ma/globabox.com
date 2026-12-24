@@ -1,3 +1,4 @@
+import { lineOptions, whatsappLine } from '../variants/cart';
 import { CheckCircle, X, ShieldAlert, MessageSquare, Compass, Info, ShoppingBag } from 'lucide-react';
 import { CartItem, Language, CheckoutForm } from '../types';
 import { TRANSLATIONS } from '../translations';
@@ -74,17 +75,7 @@ export default function OrderSuccessModal({
 
   // Build WhatsApp pre-filled confirmation text blocks
   const handleWhatsAppConfirm = () => {
-    const productBlocks = items.map((it, idx) => {
-      let name = it.product.name[language] || it.product.name['fr'];
-      if (it.selectedSize || it.selectedColor) {
-        const parts = [];
-        if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-        if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-        name += ` (${parts.join(', ')})`;
-      }
-      const productTotal = it.product.price * it.quantity;
-      return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
-    }).join('\n\n');
+    const productBlocks = items.map((it, idx) => whatsappLine(it, idx, language)).join('\n\n');
 
     const deliveryStr = isFreeDelivery ? 'Livraison gratuite' : `${finalShippingCost} DH`;
 
@@ -183,15 +174,13 @@ Merci de confirmer la disponibilité et la livraison.`;
               <div className="space-y-2 bg-white p-2.5 rounded-xl border border-slate-200/60 max-h-[230px] overflow-y-auto scrollbar-thin">
                 {items.map((item, idx) => {
                   const name = item.product.name[language] || item.product.name['fr'];
-                  const details = [];
-                  if (item.selectedSize) details.push(item.selectedSize);
-                  if (item.selectedColor) details.push(item.selectedColor);
-                  const detailStr = details.length > 0 ? ` (${details.join(', ')})` : '';
+                  const details = lineOptions(item, language);
                   return (
                     <div key={idx} className="flex items-center gap-3 font-semibold text-slate-800 text-[11px]">
                       <img src={item.product.image} alt="" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-14 w-14 shrink-0 rounded-lg border border-[#efe8de] bg-[#F7F3ED] object-cover"/>
                       <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 leading-snug">{name}{detailStr}</span>
+                        <span className="line-clamp-2 leading-snug">{name}</span>
+                        {details && <span className="block font-normal text-slate-500">{details}</span>}
                         <span className="text-slate-400 font-mono font-normal">x{item.quantity}</span>
                       </span>
                       <span className="font-mono text-[11px] text-[#59483B] shrink-0">{(item.product.price * item.quantity)} DH</span>

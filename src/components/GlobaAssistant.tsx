@@ -687,7 +687,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
       {!open && (
         <div className="fixed bottom-4 end-[84px] z-[60] sm:bottom-5 sm:end-[92px]">
           {bubble && (
-            <div role="status" className="globa-fade absolute bottom-[calc(100%+4px)] end-0 w-[min(250px,calc(100vw-110px))] rounded-2xl rounded-ee-md border border-[#eadfce] bg-white py-3 ps-3.5 pe-8 text-[12.5px] font-medium leading-relaxed text-[#59483B] shadow-[0_12px_32px_rgba(89,72,59,.16)]">
+            <div role="status" className={`${selectedProduct ? 'max-sm:hidden ' : ''}globa-fade absolute bottom-[calc(100%+4px)] end-0 w-[min(250px,calc(100vw-110px))] rounded-2xl rounded-ee-md border border-[#eadfce] bg-white py-3 ps-3.5 pe-8 text-[12.5px] font-medium leading-relaxed text-[#59483B] shadow-[0_12px_32px_rgba(89,72,59,.16)]`}>
               <button type="button" onClick={openPanel} className="whitespace-pre-line text-start">{t.bubble}</button>
               <button type="button" onClick={() => dismissBubble(true)} aria-label={t.dismiss} className="absolute end-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[#8a7a6c] hover:bg-[#F7F3ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
                 <X size={13} aria-hidden="true" />

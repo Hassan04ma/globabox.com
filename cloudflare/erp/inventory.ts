@@ -6,12 +6,17 @@
  *   cancellations release; returned/refused parcels come back to stock. Each step runs once per order (order_stock table),
  *   whatever path changes the status, and every change writes an immutable stock_movements row.
  * - Optional storefront sync: when enabled for a product, its public stock status follows the available quantity.
+ * - Product variants (docs/PRODUCT_VARIANTS.md) are always tracked: their inventory_items.product_id is the variant id.
+ * - Orders containing variants (or tracked products synced with the storefront) reserve stock at checkout, in the same
+ *   atomic batch as the order itself; that hold only ends with a cancellation, a return or an archived order.
  * - Purchase orders to suppliers; receiving them increases stock and can record the stock-purchase expense.
  */
 import { audit, requirePermission, type Principal, type StaffEnv } from '../staff';
 import { clean, csvResponse, json, money, newId, nowIso, once, readJson } from './common';
 import { onOrderStatus } from './hooks';
 import { ensureFinanceSchema } from './finance';
+import { ensureVariantSchema, loadVariantData } from '../variants';
+import { optionList } from '../../src/variants/model';
 
 const RESERVE = new Set(['confirmed', 'processing', 'ready_for_pickup']);
 const OUT = new Set(['picked_up', 'shipped', 'in_transit', 'out_for_delivery', 'delivered', 'delivery_failed']);
@@ -58,34 +63,111 @@ async function syncStorefront(db: D1Database, productId: string, available: numb
       WHERE id = ? AND COALESCE(json_extract(data_json, '$.stockStatus'), '') <> ?`).bind(status, available > 0 ? 'true' : 'false', productId, status).run();
 }
 
+type StockLine = Line & { hold?: boolean };
+/** Stock key of an order item: the variant when there is one, otherwise the product. */
+export const stockKey = (it: any): string => it?.variantId || it?.productId || '';
+const isHold = (lines: StockLine[]) => lines.some(l => l.hold);
+const LINES = "(SELECT json_extract(value,'$.productId') AS id, json_extract(value,'$.quantity') AS q FROM json_each(?1))";
+/** NULL when at least one line is short: order_stock.state is NOT NULL, so the whole batch is rolled back. */
+const ENOUGH = `CASE WHEN (SELECT COUNT(*) FROM ${LINES} l JOIN inventory_items i ON i.product_id = l.id WHERE i.on_hand - i.reserved >= l.q) = json_array_length(?1) THEN 'reserved' END`;
+const movement = (db: D1Database, json: string, type: string, sign: number, orderId: string, actor: string, guard = '') =>
+  db.prepare(`INSERT INTO stock_movements (id, product_id, type, quantity, on_hand_after, reserved_after, reference, order_id, actor)
+    SELECT 'mv_' || lower(hex(randomblob(16))), i.product_id, ?2, ?3 * l.q, i.on_hand, i.reserved, ?4, ?4, ?5 FROM ${LINES} l JOIN inventory_items i ON i.product_id = l.id ${guard}`).bind(json, type, sign, orderId, actor);
+const shift = (db: D1Database, json: string, dOn: number, dRes: number, guard = '', ...extra: unknown[]) =>
+  db.prepare(`UPDATE inventory_items SET on_hand = MAX(0, on_hand + ?2 * (SELECT q FROM ${LINES} WHERE id = inventory_items.product_id)), reserved = MAX(0, reserved + ?3 * (SELECT q FROM ${LINES} WHERE id = inventory_items.product_id)), updated_at = CURRENT_TIMESTAMP
+    WHERE product_id IN (SELECT id FROM ${LINES}) ${guard}`).bind(json, dOn, dRes, ...extra);
+export const isShortage = (e: unknown) => /NOT NULL constraint failed: order_stock\.state/i.test(String((e as any)?.message || e));
+
+/** Lines to hold at checkout: every variant, plus tracked simple products whose storefront status follows the stock. */
+export async function checkoutLines(db: D1Database, items: any[]): Promise<StockLine[]> {
+  await ensureInventorySchema(db);
+  const agg = new Map<string, { quantity: number; variant: boolean }>();
+  for (const it of items) { const k = stockKey(it), cur = agg.get(k); agg.set(k, { quantity: (cur?.quantity || 0) + it.quantity, variant: !!it.variantId }); }
+  const plain = [...agg].filter(([, v]) => !v.variant).map(([k]) => k);
+  const synced = plain.length ? new Set((await db.prepare(`SELECT product_id FROM inventory_items WHERE sync_storefront = 1 AND product_id IN (${plain.map(() => '?').join(',')})`).bind(...plain).all<{ product_id: string }>()).results.map(r => r.product_id)) : new Set<string>();
+  return [...agg].filter(([k, v]) => v.variant || synced.has(k)).map(([productId, v]) => ({ productId, quantity: v.quantity, hold: true }));
+}
+/** Statements reserving the stock of a new order; they must run in the same batch as the order INSERT. */
+export function holdStatements(db: D1Database, orderId: string, lines: StockLine[], actor = 'boutique'): D1PreparedStatement[] {
+  if (!lines.length) return [];
+  const json = JSON.stringify(lines);
+  return [db.prepare(`INSERT INTO order_stock (order_id, state, lines_json) SELECT ?2, ${ENOUGH}, ?1`).bind(json, orderId), shift(db, json, 0, 1), movement(db, json, 'reserve', 1, orderId, actor)];
+}
+export async function syncLines(db: D1Database, lines: Line[]) {
+  if (!lines.length) return;
+  const rows = await db.prepare(`SELECT product_id, on_hand, reserved, reorder_level FROM inventory_items WHERE sync_storefront = 1 AND product_id IN (${lines.map(() => '?').join(',')})`).bind(...lines.map(l => l.productId)).all<any>();
+  for (const r of rows.results) await syncStorefront(db, r.product_id, r.on_hand - r.reserved, r.reorder_level);
+}
+
+/** One guarded step: every statement checks the previous state, so two simultaneous requests can never apply it twice. */
+async function transition(db: D1Database, orderId: string, from: string, to: string, type: string, lines: StockLine[], dOn: number, dRes: number, actor: string, checkStock = false) {
+  const json = JSON.stringify(lines), when = (n: number) => `AND EXISTS (SELECT 1 FROM order_stock WHERE order_id = ?${n} AND state = '${from}')`;
+  // With checkStock a shortage sets the state to NULL, which is refused and rolls the whole batch back.
+  await db.batch([
+    ...(checkStock ? [db.prepare(`UPDATE order_stock SET state = CASE WHEN ${ENOUGH} IS NOT NULL THEN state END WHERE order_id = ?2 AND state = '${from}'`).bind(json, orderId)] : []),
+    shift(db, json, dOn, dRes, when(4), orderId),
+    movement(db, json, type, dOn || dRes, orderId, actor, `WHERE EXISTS (SELECT 1 FROM order_stock WHERE order_id = ?4 AND state = '${from}')`),
+    db.prepare(`UPDATE order_stock SET state = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ? AND state = '${from}'`).bind(to, orderId),
+  ]);
+  await syncLines(db, lines);
+}
+
+/** Re-opening a cancelled order needs its stock back. Returns false when a line is no longer available. */
+export async function reserveAgain(db: D1Database, orderId: string, actor: string): Promise<boolean> {
+  await ensureInventorySchema(db);
+  const cur = await db.prepare('SELECT state, lines_json FROM order_stock WHERE order_id = ?').bind(orderId).first<{ state: string; lines_json: string }>();
+  if (!cur || !['released', 'returned'].includes(cur.state)) return true;
+  const lines: StockLine[] = JSON.parse(cur.lines_json);
+  if (!isHold(lines)) return true;
+  try { await transition(db, orderId, cur.state, 'reserved', 'reserve', lines, 0, 1, actor, true); return true; }
+  catch (e) { if (isShortage(e)) return false; throw e; }
+}
+/** Archiving an order that was never shipped gives its reserved units back. */
+export async function releaseHold(db: D1Database, orderId: string, actor: string) {
+  await ensureInventorySchema(db);
+  const cur = await db.prepare("SELECT lines_json FROM order_stock WHERE order_id = ? AND state = 'reserved'").bind(orderId).first<{ lines_json: string }>();
+  if (cur) await transition(db, orderId, 'reserved', 'released', 'release', JSON.parse(cur.lines_json), 0, -1, actor);
+}
+
 /** Order lifecycle → stock. Idempotent per order thanks to order_stock.state (none → reserved → out → returned / released). */
 onOrderStatus('inventory.stock', async (db, orderId, _from, to, actor) => {
   if (!RESERVE.has(to) && !OUT.has(to) && !BACK.has(to) && !RELEASE.has(to)) return;
   await ensureInventorySchema(db);
   const current = await db.prepare('SELECT state, lines_json FROM order_stock WHERE order_id = ?').bind(orderId).first<{ state: string; lines_json: string }>();
-  const state = current?.state || 'none';
-  let lines: Line[] = current ? JSON.parse(current.lines_json) : [];
+  let state = current?.state || 'none';
+  let lines: StockLine[] = current ? JSON.parse(current.lines_json) : [];
   if (!current) {
     const o = await db.prepare('SELECT data_json FROM orders WHERE id = ?').bind(orderId).first<{ data_json: string }>();
     const items = o ? (JSON.parse(o.data_json).items || []) : [];
     const agg = new Map<string, number>();
-    for (const it of items) { const q = int(it.quantity, 1, 1000); if (it.productId && q) agg.set(it.productId, (agg.get(it.productId) || 0) + q); }
+    for (const it of items) { const q = int(it.quantity, 1, 1000), k = stockKey(it); if (k && q) agg.set(k, (agg.get(k) || 0) + q); }
     if (!agg.size) return;
     const ids = [...agg.keys()];
     const tracked = await db.prepare(`SELECT product_id FROM inventory_items WHERE product_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ product_id: string }>();
     lines = tracked.results.map(r => ({ productId: r.product_id, quantity: agg.get(r.product_id)! }));
-    if (!lines.length) return; // no tracked product in this order
+    if (!lines.length || !(RESERVE.has(to) || OUT.has(to))) return; // nothing tracked, or nothing to reserve yet
+    await db.prepare("INSERT OR IGNORE INTO order_stock (order_id, state, lines_json) VALUES (?, 'none', ?)").bind(orderId, JSON.stringify(lines)).run();
   }
-  let next = state; const meta = { orderId, actor: actor.username, reference: orderId };
-  const each = async (type: string, dOn: number, dRes: number) => { for (const l of lines) await move(db, l.productId, type, dOn * l.quantity, dRes * l.quantity, meta); };
-  if (RESERVE.has(to) && (state === 'none' || state === 'released')) { await each('reserve', 0, 1); next = 'reserved'; }
-  else if (OUT.has(to) && (state === 'none' || state === 'released' || state === 'reserved')) { await each('ship_out', -1, state === 'reserved' ? -1 : 0); next = 'out'; }
-  else if (BACK.has(to) && state === 'out') { await each('return_in', 1, 0); next = 'returned'; }
-  else if ((BACK.has(to) || RELEASE.has(to)) && state === 'reserved') { await each('release', 0, -1); next = 'released'; }
-  if (next === state) return;
-  await db.prepare(`INSERT INTO order_stock (order_id, state, lines_json) VALUES (?,?,?) ON CONFLICT(order_id) DO UPDATE SET state = excluded.state, updated_at = CURRENT_TIMESTAMP`)
-    .bind(orderId, next, JSON.stringify(lines)).run();
+  const step = (next: string, type: string, dOn: number, dRes: number) => transition(db, orderId, state, next, type, lines, dOn, dRes, actor.username);
+  const idle = state === 'none' || state === 'released' || state === 'returned', hold = isHold(lines);
+  // Stock held at checkout stays reserved while the order is being confirmed; only a cancellation frees it.
+  const releases = BACK.has(to) || (hold ? to === 'cancelled' : RELEASE.has(to));
+  if (RESERVE.has(to) || (hold && RELEASE.has(to) && to !== 'cancelled')) { if (idle) await step('reserved', 'reserve', 0, 1); }
+  else if (OUT.has(to)) { if (idle) await step('out', 'ship_out', -1, 0); else if (state === 'reserved') await step('out', 'ship_out', -1, -1); }
+  else if (BACK.has(to) && state === 'out') await step('returned', 'return_in', 1, 0);
+  else if (releases && state === 'reserved') await step('released', 'release', 0, -1);
 });
+
+/** Name shown for a stock line: product, or product + variant options. */
+async function stockEntity(db: D1Database, id: string): Promise<{ name: string; variant: boolean } | null> {
+  const p = await db.prepare('SELECT name_fr FROM products WHERE id = ?').bind(id).first<{ name_fr: string }>();
+  if (p) return { name: p.name_fr, variant: false };
+  await ensureVariantSchema(db);
+  const v = await db.prepare('SELECT v.product_id, p.name_fr FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id = ? AND v.deleted_at IS NULL').bind(id).first<{ product_id: string; name_fr: string }>();
+  if (!v) return null;
+  const d = (await loadVariantData(db, v.product_id)).get(v.product_id), row = d?.variants.find(x => x.id === id);
+  return { name: `${v.name_fr} — ${row ? optionList(d!.config, row.options).map(o => o.value.fr).join(' / ') : ''}`, variant: true };
+}
 
 async function inventoryList(db: D1Database) {
   const rows = await db.prepare(`SELECT p.id, p.name_fr, p.image_url, p.active, p.supplier AS supplier_text, json_extract(p.data_json,'$.sku') AS sku,
@@ -93,9 +175,20 @@ async function inventoryList(db: D1Database) {
       i.product_id AS tracked, i.on_hand, i.reserved, i.reorder_level, i.location, i.supplier_id, i.sync_storefront, i.updated_at, s.name AS supplier_name
     FROM products p LEFT JOIN inventory_items i ON i.product_id = p.id LEFT JOIN suppliers s ON s.id = i.supplier_id
     WHERE COALESCE(json_extract(p.data_json,'$.adminDeletedAt'),'') = '' ORDER BY p.name_fr`).all<any>();
-  const items = rows.results.map(r => {
+  await ensureVariantSchema(db);
+  const own = new Map((await db.prepare(`SELECT i.product_id AS id, i.product_id AS tracked, i.on_hand, i.reserved, i.reorder_level, i.location, i.supplier_id, i.sync_storefront, i.updated_at, s.name AS supplier_name FROM inventory_items i JOIN product_variants v ON v.id = i.product_id LEFT JOIN suppliers s ON s.id = i.supplier_id WHERE v.deleted_at IS NULL`).all<any>()).results.map(r => [r.id, r]));
+  // A product sold in variants is replaced by one line per variant (parent stays listed only if it still holds stock).
+  const data = await loadVariantData(db);
+  const expanded = rows.results.flatMap(r => {
+    const d = data.get(r.id);
+    if (d?.config.mode !== 'variants') return [r];
+    const lines = d.variants.map(v => ({ ...r, id: v.id, parent: r.id, name_fr: `${r.name_fr} — ${optionList(d.config, v.options).map(o => o.value.fr).join(' / ')}`, sku: v.sku, active: r.active && v.active, price: v.price ?? r.price, cost: v.cost ?? r.cost,
+      image_url: v.images[0]?.url || d.config.colors.find(c => c.id === v.options.couleur)?.images[0]?.url || r.image_url, stock_status: v.stock - (v.reserved || 0) > 0 ? 'in_stock' : 'out_of_stock', ...(own.get(v.id) || { tracked: null }) }));
+    return r.on_hand > 0 || r.reserved > 0 ? [r, ...lines] : lines;
+  });
+  const items = expanded.map(r => {
     const tracked = !!r.tracked, available = tracked ? r.on_hand - r.reserved : null;
-    return { productId: r.id, name: r.name_fr, image: r.image_url, active: !!r.active, sku: r.sku || '', price: r.price, cost: typeof r.cost === 'number' ? r.cost : null,
+    return { productId: r.id, ...(r.parent ? { parentId: r.parent } : {}), name: r.name_fr, image: r.image_url, active: !!r.active, sku: r.sku || '', price: r.price, cost: typeof r.cost === 'number' ? r.cost : null,
       stockStatus: r.stock_status || 'in_stock', tracked, onHand: r.on_hand ?? null, reserved: r.reserved ?? null, available, reorderLevel: r.reorder_level ?? null,
       location: r.location || '', supplierId: r.supplier_id || null, supplierName: r.supplier_name || r.supplier_text || '', syncStorefront: !!r.sync_storefront, updatedAt: r.updated_at || null,
       alert: !tracked ? null : available! <= 0 ? 'out' : available! <= r.reorder_level ? 'low' : null };
@@ -117,9 +210,9 @@ async function poItems(db: D1Database, raw: unknown) {
   for (const it of raw as any[]) {
     const q = int(it?.quantity, 1, 100000), c = money(it?.unitCost, 1_000_000), id = clean(it?.productId, 120);
     if (!q || c === null || Number.isNaN(c) || !id) return null;
-    const p = await db.prepare('SELECT name_fr FROM products WHERE id = ?').bind(id).first<{ name_fr: string }>();
+    const p = await stockEntity(db, id);
     if (!p) return null;
-    out.push({ productId: id, name: p.name_fr, quantity: q, unitCost: c, received: 0 });
+    out.push({ productId: id, name: p.name, quantity: q, unitCost: c, received: 0 });
   }
   return out;
 }
@@ -135,8 +228,9 @@ export async function handleInventory(request: Request, env: StaffEnv, url: URL)
     if (seg.length === 1 && method === 'GET') { const g = await requirePermission(request, env, 'inventory.view'); if (!g.ok) return g.response; return json(await inventoryList(db)); }
     if (seg[1] === 'movements' && method === 'GET') {
       const g = await requirePermission(request, env, 'inventory.view'); if (!g.ok) return g.response;
+      await ensureVariantSchema(db);
       const pid = clean(url.searchParams.get('productId'), 120), limit = int(url.searchParams.get('limit'), 1, 500) || 100;
-      const rows = await db.prepare(`SELECT m.*, p.name_fr AS name FROM stock_movements m LEFT JOIN products p ON p.id = m.product_id ${pid ? 'WHERE m.product_id = ?' : ''} ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`)
+      const rows = await db.prepare(`SELECT m.*, COALESCE(p.name_fr, vp.name_fr || ' — ' || v.sku) AS name FROM stock_movements m LEFT JOIN products p ON p.id = m.product_id LEFT JOIN product_variants v ON v.id = m.product_id LEFT JOIN products vp ON vp.id = v.product_id ${pid ? 'WHERE m.product_id = ?' : ''} ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`)
         .bind(...(pid ? [pid, limit] : [limit])).all<any>();
       return json({ movements: rows.results });
     }
@@ -151,9 +245,11 @@ export async function handleInventory(request: Request, env: StaffEnv, url: URL)
     if (pid && seg.length === 2 && method === 'PUT') {
       const g = await requirePermission(request, env, 'inventory.edit'); if (!g.ok) return g.response;
       const b = await readJson(request);
-      if (!await db.prepare('SELECT id FROM products WHERE id = ?').bind(pid).first()) return json({ error: 'product_not_found' }, 404);
+      const entity = await stockEntity(db, pid);
+      if (!entity) return json({ error: 'product_not_found' }, 404);
       const before = await db.prepare('SELECT * FROM inventory_items WHERE product_id = ?').bind(pid).first<any>();
       if (b?.tracked === false) {
+        if (entity.variant) return json({ error: 'variant_always_tracked' }, 409);
         if (before && (before.on_hand > 0 || before.reserved > 0)) return json({ error: 'stock_not_empty' }, 409);
         await db.prepare('DELETE FROM inventory_items WHERE product_id = ?').bind(pid).run();
         await audit(db, request, g.principal, 'inventory.untracked', 'product', pid, before);
@@ -164,11 +260,11 @@ export async function handleInventory(request: Request, env: StaffEnv, url: URL)
       const supplierId = b?.supplierId === undefined ? (before?.supplier_id ?? null) : (clean(b.supplierId, 120) || null);
       if (supplierId && !await db.prepare('SELECT id FROM suppliers WHERE id = ? AND deleted_at IS NULL').bind(supplierId).first()) return json({ error: 'supplier_not_found' }, 400);
       const location = b?.location === undefined ? (before?.location ?? '') : clean(b.location, 80);
-      const sync = b?.syncStorefront === undefined ? (before?.sync_storefront ?? 0) : (b.syncStorefront ? 1 : 0);
+      const sync = b?.syncStorefront === undefined ? (before?.sync_storefront ?? 0) : (b.syncStorefront && !entity.variant ? 1 : 0);
       await db.prepare(`INSERT INTO inventory_items (product_id, reorder_level, location, supplier_id, sync_storefront) VALUES (?,?,?,?,?)
           ON CONFLICT(product_id) DO UPDATE SET reorder_level = excluded.reorder_level, location = excluded.location, supplier_id = excluded.supplier_id, sync_storefront = excluded.sync_storefront, updated_at = CURRENT_TIMESTAMP`)
         .bind(pid, reorder, location, supplierId, sync).run();
-      if (typeof b?.sku === 'string') await db.prepare(`UPDATE products SET data_json = json_set(data_json, '$.sku', ?) WHERE id = ?`).bind(clean(b.sku, 60), pid).run();
+      if (typeof b?.sku === 'string' && !entity.variant) await db.prepare(`UPDATE products SET data_json = json_set(data_json, '$.sku', ?) WHERE id = ?`).bind(clean(b.sku, 60), pid).run();
       const after = await db.prepare('SELECT * FROM inventory_items WHERE product_id = ?').bind(pid).first<any>();
       if (after.sync_storefront) await syncStorefront(db, pid, after.on_hand - after.reserved, after.reorder_level);
       await audit(db, request, g.principal, before ? 'inventory.updated' : 'inventory.tracked', 'product', pid, before, after);

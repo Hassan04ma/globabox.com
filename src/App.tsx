@@ -52,7 +52,10 @@ import Showcase3D from './components/Showcase3D';
 import CategoryMarquee from './components/CategoryMarquee';
 import StoreLocation from './components/StoreLocation';
 import { squareSrc, squareSrcSet } from './utils/responsiveImage';
-import ProductFilters from './components/ProductFilters';
+import CatalogFilters from './components/CatalogFilters';
+import { emptyFilters, matchProduct, type CatalogFilterState } from './variants/filters';
+import { colorLabelOf, expandCards, productForVariant, resolveByLabels, sizeLabelOf, variantById, variantsOf } from './variants/model';
+import { lineKey, maxQtyOf, refreshLine, whatsappLine } from './variants/cart';
 
 // Helper to normalize text: lowercase, remove accents, and normalize Arabic
 function normalizeText(str: string): string {
@@ -231,6 +234,9 @@ export default function App() {
   const [sortOption, setSortOption] = useState<'newest' | 'price_low_high' | 'price_high_low'>('newest');
   const [minPrice, setMinPrice] = useState<number | ''>('');
   const [maxPrice, setMaxPrice] = useState<number | ''>('');
+  const [filters, setFilters] = useState<CatalogFilterState>(emptyFilters);
+  // Un filtre de pointure n'a pas de sens dans un autre rayon : on repart à zéro au changement de rayon.
+  useEffect(() => { setFilters(emptyFilters()); }, [selectedCategory]);
 
   // Persist the selected language and keep document-level accessibility direction in sync.
   useEffect(() => {
@@ -288,7 +294,12 @@ export default function App() {
   // Cart & checkout states
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [selectedProduct, setSelectedProductState] = useState<any>(null);
+  // Option affichée sur la fiche ouverte (couleur choisie sur la carte, lien partagé, clic du client).
+  const [choice, setChoice] = useState<{ variantId?: string; colorId?: string }>({});
+  const openProduct = (product: any, start: { variantId?: string; colorId?: string } = {}) => { setChoice(start); setSelectedProductState(product ? products.find(p => p.id === product.id) || product : null); };
+  const setSelectedProduct = (product: any) => openProduct(product);
+  const seenProduct = selectedProduct && choice.variantId ? productForVariant(selectedProduct as Product, choice.variantId) : selectedProduct;
 
   // Success screen state
   const [orderSuccessData, setOrderSuccessData] = useState<{
@@ -355,17 +366,16 @@ export default function App() {
     triggerPageView(virtualPage);
   }, [isAdminOpen, selectedProduct?.id, selectedCategory, searchedTerm]);
 
-  // Track product views (ViewContent)
+  // Track product views (ViewContent), then each option the customer looks at.
+  const trackedOf = (p: Product) => ({ id: p.id, name: p.name[language] || p.name['fr'], price: p.price, category: p.category, ...(p.variantId ? { variantId: p.variantId, variantLabel: p.variantOptions?.map(o => o.value.fr).join(' / ') } : {}) });
   useEffect(() => {
     if (selectedProduct) {
       triggerViewContent({
-        id: selectedProduct.id,
-        name: selectedProduct.name[language] || selectedProduct.name['fr'],
-        price: selectedProduct.price,
-        category: selectedProduct.category
+        ...trackedOf(seenProduct),
+        group: !!variantsOf(selectedProduct)
       });
     }
-  }, [selectedProduct?.id]);
+  }, [selectedProduct?.id, choice.variantId]);
 
   // Parse initial URL state once for admin access; product/category sharing waits for catalog data.
   useEffect(() => {
@@ -387,7 +397,7 @@ export default function App() {
     if(initialSubcategory) setSelectedSubcategory(initialSubcategory);
     if (initialProduct) {
       const found = products.find(p => p.id === initialProduct);
-      if (found) setSelectedProduct(found);
+      if (found) openProduct(found, { variantId: searchParams.get('variant') || undefined, colorId: searchParams.get('color') || undefined });
       else if (initialCategory) setSelectedCategory(initialCategory);
     } else if (initialCategory) {
       setSelectedCategory(initialCategory);
@@ -440,8 +450,12 @@ export default function App() {
     searchParams.delete('category');
     searchParams.delete('subcategory');
     searchParams.delete('product');
+    searchParams.delete('variant');
+    searchParams.delete('color');
     if (selectedProduct) {
       searchParams.set('product', selectedProduct.id);
+      if (choice.variantId) searchParams.set('variant', choice.variantId);
+      else if (choice.colorId) searchParams.set('color', choice.colorId);
     } else if (selectedCategory) {
       searchParams.set('category', selectedCategory);
       if (selectedSubcategory) searchParams.set('subcategory', selectedSubcategory);
@@ -450,7 +464,7 @@ export default function App() {
     const query = searchParams.toString();
     const newRelativePathQuery = window.location.pathname + (query ? `?${query}` : '');
     window.history.replaceState(null, '', newRelativePathQuery);
-  }, [selectedProduct, selectedCategory, selectedSubcategory, initialLinkReady]);
+  }, [selectedProduct, choice, selectedCategory, selectedSubcategory, initialLinkReady]);
 
   // Keep full policy pages shareable and responsive to browser back/forward.
   useEffect(() => {
@@ -469,8 +483,8 @@ export default function App() {
   useEffect(() => {
     const dep = STORE_DEPARTMENTS.find(d => d.id === (selectedProduct?.category || selectedCategory));
     const categoryName = dep ? departmentLabel(dep.id, undefined, language) : undefined;
-    applyPageMeta(buildPageMeta({ language, product: selectedProduct, category: selectedCategory || undefined, categoryName }), language);
-  }, [selectedProduct, selectedCategory, language]);
+    applyPageMeta(buildPageMeta({ language, product: selectedProduct, variantId: choice.variantId, category: selectedCategory || undefined, categoryName }), language);
+  }, [selectedProduct, choice.variantId, selectedCategory, language]);
 
   const handleScrollToCatalog = () => {
     catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -489,45 +503,44 @@ export default function App() {
   const isRtl = language === "ar";
 
   // Cart actions
-  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => {
-      const exists = prev.find((item) => item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor);
-      if (exists) {
-        return prev.map((item) =>
-          item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        );
-      }
-      return [...prev, { product, quantity, selectedSize, selectedColor }];
-    });
-    
+  /**
+   * Ligne de panier prête à commander. Pour un produit à variantes, l'option exacte est obligatoire :
+   * sans choix clair (ex. pointure manquante), la fiche s'ouvre au lieu de deviner.
+   */
+  const toCartLine = (product: any, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string): CartItem | null => {
+    const source = products.find(p => p.id === product.id) || product, pv = variantsOf(source);
+    if (!pv) return { product, quantity, selectedSize, selectedColor };
+    const variant = variantById(pv, variantId) || resolveByLabels(pv, selectedColor, selectedSize);
+    if (!variant?.available) {
+      const color = selectedColor && pv.axes.find(a => a.attr === 'couleur')?.values.find(v => [v.label.fr, v.label.ar, v.label.en].includes(selectedColor))?.id;
+      openProduct(source, { variantId: variant?.id, colorId: color || undefined });
+      return null;
+    }
+    const { variants: _heavy, ...seen } = productForVariant(source as Product, variant.id);
+    return { product: seen as Product, quantity: Math.min(quantity, variant.maxQty), selectedSize: sizeLabelOf(seen.variantOptions), selectedColor: colorLabelOf(seen.variantOptions), variantId: variant.id };
+  };
+  const handleAddToCart = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    const line = toCartLine(product, quantity, selectedSize, selectedColor, variantId);
+    if (!line) return;
+    setCart((prev) => prev.some(item => lineKey(item) === lineKey(line))
+      ? prev.map(item => lineKey(item) === lineKey(line) ? { ...item, ...line, quantity: Math.min(maxQtyOf(line), item.quantity + line.quantity) } : item)
+      : [...prev, line]);
+
     // Trigger marketing and analytics pixel
-    triggerAddToCart({
-      id: product.id,
-      name: product.name[language] || product.name['fr'],
-      price: product.price,
-      category: product.category
-    }, quantity);
+    triggerAddToCart(trackedOf(line.product), line.quantity);
 
     // Trigger small notifier / or open drawer
     setIsCartOpen(true);
   };
 
-  const handleRemoveFromCart = (productId: string, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => prev.filter((item) =>
-      !(item.product.id === productId && item.selectedSize === selectedSize && item.selectedColor === selectedColor)
-    ));
+  const isLine = (item: CartItem, productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) =>
+    item.product.id === productId && (variantId ? item.variantId === variantId : item.selectedSize === selectedSize && item.selectedColor === selectedColor);
+  const handleRemoveFromCart = (productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    setCart((prev) => prev.filter((item) => !isLine(item, productId, selectedSize, selectedColor, variantId)));
   };
 
-  const handleUpdateQuantity = (productId: string, quantity: number, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId && item.selectedSize === selectedSize && item.selectedColor === selectedColor
-          ? { ...item, quantity }
-          : item
-      )
-    );
+  const handleUpdateQuantity = (productId: string, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    setCart((prev) => prev.map((item) => isLine(item, productId, selectedSize, selectedColor, variantId) ? { ...item, quantity: Math.min(quantity, maxQtyOf(item)) } : item));
   };
 
   const handleClearCart = () => {
@@ -535,20 +548,14 @@ export default function App() {
   };
 
   // Instant Order Drawer Direct shortcut: Adds item to cart & instantly opens checkout drawer
-  const handleInstantCheckout = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string) => {
-    setCart((prev) => {
-      // Clear or preserve other items? Let's preserve but ensure this item exists in the cart with requested quantity
-      const otherItems = prev.filter((item) => !(item.product.id === product.id && item.selectedSize === selectedSize && item.selectedColor === selectedColor));
-      return [...otherItems, { product, quantity, selectedSize, selectedColor }];
-    });
+  const handleInstantCheckout = (product: any, quantity: number = 1, selectedSize?: string, selectedColor?: string, variantId?: string) => {
+    const line = toCartLine(product, quantity, selectedSize, selectedColor, variantId);
+    if (!line) return;
+    // Other items stay in the cart; this one is set to the requested quantity.
+    setCart((prev) => [...prev.filter((item) => lineKey(item) !== lineKey(line)), line]);
 
     // Trigger marketing and analytics pixel
-    triggerAddToCart({
-      id: product.id,
-      name: product.name[language] || product.name['fr'],
-      price: product.price,
-      category: product.category
-    }, quantity);
+    triggerAddToCart(trackedOf(line.product), line.quantity);
 
     setIsCartOpen(true);
   };
@@ -557,7 +564,7 @@ export default function App() {
   const handleAssistantNavigate = (action: NavAction) => {
     const resetListing = () => {
       setInfoPage(null); setShowWishlist(false); setSelectedProduct(null);
-      setSelectedSubcategory(''); setSearchTerm(''); setFilterType('all'); setMinPrice(''); setMaxPrice('');
+      setSelectedSubcategory(''); setSearchTerm(''); setFilterType('all'); setMinPrice(''); setMaxPrice(''); setFilters(emptyFilters());
     };
     const toCatalog = () => window.requestAnimationFrame(() => window.requestAnimationFrame(handleScrollToCatalog));
     switch (action.target) {
@@ -627,17 +634,7 @@ export default function App() {
         : 'Bonjour GLOBABOX, je souhaite des informations sur vos produits disponibles et la livraison.';
     }
     if (!whatsappMessage) {
-      const productBlocks = activeItems.map((it, idx) => {
-        let name = it.product.name[language] || it.product.name['fr'];
-        if (it.selectedSize || it.selectedColor) {
-          const parts = [];
-          if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-          if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-          name += ` (${parts.join(', ')})`;
-        }
-        const productTotal = it.product.price * it.quantity;
-        return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
-      }).join('\n\n');
+      const productBlocks = activeItems.map((it, idx) => whatsappLine(it, idx, language)).join('\n\n');
 
       whatsappMessage = `Bonjour Globabox, je souhaite confirmer ma commande.
 
@@ -679,17 +676,7 @@ Merci de confirmer la disponibilité et la livraison.`;
     const totalVal = successData.total;
     const isFree = successData.freeShipping !== undefined ? successData.freeShipping : true;
 
-    const productBlocks = successData.items.map((it: any, idx: number) => {
-      let name = it.product.name[language] || it.product.name['fr'];
-      if (it.selectedSize || it.selectedColor) {
-        const parts = [];
-        if (it.selectedSize) parts.push(`Taille: ${it.selectedSize}`);
-        if (it.selectedColor) parts.push(`Couleur: ${it.selectedColor}`);
-        name += ` (${parts.join(', ')})`;
-      }
-      const productTotal = it.product.price * it.quantity;
-      return `${idx + 1}. ${name}\n   Quantité: ${it.quantity}\n   Prix unitaire: ${it.product.price} DH\n   Total produit: ${productTotal} DH`;
-    }).join('\n\n');
+    const productBlocks = successData.items.map((it: CartItem, idx: number) => whatsappLine(it, idx, language)).join('\n\n');
 
     const deliveryStr = isFree ? 'Livraison gratuite' : `${shippingCostVal} DH`;
 
@@ -734,7 +721,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         quantity: it.quantity,
         image: it.product.image,
         selectedSize: it.selectedSize,
-        selectedColor: it.selectedColor
+        selectedColor: it.selectedColor,
+        ...(it.variantId ? { variantId: it.variantId, sku: it.product.sku } : {})
       })),
       total: totalVal,
       subtotal: subtotalVal,
@@ -757,8 +745,13 @@ Merci de confirmer la disponibilité et la livraison.`;
 
 
     // Do not show a success screen or clear the cart until the database confirms the write.
-    const persisted = await saveOrderToBackend(newOrder);
+    const persisted = await saveOrderToBackend(newOrder, language);
     if (!persisted.success) {
+      // Stock ou prix modifié entre-temps : relire le catalogue pour que le client voie la situation réelle.
+      if (persisted.refresh) {
+        const fresh = await fetch('/api/products').then(r => r.ok ? r.json() : null).catch(() => null);
+        if (Array.isArray(fresh)) { setProducts(fresh); setCart(prev => prev.map(line => refreshLine(line, fresh))); }
+      }
       throw new Error(persisted.error || 'Commande non enregistrée. Veuillez réessayer.');
     }
 
@@ -806,7 +799,7 @@ Merci de confirmer la disponibilité et la livraison.`;
     triggerPurchase(
       confirmedOrder.reference, 
       confirmedOrder.items.map((it: any) => ({
-        id: it.productId,
+        id: it.variantId || it.productId,
         name: it.productName,
         price: it.price,
         quantity: it.quantity
@@ -855,13 +848,8 @@ Merci de confirmer la disponibilité et la livraison.`;
         return false;
       }
     }
-    // 4. Price range filters
-    if (minPrice !== '' && product.price < Number(minPrice)) {
-      return false;
-    }
-    if (maxPrice !== '' && product.price > Number(maxPrice)) {
-      return false;
-    }
+    // 4. Couleur, taille, prix, stock et attributs : évalués ensemble sur une même variante
+    if (!matchProduct(product, filters, minPrice, maxPrice)) return false;
 
     return true;
   }).sort((a, b) => {
@@ -879,6 +867,19 @@ Merci de confirmer la disponibilité et la livraison.`;
     }
     return b.id.localeCompare(a.id);
   });
+
+  // Avant les filtres du panneau : sert à proposer uniquement les valeurs réellement présentes dans la liste.
+  const facetProducts = afterCategory.filter(p => !(selectedCategory && selectedSubcategory && !matchesSubcategory(p, selectedSubcategory)));
+  const filteringColor = filters.colors.length > 0 || filters.sizes.length > 0 || filters.shoes.length > 0 || filters.promo;
+  /** Cartes d'une liste : une par produit, ou une par couleur si l'administrateur l'a choisi (toujours le même produit parent). */
+  const renderCards = (list: Product[], limit?: number) => expandCards(list)
+    .map(card => ({ card, colorIds: filteringColor ? matchProduct(card, filters, minPrice, maxPrice)?.colorIds || [] : [] }))
+    .filter(({ card, colorIds }) => !card.cardColor || !colorIds.length || colorIds.includes(card.cardColor))
+    .slice(0, limit)
+    .map(({ card, colorIds }) => (
+      <ProductCard key={card.id + (card.cardColor || '')} product={card} preferredColor={colorIds[0]} language={language} onViewDetails={openProduct} isFavorite={wishlist.has(card.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
+        onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
+    ));
 
   // Log search results in development
   if (process.env.NODE_ENV !== 'production' || (import.meta as any).env.DEV) {
@@ -987,10 +988,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {activeProducts.filter(p=>p.bestSeller).slice(0,8).map(product=>(
-                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
-                  onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
-              ))}
+              {renderCards(activeProducts.filter(p=>p.bestSeller),8)}
             </div>
           </section>
         )}
@@ -1002,10 +1000,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               <button type="button" onClick={handleScrollToCatalog} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'عرض الكل':language==='en'?'View all':'Tout afficher'}</button>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {activeProducts.filter(p=>p.newArrival).slice(0,8).map(product=>(
-                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
-                  onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
-              ))}
+              {renderCards(activeProducts.filter(p=>p.newArrival),8)}
             </div>
           </section>
         )}
@@ -1022,16 +1017,17 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
             {(selectedCategory||showWishlist) && <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
           </div>
+          <CatalogFilters language={language} products={facetProducts} count={filteredProducts.length} filters={filters} onChange={setFilters}
+            minPrice={minPrice} maxPrice={maxPrice} onPrice={(a,b)=>{setMinPrice(a);setMaxPrice(b);}} sort={sortOption} onSort={setSortOption}
+            category={selectedCategory} onCategory={id=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');}}
+            categories={STORE_DEPARTMENTS.filter(d=>categories.find(c=>c.id===d.id)?.isActive!==false).map(d=>({id:d.id,label:departmentLabel(d.id,categories.find(c=>c.id===d.id)?.name,language)}))}/>
           {filteredProducts.length===0 ? (
             <div className="border-y border-[#e8e5df] py-16 text-center text-sm text-[#777]">
               {showWishlist ? (language==='ar'?'لم تضف أي منتج إلى المفضلة بعد. اضغط على ♡ في بطاقة المنتج.':language==='en'?'Your wishlist is empty. Tap ♡ on a product to save it.':'Votre liste de favoris est vide. Touchez ♡ sur un produit pour l’enregistrer.') : (language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.')}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {filteredProducts.map(product=>(
-                <ProductCard key={product.id} product={product} language={language} onViewDetails={setSelectedProduct} isFavorite={wishlist.has(product.id)} onToggleFavorite={p=>wishlist.toggle(p.id)}
-                  onAddToCart={prod=>handleAddToCart(prod,1)} onInstantOrder={prod=>handleInstantCheckout(prod,1)} onWhatsAppOrder={handleWhatsAppOrderSubmit}/>
-              ))}
+              {renderCards(filteredProducts)}
             </div>
           )}
         </main>
@@ -1072,7 +1068,11 @@ Merci de confirmer la disponibilité et la livraison.`;
       <Suspense fallback={null}>
         {selectedProduct && (
           <ProductDetailModal
+            key={selectedProduct.id}
             product={selectedProduct}
+            initialVariantId={choice.variantId}
+            initialColorId={choice.colorId}
+            onVariantChange={setChoice}
             language={language}
             onClose={() => setSelectedProduct(null)}
             onAddToCart={handleAddToCart}

@@ -1,6 +1,5 @@
 import { isVideoUrl, productVideosOf, type ProductVideo } from '../productVideos';
 import React, { useEffect, useState } from 'react';
-import { toSquareProductImage } from '../utils/squareImage';
 import * as XLSX from 'xlsx';
 import { Package, ClipboardList, Settings, Plus, Trash2, Edit2, CheckCircle2, RefreshCw, X, Search, ChevronRight, Ban, Truck, ShieldCheck, CornerDownRight, BarChart3, MapPin, Phone, ShoppingCart, BadgeCheck, Compass } from 'lucide-react';
 import { Product, Category, Order, Language } from '../types';
@@ -18,6 +17,7 @@ import AdminReviewsWorkspace from './AdminReviewsWorkspace';
 import AdminTeamWorkspace from './AdminTeamWorkspace';
 import AdminConfirmationWorkspace from './AdminConfirmationWorkspace';
 import ErpSections from './erp/ErpSections';
+import { itemDetails } from '../variants/model';
 import AdminActivityWorkspace from './AdminActivityWorkspace';
 import AdminPasswordChange from './AdminPasswordChange';
 import { CANCEL_REASONS, CANCEL_REASON_LABELS } from '../orderStatuses';
@@ -473,7 +473,7 @@ export default function AdminPanel({
     };
     const rows = orders.map(order => {
       const items = Array.isArray(order.items)
-        ? order.items.map(item => `${item.productName} (x${item.quantity})`).join(' + ')
+        ? order.items.map(item => `${item.productName}${itemDetails(item)} (x${item.quantity})`).join(' + ')
         : '';
       const subtotal = order.subtotal !== undefined
         ? order.subtotal
@@ -1007,7 +1007,7 @@ export default function AdminPanel({
     e.target.value = ''; // Reset input
   };
 
-  const [mediaUploading,setMediaUploading]=useState(false);
+  const [importOnOpen,setImportOnOpen]=useState(false);
   const fillCamelDraft=()=>{
     setEditingProduct(null);
     setProductForm({
@@ -1026,29 +1026,6 @@ export default function AdminPanel({
       tags:[],sku:'',barcode:'',seoTitle:'',seoDescription:''
     });
     setIsAddingProduct(true);
-  };
-  const uploadProductPhotos=async (files:FileList|null)=>{
-    if(!files?.length)return;
-    setMediaUploading(true);
-    const urls:string[]=[];
-    try{
-      for(const original of Array.from(files).slice(0,8)){
-        if(!['image/webp','image/jpeg','image/png'].includes(original.type)||original.size>20_000_000)
-          throw new Error('Choisissez une image JPG, PNG ou WebP (20 Mo max).');
-        // Every product photo is stored as a square 800×800 image.
-        const file=await toSquareProductImage(original);
-        const response=await fetch('/api/admin/media',{method:'POST',credentials:'same-origin',
-          headers:{'Content-Type':file.type},body:file});
-        if(!response.ok)throw new Error('Upload refusé : HTTP '+response.status);
-        const data:any=await response.json();
-        if(typeof data?.url!=='string')throw new Error('Réponse image invalide');
-        urls.push(data.url);
-      }
-      setProductForm(current=>({...current,image:current.image||urls[0],
-        additionalImages:[...current.additionalImages,...urls.slice(current.image?0:1)]}));
-      alert(urls.length+' photo(s) téléchargée(s) au format 800×800.');
-    }catch(err){alert(err instanceof Error?err.message:'Erreur téléchargement');}
-    finally{setMediaUploading(false);}
   };
   // Initiate Product Create
   const handleStartAddProduct = () => {
@@ -1129,151 +1106,18 @@ export default function AdminPanel({
     setIsAddingProduct(false);
   };
 
-  // Save/Update Product details
-  const handleSaveProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // REQUIREMENT 9: Strict Validation
-    if (!productForm.id.trim()) {
-      alert("L'identifiant (Product ID / slug) est obligatoire.");
-      return;
-    }
-    if (!productForm.nameFr.trim()) {
-      alert("Le nom du produit en français est obligatoire.");
-      return;
-    }
-    if (!productForm.price || Number(productForm.price) <= 0) {
-      alert("Le prix du produit est obligatoire et doit être supérieur à zéro.");
-      return;
-    }
-    if (!productForm.category.trim()) {
-      alert("La catégorie du produit est obligatoire.");
-      return;
-    }
-    if (!productForm.image.trim() && (productForm.isActive || !editingProduct)) {
-      alert("L'image principale est obligatoire pour publier une fiche ou créer un produit classique. Les produits sourcés peuvent rester en brouillon sans photo.");
-      return;
-    }
-    if (editingProduct?.id.startsWith('gb_source_') && productForm.isActive) {
-      const gallery=new Set([productForm.image,...productForm.additionalImages].filter(url=>/^https:\/\//.test(url)));
-      if(productForm.needsSupplierVerification || !productForm.imageRightsConfirmed ||
-        !productForm.readyToPublish || !productForm.supplier.trim() ||
-        productForm.stockStatus==='out_of_stock' || gallery.size < 6){
-        alert('Publication impossible : fournisseur, stock, prix, droits des images et 6 photos distinctes doivent être confirmés.');
-        return;
-      }
-    }
-
-    const transformedProduct: Product = {
-      id: productForm.id.trim(),
-      name: {
-        fr: productForm.nameFr.trim(),
-        ar: productForm.nameAr.trim() || productForm.nameFr.trim(),
-        en: productForm.nameEn.trim() || productForm.nameFr.trim(),
-      },
-      price: Number(productForm.price),
-      originalPrice: productForm.originalPrice ? Number(productForm.originalPrice) : undefined,
-      description: {
-        fr: productForm.descFr.trim(),
-        ar: productForm.descAr.trim() || productForm.descFr.trim(),
-        en: productForm.descEn.trim() || productForm.descFr.trim(),
-      },
-      features: {
-        fr: productForm.featuresFr,
-        ar: productForm.featuresAr,
-        en: productForm.featuresEn,
-      },
-      category: productForm.category,
-      subcategory: productForm.subcategory || undefined,
-      sizes:productForm.sizes || [],
-      colors:productForm.colors || [],
-      tags:Array.from(new Set<string>(tagsInput.split(',').map((tag:string)=>tag.trim()).filter(Boolean))).slice(0,30),
-      sku:productForm.sku.trim() || undefined,
-      barcode:productForm.barcode.trim() || undefined,
-      seoTitle:productForm.seoTitle.trim() || undefined,
-      seoDescription:productForm.seoDescription.trim() || undefined,
-      needsSupplierVerification:productForm.needsSupplierVerification,
-      imageRightsConfirmed:productForm.imageRightsConfirmed,
-      readyToPublish:productForm.readyToPublish,
-      sourceUrl:productForm.sourceUrl.trim() || undefined,
-      supplier:productForm.supplier.trim() || undefined,
-      image: productForm.image.trim(),
-      images: [productForm.image.trim(), ...(productForm.additionalImages || [])].filter(Boolean),
-      fallbackImage: productForm.fallbackImage || '',
-      fallbackImages: productForm.fallbackImages || [],
-      additionalImages: productForm.additionalImages || [],
-      videos: productForm.videos || [],
-      ...(productForm.purchasePrice !== undefined ? { purchasePrice: productForm.purchasePrice } : {}),
-      rating: editingProduct ? editingProduct.rating : 0,
-      reviewsCount: editingProduct ? editingProduct.reviewsCount : 0,
-      inStock: productForm.stockStatus !== 'out_of_stock',
-      stockStatus: productForm.stockStatus,
-      bestSeller: productForm.bestSeller,
-      newArrival: productForm.newArrival,
-      featured: productForm.featured,
-      isActive: editingProduct ? productForm.isActive : false,
-      visibilityChanged: editingProduct ? productForm.isActive !== (editingProduct.isActive === true) : true,
-      createdAt: editingProduct ? editingProduct.createdAt : new Date().toISOString(),
-    };
-
-    if (editingProduct) {
-      // Edit
-      fetch(`/api/products/${editingProduct.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(transformedProduct)
-      })
-      .then(res => {
-        if (!res.ok) throw new Error("Erreur de mise à jour");
-        return res.json();
-      })
-      .then((data: unknown) => {
-        if (!data || typeof data !== 'object' || !('product' in data) || !data.product || typeof data.product !== 'object') throw new Error('Réponse de produit invalide');
-        const updatedProduct = data.product as Product;
-        setProducts(current => {
-          const without = current.filter(p => p.id !== editingProduct.id);
-          return updatedProduct.isActive !== false ? [updatedProduct, ...without] : without;
-        });
-        setAdminProducts(current => current.map(p => p.id === editingProduct.id ? updatedProduct : p));
-        setEditingProduct(null);
-        setIsAddingProduct(false);
-      })
-      .catch(err => {
-        console.error(err);
-        alert("Erreur lors de la mise à jour du produit.");
-      });
-    } else {
-      // Add new
-      const isDuplicate = products.some(p => p.id === transformedProduct.id);
-      if (isDuplicate) {
-        alert("Un produit avec cet identifiant unique (ID / slug) existe déjà !");
-        return;
-      }
-
-      fetch('/api/products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(transformedProduct)
-      })
-      .then(res => {
-        if (!res.ok) throw new Error("Erreur de création");
-        return res.json();
-      })
-      .then((data: unknown) => {
-        if (!data || typeof data !== 'object' || !('product' in data) || !data.product || typeof data.product !== 'object') throw new Error('Réponse de produit invalide');
-        const updatedProduct = data.product as Product;
-        // Newly created products are Draft in D1: never expose them on storefront state.
-        if (updatedProduct.isActive === true) setProducts(current => [updatedProduct, ...current]);
-        setAdminProducts(current => [updatedProduct, ...current]);
-        setEditingProduct(null);
-        setIsAddingProduct(false);
-      })
-      .catch(err => {
-        console.error(err);
-        alert("Erreur lors de la création du produit.");
-      });
-    }
+  /** Après enregistrement : l'Admin et la boutique ouverte relisent les données réelles du serveur. */
+  const handleProductSaved = async (saved: Product) => {
+    setAdminProducts(current => current.some(p => p.id === saved.id) ? current.map(p => p.id === saved.id ? { ...p, ...saved } : p) : [saved, ...current]);
+    try {
+      const [admin, shop] = await Promise.all(['/api/admin/products', '/api/products'].map(async path => { const r = await fetch(path, { credentials: 'same-origin' }); return r.ok ? r.json() : null; }));
+      if (Array.isArray(admin)) setAdminProducts(admin);
+      if (Array.isArray(shop)) setProducts(shop);
+    } catch (err) { console.error('[GLOBABOX] Catalogue refresh failed', err); }
   };
+  /** Une fiche déjà ouverte n'est jamais remplacée sans que l'administrateur la ferme lui-même. */
+  const startNewProduct = () => { if (!isAddingProduct && !editingProduct) handleStartAddProduct(); setActiveTab('products'); };
+  const closeProductEditor = () => { setEditingProduct(null); setIsAddingProduct(false); setImportOnOpen(false); };
 
   // Bulk order selection/actions
   const toggleOrderSelection = (orderId: string) => {
@@ -1529,7 +1373,6 @@ export default function AdminPanel({
       activeTab={activeTab}
       onTabChange={(tab) => {
         setActiveTab(tab);
-        if (tab !== 'products') { setEditingProduct(null); setIsAddingProduct(false); }
       }}
       onClose={onClose}
       onLogout={handleLogout}
@@ -1542,7 +1385,7 @@ export default function AdminPanel({
       categoriesCount={categories.length}
       databaseReady={launchStatus?.databaseReady}
       showProductAction={!isAddingProduct && !editingProduct}
-      onNewProduct={() => {handleStartAddProduct();setActiveTab('products');}}
+      onNewProduct={startNewProduct}
       onPrepareProduct={fillCamelDraft}
       onPendingOrders={() => { setOrderStatusFilter('pending'); setActiveTab('orders'); }}
       onRefreshOrders={handleRefreshOrders}
@@ -1559,7 +1402,7 @@ export default function AdminPanel({
             language={language}
             onOrders={() => setActiveTab('orders')}
             onProducts={() => setActiveTab('products')}
-            onNewProduct={() => { handleStartAddProduct(); setActiveTab('products'); }}
+            onNewProduct={startNewProduct}
             onPendingOrders={() => { setOrderStatusFilter('pending'); setActiveTab('orders'); }}
             onStatusFilter={(status) => { setOrderStatusFilter(status); setActiveTab('orders'); }}
             onRefresh={handleRefreshOrders}
@@ -1603,7 +1446,8 @@ export default function AdminPanel({
         )}
 
                 {/* VIEW 2: PRODUCT CATALOG MANAGEMENT */}
-        {activeTab === 'products' && (
+        {/* L'éditeur reste monté si l'on change de section : aucune saisie n'est perdue. */}
+        {(activeTab === 'products' || isAddingProduct || editingProduct) && <div hidden={activeTab !== 'products'}>
           <AdminProductsWorkspace
             language={language}
             adminProducts={adminProducts}
@@ -1618,12 +1462,13 @@ export default function AdminPanel({
             isAddingProduct={isAddingProduct}
             productForm={productForm}
             setProductForm={setProductForm}
-            setEditingProduct={setEditingProduct}
-            setIsAddingProduct={setIsAddingProduct}
-            mediaUploading={mediaUploading}
             tagsInput={tagsInput}
             setTagsInput={setTagsInput}
-            handleSaveProduct={handleSaveProduct}
+            onProductSaved={handleProductSaved}
+            onCloseEditor={closeProductEditor}
+            importOnOpen={importOnOpen}
+            handleStartImport={() => { handleStartAddProduct(); setImportOnOpen(true); }}
+            can={can}
             handleStartAddProduct={handleStartAddProduct}
             handleStartEditProduct={handleStartEditProduct}
             handleDeleteProduct={handleDeleteProduct}
@@ -1639,11 +1484,8 @@ export default function AdminPanel({
             importProductsFromCSV={importProductsFromCSV}
             importProductsFromExcel={importProductsFromExcel}
             downloadProductsExcelTemplate={downloadProductsExcelTemplate}
-            uploadProductPhotos={uploadProductPhotos}
-            canSeeCosts={can('product_costs.view')}
-            canEditCosts={can('product_costs.edit')}
           />
-        )}
+        </div>}
 
                 {/* Category CRUD, search, image and D1 persistence. */}
         {activeTab === 'categories' && (

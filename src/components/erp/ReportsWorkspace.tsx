@@ -30,7 +30,7 @@ export default function ReportsWorkspace({ language: lang, me }: { language: Lan
         {[[7, '7 j'], [30, '30 j'], [90, '90 j']].map(([n, t]) => <button key={n} type="button" className={btnGhost} onClick={() => { setFrom(daysAgo(Number(n) - 1)); setTo(today()); }}>{t}</button>)}
       </div>
       <div className="flex flex-wrap gap-2"><Refresh onClick={reload} loading={loading} />
-        {canExport && ['products', 'categories', 'cities', 'daily'].map(t => <a key={t} className={btnGhost} href={ex(t)}><Download size={14} />{({ products: L(lang, 'Produits', 'المنتجات', 'Products'), categories: L(lang, 'Catégories', 'الأصناف', 'Categories'), cities: L(lang, 'Villes', 'المدن', 'Cities'), daily: L(lang, 'Jours', 'الأيام', 'Days') } as any)[t]}</a>)}</div>
+        {canExport && ['products', 'variants', 'colors', 'sizes', 'categories', 'cities', 'daily'].map(t => <a key={t} className={btnGhost} href={ex(t)}><Download size={14} />{({ products: L(lang, 'Produits', 'المنتجات', 'Products'), variants: L(lang, 'Variantes', 'الخيارات', 'Variants'), colors: L(lang, 'Couleurs', 'الألوان', 'Colours'), sizes: L(lang, 'Tailles', 'المقاسات', 'Sizes'), categories: L(lang, 'Catégories', 'الأصناف', 'Categories'), cities: L(lang, 'Villes', 'المدن', 'Cities'), daily: L(lang, 'Jours', 'الأيام', 'Days') } as any)[t]}</a>)}</div>
     </div>
     {error && <Notice kind="error">{errorText(lang, error)}</Notice>}
     {!d ? (!error && <p className="p-6 text-center text-xs text-slate-500">…</p>) : <>
@@ -55,6 +55,7 @@ export default function ReportsWorkspace({ language: lang, me }: { language: Lan
       </Card>
       <div className="grid gap-3 xl:grid-cols-2">
         <Breakdown lang={lang} title={L(lang, 'Produits', 'المنتجات', 'Products')} rows={d.byProduct.map((x: any) => ({ ...x, label: x.name }))} />
+        {([['byVariant', 'variants', L(lang, 'Variantes (SKU)', 'الخيارات (SKU)', 'Variants (SKU)')], ['byColor', 'colors', L(lang, 'Couleurs', 'الألوان', 'Colours')], ['bySize', 'sizes', L(lang, 'Tailles et pointures', 'المقاسات', 'Sizes')]] as const).map(([k, , title]) => d[k]?.length ? <Breakdown key={k} lang={lang} title={title} rows={d[k].map((x: any) => ({ ...x, label: x.name || x.key }))} /> : null)}
         <Breakdown lang={lang} title={L(lang, 'Villes', 'المدن', 'Cities')} rows={d.byCity.map((x: any) => ({ ...x, label: x.key }))} />
         <Breakdown lang={lang} title={L(lang, 'Catégories', 'الأصناف', 'Categories')} rows={d.byCategory.map((x: any) => ({ ...x, label: x.key }))} />
         <Card title={L(lang, 'Heures de commande', 'أوقات الطلب', 'Order times')}>
@@ -81,7 +82,7 @@ export default function ReportsWorkspace({ language: lang, me }: { language: Lan
   </Shell>;
 }
 
-function Breakdown({ lang, title, rows }: { lang: Lang; title: string; rows: any[] }) {
+function Breakdown({ lang, title, rows }: { lang: Lang; title: string; rows: any[]; key?: string }) {
   return <Card title={title}>
     <Table minWidth={460} head={[title, L(lang, 'Cmd', 'طلب', 'Ord.'), L(lang, 'Livrées', 'موصلة', 'Deliv.'), L(lang, 'Livraison', 'التوصيل', 'Del. rate'), L(lang, 'CA livré', 'المبيعات', 'Revenue')]}
       empty={!rows.length ? <p className="p-4 text-center text-xs text-slate-500">—</p> : null}>
