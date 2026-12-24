@@ -248,6 +248,23 @@ section('Produit simple : stock, promotion, ALT, SKU retiré');
   const n = await ok('update_product', { product_id: id, remove_variant_skus: [(await ok('get_product', { product_id: id })).variants.at(-1).sku] }); assert.equal(n.variants.length, 4);
 }
 
+section('Publication directe par le propriétaire depuis l’aperçu');
+{
+  const d = await ok('create_product', { name: t3('Sac Topaze', 'حقيبة توباز', 'Topaz Bag'), category: 'sacs', price: 320, stock: 4, sku: 'TOP-1', images: [{ url: bag }], allow_duplicate: true }), pid = d.product_id, now = { action: 'publish' };
+  sql(`UPDATE products SET data_json = json_set(data_json, '$.purchasePrice', 111) WHERE id = '${pid}'`);
+  assert.equal((await approveAt(d.preview_url, { ...now, username: USER, password: 'mauvais-mot-de-passe' }, { Origin: base! })).status, 401); assert.equal((await approveAt(d.preview_url, now, { Cookie: cookie, Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await approveAt(d.preview_url, now, { Authorization: 'Bearer ' + token, Origin: base! })).status, 401, 'ChatGPT cannot publish from the page'); assert.equal(await find(pid), undefined);
+  assert.equal((await approveAt(d.preview_url, { ...now, version: 'b'.repeat(32) })).status, 409); assert.equal(await find(pid), undefined);
+  // Un accord seul ne met rien en ligne.
+  assert.match(await (await approveAt(d.preview_url)).text(), /pas encore en ligne/); assert.equal(await find(pid), undefined);
+  const done = await approveAt(d.preview_url, now), html = await done.text(); assert.equal(done.status, 200); assert.match(html, /Cette fiche est en ligne/); assert.ok(html.includes('/?product=' + pid));
+  const live = await find(pid); assert.equal(live.price, 320); assert.equal(live.inStock, true); assert.ok(!JSON.stringify(live).includes('purchasePrice'));
+  const kept: any = await (await f('/api/admin/products', { headers: { Cookie: cookie } })).json(); assert.equal(kept.find((x: any) => x.id === pid).purchasePrice, 111, 'purchase price kept');
+  assert.equal((await ok('publish_product', { product_id: pid })).result, 'already_published'); assert.equal((await approveAt(d.preview_url, now)).status, 409);
+  // Modification d'un produit en ligne, appliquée depuis la page.
+  const u = await ok('update_product', { product_id: pid, price: 310 }); assert.equal((await find(pid)).price, 320); await approveAt(u.preview_url, now); assert.equal((await find(pid)).price, 310);
+}
+
 section('Droits limités, révocation, journal, débit');
 {
   const reader = await connect('products.read');
