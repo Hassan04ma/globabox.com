@@ -1,3 +1,4 @@
+import { familyOfHex } from '../src/variants/families';
 import assert from 'node:assert/strict';
 import { BUILTIN_COLORS, COLOR_FAMILIES } from '../src/variants/colorLibrary';
 import { BUILTIN_SIZES, sizeSeries } from '../src/variants/sizeLibrary';
@@ -65,4 +66,6 @@ assert.equal(meta.jsonLd['@type'], 'ProductGroup'); assert.equal(meta.jsonLd.has
 assert.equal(meta.jsonLd.hasVariant[1].offers.url, 'https://globabox.com/?product=p&variant=n40');
 assert.equal(new Set(meta.jsonLd.hasVariant.map((v: any) => v.sku)).size, 3);
 assert.equal((buildPageMeta({ language: 'fr', product: { ...product, variants: undefined } }).jsonLd as any)['@type'], 'Product');
+// Famille proposée par la pipette.
+for (const [hex, family] of [['#9A4B22', 'marron'], ['#000000', 'noir'], ['#FFFFFF', 'blanc'], ['#D9C3A0', 'beige'], ['#B3122E', 'rouge'], ['#1F8A3B', 'vert'], ['#1F5FBF', 'bleu'], ['#808080', 'gris'], ['#F29CB7', 'rose'], ['#6A2C91', 'violet']]) assert.equal(familyOfHex(hex), family, hex);
 console.log(`variant model tests passed (${BUILTIN_COLORS.length} colours, ${BUILTIN_SIZES.length} sizes, ${BUILTIN_ATTRIBUTES.length} attributes)`);

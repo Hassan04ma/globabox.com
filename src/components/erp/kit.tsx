@@ -49,7 +49,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
     <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}
       className={`${btn} ${value === id ? 'border-[#59483B] bg-[#59483B] text-white' : 'border-[#e8dfd1] bg-white text-[#59483B]'}`}>{label}{n !== undefined ? <span className="opacity-70">({n})</span> : null}</button>))}</div>;
 }
-export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; key?: string }) {
   return <section className={`rounded-2xl border border-[#e8dfd1] bg-white p-4 shadow-sm ${className}`}>
     {(title || actions) && <div className="mb-3 flex flex-wrap items-center justify-between gap-2">{title && <h3 className="text-sm font-black text-[#59483B]">{title}</h3>}{actions}</div>}
     {children}</section>;

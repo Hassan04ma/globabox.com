@@ -19,6 +19,8 @@ jobs:
       - run: npx tsx tests/assistant.test.ts
       - run: npx tsx tests/productVideos.test.ts
       - run: npx tsx tests/seo.test.ts
+      - run: npx tsx tests/variantsModel.test.ts
+      - run: npx tsx tests/variantsEditor.test.ts
       - run: npm run build:cloudflare
       - run: bash scripts/test-local-d1.sh
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
@@ -26,4 +28,5 @@ jobs:
       - run: bash scripts/test-local-reviews.sh
       - run: bash scripts/test-local-staff.sh
       - run: bash scripts/test-local-erp.sh
+      - run: bash scripts/test-local-variants.sh
       - run: npx wrangler deploy --dry-run

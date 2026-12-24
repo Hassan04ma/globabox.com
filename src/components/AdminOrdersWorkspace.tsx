@@ -1,3 +1,4 @@
+import { itemDetails } from '../variants/model';
 import { ORDER_STATUSES, STATUS_LABELS } from '../orderStatuses';
 import { ClipboardList, Search, RefreshCw, Package, ChevronRight, Phone, MapPin, Trash2, Check, PhoneOff, Truck, PackageCheck, X } from 'lucide-react';
 import WhatsAppIcon from './WhatsAppIcon';
@@ -44,7 +45,7 @@ export default function AdminOrdersWorkspace(p:Props){
   return /^[5-7][0-9]{8}$/.test(local)?'212'+local:'';
  };
  const confirmationMessage = (order:Order) => {
-  const lines=order.items.map(item=>`• ${item.productName}${item.selectedSize?' ('+item.selectedSize+')':''}${item.selectedColor?' – '+item.selectedColor:''} × ${item.quantity}`).join('\n');
+  const lines=order.items.map(item=>`• ${item.productName}${itemDetails({...item,sku:undefined})} × ${item.quantity}`).join('\n');
   return `Bonjour ${order.fullName||''}, ici GLOBABOX 👋\n\nNous avons bien reçu votre commande ${order.reference} :\n${lines}\n\nTotal : ${Number(order.total||0).toLocaleString('fr-MA')} DH — paiement à la livraison.\nAdresse : ${order.city}, ${order.deliveryAddress}\n\nPouvez-vous nous confirmer la commande pour que nous lancions la livraison ? Merci !`;
  };
  const QUICK:[Order['status'],string,typeof Check,string,string][]=[
@@ -252,7 +253,7 @@ export default function AdminOrdersWorkspace(p:Props){
               <div>
                 <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">Articles de la commande</h4>
                 <div className="space-y-2">{order.items.map((item,i)=><div key={item.productId+'-'+i} className="flex justify-between gap-2 border-b border-slate-100 pb-2 text-xs text-[#59483B]">
-                  <span className="min-w-0 flex-1">{item.productName} × {item.quantity}</span><span className="shrink-0 font-bold">{item.price} DH</span>
+                  {item.image&&<img src={item.image} alt="" loading="lazy" className="h-10 w-10 rounded object-cover"/>}<span className="min-w-0 flex-1">{item.productName} × {item.quantity}{itemDetails(item)&&<span className="mt-0.5 block text-[11px] text-slate-500">{itemDetails(item).slice(2,-1)}</span>}</span><span className="shrink-0 font-bold">{item.price} DH</span>
                 </div>)}</div>
                 <p className="mt-3 text-xs font-black text-[#59483B]">Total : {order.total} DH</p>
               </div>

@@ -1,3 +1,5 @@
+import { STORE_DEPARTMENTS } from '../storefrontDepartments';
+import { getStoreSubcategories } from '../storefrontSubcategories';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, ShoppingBag, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus, Share2, Check } from 'lucide-react';
 import { Product, Language } from '../types';
@@ -263,7 +265,7 @@ Merci de confirmer la disponibilité et la livraison.`;
   const discountPercent = product.originalPrice && product.originalPrice > product.price
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
-  const categoryLabel = product.category.replace(/[_-]+/g, ' ');
+  const categoryLabel = STORE_DEPARTMENTS.find(d => d.id === product.category)?.name[language] || product.category.replace(/[_-]+/g, ' ');
   const descriptionText = product.description?.[language] || product.description?.fr || '';
   const longDescription = descriptionText.length > 320;
   const features = product.features?.[language] || [];
@@ -425,7 +427,7 @@ Merci de confirmer la disponibilité et la livraison.`;
           <div className="min-w-0 px-5 pb-10 pt-6 sm:px-8 lg:px-0 lg:pt-0">
             <div className="lg:sticky lg:top-[88px] lg:max-w-[460px]">
               <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-[#7f6334]">
-                {categoryLabel}{product.subcategory ? ` · ${product.subcategory.replace(/[_-]+/g, ' ').replace(new RegExp('^' + product.category + '\\s*', 'i'), '')}` : ''}
+                {categoryLabel}{product.subcategory ? ` · ${getStoreSubcategories(product.category).find(x => x.id === product.subcategory)?.name[language] || product.subcategory.replace(/[_-]+/g, ' ')}` : ''}
               </p>
               <h1 className="mt-3 text-[19px] font-medium uppercase leading-snug tracking-[.06em] text-[#59483B] sm:text-[22px]">
                 {productName}

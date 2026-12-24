@@ -28,3 +28,15 @@ const KEYS: Array<[string, RegExp]> = [
 ];
 /** Rattache une couleur saisie en texte libre (anciens produits) à une famille ; vide si inconnue. */
 export const familyOfName = (name: string) => { const n = normName(name); return KEYS.find(([, re]) => re.test(n))?.[0] || ''; };
+
+/** Famille proposée d'après la teinte, quand le nom ne dit rien ; l'administrateur peut la changer. */
+export function familyOfHex(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+  if (![r, g, b].every(Number.isFinite)) return '';
+  if (max < 0.16) return 'noir';
+  if (d < 0.06) return l > 0.9 ? 'blanc' : 'gris';
+  const h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+  if (h >= 15 && h < 55) { if (l > 0.9) return 'blanc'; if (d < 0.4 && l > 0.6) return 'beige'; if (max < 0.75) return 'marron'; return h < 40 ? 'orange' : 'jaune'; }
+  if (h < 15 || h >= 335) return l > 0.7 ? 'rose' : 'rouge';
+  return h < 70 ? 'jaune' : h < 165 ? 'vert' : h < 250 ? 'bleu' : h < 290 ? 'violet' : 'rose';
+}

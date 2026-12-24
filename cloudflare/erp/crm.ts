@@ -118,7 +118,7 @@ export async function handleCrm(request: Request, env: StaffEnv, url: URL): Prom
     for (let i = 0; i < a.orderIds.length; i += 50) {
       const chunk = a.orderIds.slice(i, i + 50);
       const r = await db.prepare(`SELECT id, status, data_json FROM orders WHERE id IN (${chunk.map(() => '?').join(',')})`).bind(...chunk).all<any>();
-      for (const o of r.results) { const d = JSON.parse(o.data_json); orders.push({ id: o.id, reference: d.reference || o.id, status: o.status, total: d.total, createdAt: d.createdAt || d.date, city: d.city, address: d.deliveryAddress, items: (d.items || []).map((it: any) => ({ name: it.productName || it.productId, quantity: it.quantity, size: it.selectedSize, color: it.selectedColor })), cancelReason: d.cancelReason }); }
+      for (const o of r.results) { const d = JSON.parse(o.data_json); orders.push({ id: o.id, reference: d.reference || o.id, status: o.status, total: d.total, createdAt: d.createdAt || d.date, city: d.city, address: d.deliveryAddress, items: (d.items || []).map((it: any) => ({ name: it.productName || it.productId, quantity: it.quantity, size: it.selectedSize, color: it.selectedColor, options: it.options, sku: it.sku })), cancelReason: d.cancelReason }); }
     }
     orders.sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
     const notes = await db.prepare('SELECT id, body, author, created_at FROM crm_notes WHERE phone = ? ORDER BY created_at DESC LIMIT 200').bind(phone).all<any>();

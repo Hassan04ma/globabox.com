@@ -125,10 +125,13 @@ export function combinations(axes: Axis[]): Record<string, string>[] {
 }
 const code = (s: string, n: number) => slugify(s).split('-').filter(Boolean).map((w, _i, all) => all.length > 1 ? w.slice(0, Math.max(2, Math.floor(n / all.length))) : w.slice(0, n)).join('').toUpperCase().slice(0, n + 2);
 export function skuBase(product: { sku?: string; name?: { fr?: string }; id?: string }) {
-  return (product.sku || '').trim() || 'GB-' + (code(product.name?.fr || '', 6) || 'PROD') + (product.id ? '-' + product.id.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() : '');
+  const words = slugify(product.name?.fr || '').split('-').filter(w => w.length > 2).slice(0, 2);
+  return (product.sku || '').trim() || 'GB-' + (words.map(w => w.slice(0, words.length > 1 ? 4 : 6)).join('').toUpperCase() || 'PROD') + (product.id ? '-' + product.id.replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase() : '');
 }
 export function makeSku(base: string, axes: Axis[], options: Record<string, string>, taken: Set<string>): string {
-  const parts = axes.map(a => { const v = a.values.find(x => x.id === options[a.attr]); return v ? (/^[\d.,]+$/.test(v.label.fr) ? v.label.fr.replace(/[.,]/, '-') : code(v.label.fr, a.attr === COLOR_ATTR ? 6 : 4)) : ''; }).filter(Boolean);
+  // Un axe à valeur unique (« Taille unique ») n'aide pas à distinguer : il n'allonge pas le SKU.
+  const useful = axes.filter(a => a.values.length > 1);
+  const parts = (useful.length ? useful : axes.slice(0, 1)).map(a => { const v = a.values.find(x => x.id === options[a.attr]); return v ? (/^[\d.,]+$/.test(v.label.fr) ? v.label.fr.replace(/[.,]/, '-') : code(v.label.fr, a.attr === COLOR_ATTR ? 6 : 4)) : ''; }).filter(Boolean);
   const root = [base, ...parts].join('-').slice(0, 56);
   let sku = root, n = 2;
   while (taken.has(sku.toUpperCase())) sku = `${root}-${n++}`;
@@ -169,4 +172,11 @@ export function cardView(p: Product, colorId?: string) {
   const best = use.reduce((a, b) => (b.price < a.price ? b : a));
   const media = mediaFor(pv, color, best.images?.length ? best : undefined);
   return { image: media.images[0]?.url || (media.colorScoped ? '' : p.image), price: best.price, originalPrice: best.originalPrice, available: open.length > 0, from: use.some(i => i.price !== best.price), label: color ? axis!.values.find(v => v.id === color)?.label : undefined, colorId: color };
+}
+
+/** Détail d'une ligne de commande tel qu'enregistré à l'achat ; les anciennes commandes n'ont que taille et couleur en texte. */
+export function itemDetails(item: { options?: OrderOption[]; selectedColor?: string; selectedSize?: string; sku?: string }, lang: Lang = 'fr'): string {
+  const values = item.options?.length ? item.options.map(o => textOf(o.value, lang)) : [item.selectedColor, item.selectedSize].filter(Boolean);
+  const text = [...values, ...(item.sku ? [`SKU ${item.sku}`] : [])].join(' · ');
+  return text ? ` (${text})` : '';
 }

@@ -102,7 +102,8 @@ export async function withVariantSummary(db: D1Database, products: any[]): Promi
     const d = p?.variantMode === 'variants' ? data.get(p.id) : undefined;
     if (!d) return p;
     const stock = d.variants.reduce((s, v) => s + Math.max(0, v.stock - (v.reserved || 0)), 0);
-    return { ...p, variantSummary: { count: d.variants.length, active: d.variants.filter(v => v.active).length, stock, low: d.variants.filter(v => v.active && v.stock - (v.reserved || 0) <= v.lowStock).length,
+    const open = d.variants.filter(v => v.active && !v.forceOut && v.stock - (v.reserved || 0) > 0), few = open.length > 0 && open.every(v => v.stock - (v.reserved || 0) <= v.lowStock);
+    return { ...p, inStock: open.length > 0, stockStatus: !open.length ? 'out_of_stock' : few ? 'limited' : 'in_stock', variantSummary: { count: d.variants.length, active: d.variants.filter(v => v.active).length, stock, low: d.variants.filter(v => v.active && v.stock - (v.reserved || 0) <= v.lowStock).length,
       colors: (d.config.axes.find(a => a.attr === COLOR_ATTR)?.values || []).map(v => ({ hex: v.hex, kind: v.kind, image: v.image, label: v.label })) } };
   });
 }
