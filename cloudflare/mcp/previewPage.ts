@@ -2,7 +2,7 @@
 import { audit, authenticate } from '../staff';
 import { allowed, ensureMcpSchema, ipOf, json, ToolError, type McpEnv } from './common';
 import { esc, loginFields, notice, ownerFor, page, sameOrigin } from './pages';
-import { approve, isApproved, load, previewProductId, publicPreview, versionOf, view, type Ctx, type Stored } from './products';
+import { approve, isApproved, load, previewProductId, publicPreview, publish, versionOf, view, type Ctx, type Stored } from './products';
 import { chatgptPrincipal } from './tools';
 
 const LANG = [['fr', 'Français'], ['ar', 'Arabe'], ['en', 'Anglais']] as const;
@@ -16,7 +16,7 @@ export async function handlePreview(request: Request, env: McpEnv, url: URL): Pr
   let s: Stored; try { s = await load(ctx, id); } catch (e) { if (e instanceof ToolError) return gone(); throw e; }
   if (m[2]) return request.method === 'GET' ? json(await publicPreview(ctx, s)) : json({ error: 'method_not_allowed' }, 405);
 
-  const version = await versionOf(s.payload), v: any = view(ctx, s), live = s.active && !s.pending;
+  let version = await versionOf(s.payload), v: any = view(ctx, s), live = s.active && !s.pending;
   let message = '', status = 200, cookie: string | undefined, owner = !!(await authenticate(request, env))?.isOwner;
   if (request.method === 'POST') {
     if (!sameOrigin(request)) return page('Demande refusée', notice('Cette demande ne vient pas de globabox.com.', 'bad'), { status: 403 });
@@ -28,7 +28,21 @@ export async function handlePreview(request: Request, env: McpEnv, url: URL): Pr
     else {
       const r = await ownerFor(request, env, form);
       if (!r.owner) refuse(r.error!, r.status!);
-      else { cookie = r.cookie; owner = true; await approve(ctx, id, version, r.owner.id); await audit(env.DB, request, r.owner, 'mcp.publish_approved', 'product', id, undefined, { version }); }
+      else { cookie = r.cookie; owner = true; await approve(ctx, id, version, r.owner.id); await audit(env.DB, request, r.owner, 'mcp.publish_approved', 'product', id, undefined, { version });
+        if (form.get('action') === 'publish') {
+          // Le propriétaire publie lui-même : mêmes contrôles que publish_product, et les prix d'achat enregistrés restent intacts (aucun droit dessus).
+          const as = { ...chatgptPrincipal('preview', new Set(['products.read', 'products.publish'])), id: r.owner.id, username: r.owner.username, name: r.owner.name };
+          let outcome = '';
+          try { outcome = await publish({ ...ctx, principal: as }, id); }
+          catch (e) {
+            if (!(e instanceof ToolError)) console.error('[GLOBABOX] publish from preview failed', e);
+            outcome = e instanceof ToolError ? e.code : 'internal_error';
+            refuse(`Rien n’a été publié. ${e instanceof ToolError ? e.message : 'Erreur interne : réessayez dans un instant.'} (${outcome})`, e instanceof ToolError ? 409 : 500);
+          }
+          await audit(env.DB, request, r.owner, 'mcp.publish_product', 'product', id, undefined, { outcome, from: 'preview_page' });
+          s = await load(ctx, id); version = await versionOf(s.payload); v = view(ctx, s); live = s.active && !s.pending;
+        }
+      }
     }
   } else if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method_not_allowed' }, 405);
 
@@ -36,10 +50,11 @@ export async function handlePreview(request: Request, env: McpEnv, url: URL): Pr
   const photos = (list: any[]) => `<div class="photos">${list.map(i => `<img src="${esc(i.url)}" alt="${esc(i.alt?.fr || '')}" loading="lazy">`).join('')}</div>`;
   const facts: Array<[string, unknown]> = [['Catégorie', v.category], ['Marque', v.brand], ['Prix', money(v.price_mad)], ['Prix barré', money(v.compare_at_price_mad)], ['SKU', v.sku], ...(v.variants ? [] : [['Stock', v.stock ?? 'non renseigné'] as [string, unknown]]), ['Adresse', `/?product=${id}`], ['Titre SEO', v.seo.title], ['Description SEO', v.seo.description]];
   const variants = v.variants ? `<div class="card"><h2>${v.variants.length} variante${v.variants.length > 1 ? 's' : ''}</h2><div class="scroll"><table><tr><th>SKU</th><th>Couleur</th><th>Taille</th><th>Prix</th><th>Promotion</th><th>Stock</th></tr>${v.variants.map((x: any) => `<tr><td>${esc(x.sku)}${x.active ? '' : ' (masquée)'}</td><td>${esc(x.color ?? '—')}</td><td>${esc(x.size ?? '—')}</td><td>${esc(money(x.price_mad))}</td><td>${esc(money(x.promo_price_mad))}</td><td>${esc(x.stock)}</td></tr>`).join('')}</table></div></div>` : '';
-  const decision = live ? notice('Cette fiche est en ligne. Aucune modification en attente.', 'good')
-    : ok ? notice('Accord enregistré pour une heure. Retournez dans ChatGPT et écrivez : « Publie ».', 'good')
+  const publishButton = `<button class="full" name="action" value="publish">${s.pending ? 'Appliquer en boutique maintenant' : 'Publier maintenant'}</button>`, hidden = `<input type="hidden" name="version" value="${version}">${owner ? '' : loginFields}`;
+  const decision = live ? `<div class="card good" role="status">Cette fiche est en ligne. Aucune modification en attente. <a href="${esc(v.store_url)}">Voir la fiche en boutique</a></div>`
+    : ok ? `${notice('Accord enregistré pour une heure. La fiche n’est pas encore en ligne : publiez-la ici, ou écrivez « Publie » dans ChatGPT.', 'good')}<form method="post" class="card">${hidden}${publishButton}</form>`
     : !v.ready_to_publish ? `<div class="card bad"><h2>À compléter avant publication</h2><ul>${v.blocking.map((b: any) => `<li>${esc(b.message)}</li>`).join('')}</ul></div>`
-    : `<form method="post" class="card"><h2>${s.pending ? 'Appliquer ces modifications en boutique ?' : 'Publier cette fiche ?'}</h2><p>Votre accord vaut pour cette version exacte, une seule fois. Rien n’est visible par vos clients avant.</p><input type="hidden" name="version" value="${version}">${owner ? '' : loginFields}<button class="full">Je donne mon accord</button></form>`;
+    : `<form method="post" class="card"><h2>${s.pending ? 'Appliquer ces modifications en boutique ?' : 'Publier cette fiche ?'}</h2><p>Votre accord vaut pour cette version exacte, une seule fois. Rien n’est visible par vos clients avant.</p>${hidden}${publishButton}<button class="full alt">Donner seulement mon accord, ChatGPT publiera</button></form>`;
   return page(v.name.fr, `<p class="muted">${s.pending ? 'Produit en ligne, modifications en attente' : s.active ? 'Produit en ligne' : 'Brouillon, invisible en boutique'}</p>${message}${decision}
     ${v.advice.length && !live ? `<div class="card"><h2>Conseils</h2><ul>${v.advice.map((a: any) => `<li>${esc(a.message)}</li>`).join('')}</ul></div>` : ''}
     <div class="grid"><div class="card"><h2>Informations</h2><table>${facts.map(([k, x]) => `<tr><th>${esc(k)}</th><td>${esc(x ?? '—')}</td></tr>`).join('')}</table></div>

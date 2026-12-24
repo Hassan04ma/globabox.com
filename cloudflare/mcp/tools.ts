@@ -127,7 +127,7 @@ export function chatgptPrincipal(grantId: string, scopes: Set<string>): Principa
   return { id: 'mcp:' + grantId, username: 'chatgpt', name: 'ChatGPT', role: 'mcp', isOwner: false, permissions };
 }
 
-export const INSTRUCTIONS = `GLOBABOX product sheets (Moroccan online store, prices in MAD). Workflow for new photos: 1) search_products to avoid duplicates; 2) upload_product_images; 3) list_categories and list_attributes; 4) ask the owner in one message for missing price, stock, sizes and brand, never invent them; 5) create_product (draft) with French, Arabic and English texts, SEO and ALT texts; 6) preview_product and give the link to the owner; 7) publish_product only after the owner approved on that page. Reply in the owner's language. Orders, customers, payments and purchase costs are not accessible.`;
+export const INSTRUCTIONS = `GLOBABOX product sheets (Moroccan online store, prices in MAD). Workflow for new photos: 1) search_products to avoid duplicates; 2) upload_product_images; 3) list_categories and list_attributes; 4) ask the owner in one message for missing price, stock, sizes and brand, never invent them; 5) create_product (draft) with French, Arabic and English texts, SEO and ALT texts; 6) preview_product and give the link to the owner; 7) the owner can publish directly on that page; call publish_product only if the owner asks for it after approving there, and never say a product is published unless a tool result shows status "published". Reply in the owner's language. Orders, customers, payments and purchase costs are not accessible.`;
 
 /** Ce qui est journalisé : jamais le contenu complet ni les liens de téléchargement. */
 export async function logCall(ctx: Ctx, tool: Tool, args: any, outcome: string, id = '') {

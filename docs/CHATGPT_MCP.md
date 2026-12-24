@@ -49,7 +49,7 @@ ChatGPT cherche les doublons, envoie les photos, crée le brouillon puis donne u
 }
 ```
 
-Ouvrez le lien d'aperçu, vérifiez, cliquez sur **Je donne mon accord**, puis écrivez « Publie » dans ChatGPT.
+Ouvrez le lien d'aperçu, vérifiez, puis cliquez sur **Publier maintenant** : la fiche est en ligne aussitôt. Vous pouvez aussi donner seulement votre accord et écrire « Publie » dans ChatGPT.
 
 ## Outils
 
