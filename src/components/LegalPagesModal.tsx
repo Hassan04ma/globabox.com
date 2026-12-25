@@ -63,32 +63,32 @@ export default function LegalPagesModal({isOpen,onClose,initialTab='about',langu
   if(!isOpen)return null;
   const c=policyContent[language];
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#2b221b]/75 p-3 backdrop-blur-sm sm:p-6" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#59483B]/45 p-3 backdrop-blur-sm sm:p-6" onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
       <div role="dialog" aria-modal="true" aria-label={c.title} dir={language==='ar'?'rtl':'ltr'} className="flex h-[min(90vh,760px)] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-[#e8dfd1] bg-[#F7F3ED] px-5 py-5 text-[#59483B] sm:px-7">
           <div><h2 className="text-lg font-black sm:text-xl">{c.title}</h2><p className="mt-1 text-xs text-[#7d6c5e]">{c.subtitle}</p></div>
           <button type="button" onClick={onClose} aria-label={language==='ar'?'إغلاق':'Close'} className="rounded-xl p-2 hover:bg-white"><X size={22}/></button>
         </header>
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-[#F7F3ED] p-3 md:w-[220px] md:flex-col md:border-b-0 md:border-e" aria-label={c.title}>
+          <nav className="flex shrink-0 gap-2 overflow-x-auto border-b border-[#ebe2d5] bg-[#F7F3ED] p-3 md:w-[220px] md:flex-col md:border-b-0 md:border-e" aria-label={c.title}>
             {policyKeys.map(key=>{
               const Icon=icons[key];
               return <button type="button" key={key} onClick={()=>setActive(key)} aria-current={active===key?'page':undefined}
-                className={'flex shrink-0 items-center gap-2 rounded-xl px-3 py-3 text-start text-xs font-bold transition md:w-full '+(active===key?'bg-[#59483B] text-white':'bg-white text-slate-700 hover:bg-[#e8dfd1]')}>
+                className={'flex shrink-0 items-center gap-2 rounded-xl px-3 py-3 text-start text-xs font-bold transition md:w-full '+(active===key?'bg-[#866632] text-white':'bg-white text-[#6b5a4c] hover:bg-[#e8dfd1]')}>
                 <Icon size={17}/><span>{c.labels[key]}</span>
               </button>;
             })}
           </nav>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-7 sm:px-8">
-            <h3 className="mb-5 border-b border-slate-100 pb-4 text-2xl font-black text-[#59483B]">{c.labels[active]}</h3>
-            <div className="space-y-4">{c.pages[active].map((paragraph,i)=><p key={i} className="text-sm leading-8 text-slate-700">{paragraph}</p>)}</div>
+            <h3 className="mb-5 border-b border-[#ebe2d5] pb-4 text-2xl font-black text-[#59483B]">{c.labels[active]}</h3>
+            <div className="space-y-4">{c.pages[active].map((paragraph,i)=><p key={i} className="text-sm leading-8 text-[#6b5a4c]">{paragraph}</p>)}</div>
             {active==='contact' && <div className="mt-8 grid gap-3">
               <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e8dfd1] bg-[#F7F3ED] px-4 text-sm font-bold text-[#59483B] hover:bg-[#e8dfd1]"><WhatsAppIcon className="h-5 w-5"/>{c.support}<ArrowUpRight size={15}/></a>
-              <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-bold text-[#59483B] hover:bg-slate-50"><PhoneCall size={18}/>{c.call} <span dir="ltr">{ORDER_SUPPORT_NUMBER}</span></a>
-              {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-bold text-[#59483B] hover:bg-slate-50"><Mail size={18}/><span dir="ltr">{CONTACT_EMAIL}</span></a>}
-              <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700"><MapPin size={18}/>{c.location}</div>
+              <a href={'tel:'+ORDER_SUPPORT_NUMBER} className="flex min-h-12 items-center gap-3 rounded-xl border border-[#ebe2d5] px-4 text-sm font-bold text-[#59483B] hover:bg-[#FBF8F3]"><PhoneCall size={18}/>{c.call} <span dir="ltr">{ORDER_SUPPORT_NUMBER}</span></a>
+              {CONTACT_EMAIL && <a href={CONTACT_EMAIL_LINK} className="flex min-h-12 items-center gap-3 rounded-xl border border-[#ebe2d5] px-4 text-sm font-bold text-[#59483B] hover:bg-[#FBF8F3]"><Mail size={18}/><span dir="ltr">{CONTACT_EMAIL}</span></a>}
+              <div className="flex items-start gap-3 rounded-xl border border-[#ebe2d5] px-4 py-3 text-sm text-[#6b5a4c]"><MapPin size={18}/>{c.location}</div>
             </div>}
-            <div className="mt-8 rounded-xl bg-[#F7F3ED] px-4 py-3 text-xs leading-6 text-slate-600">{c.note}</div>
+            <div className="mt-8 rounded-xl bg-[#F7F3ED] px-4 py-3 text-xs leading-6 text-[#6b5a4c]">{c.note}</div>
           </div>
         </div>
       </div>

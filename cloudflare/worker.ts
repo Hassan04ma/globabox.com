@@ -89,10 +89,20 @@ async function listProducts(db: D1Database, includeDrafts: boolean, allowDemoCat
   return [...databaseProducts.filter(p => includeDrafts || publicProduct(p)),
     ...PRODUCTS.filter(p => (includeDrafts || publicProduct(p)) && !storedIds.has(p.id))];
 }
+/**
+ * Same checkout attempt → same order id, so a retry after a lost response can never create a second order:
+ * the primary key refuses it, atomically with the stock reservation. The HMAC keeps ids and references unguessable.
+ */
+async function checkoutOrderId(env: Env, attempt: unknown): Promise<string | undefined> {
+  if (typeof attempt !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(attempt) || !env.ADMIN_SESSION_SECRET) return undefined;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', encoder.encode(env.ADMIN_SESSION_SECRET), {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
+  const hex = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode('checkout:' + attempt.toLowerCase())))].map(b => b.toString(16).padStart(2,'0')).join('');
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20,32)}`;
+}
 // Used by both public COD checkout and the admin's isolated diagnostic.
 // Never acknowledge a customer order until D1 confirms the write and readback.
-async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<typeof quoteOrder>,{ok:true}>, diagnostic = false) {
-  const id = crypto.randomUUID();
+async function persistValidatedOrder(db: D1Database, priced: Extract<ReturnType<typeof quoteOrder>,{ok:true}>, diagnostic = false, id: string = crypto.randomUUID()) {
   const now = new Date().toISOString();
   const record = {
     ...priced.order,
@@ -681,12 +691,23 @@ export default {
         if (env.STORE_ACCEPTING_ORDERS !== 'true')
           return json({error:'La boutique n’accepte pas encore de commandes. Veuillez revenir bientôt.'},503);
         const requestBody = await readBody(request);
+        const orderId = await checkoutOrderId(env, (requestBody as any)?.checkoutId);
+        const alreadySaved = async () => {
+          const row = orderId ? await env.DB.prepare('SELECT data_json FROM orders WHERE id=?').bind(orderId).first<{data_json:string}>() : null;
+          if (!row) return null;
+          // Only what the customer already received at checkout: never staff notes, assignment or shipping data added since.
+          const { id, reference, date, createdAt, subtotal, shippingCost, total, finalTotal, freeShipping, items } = JSON.parse(row.data_json);
+          return json({ success: true, duplicate: true, order: { id, reference, date, createdAt, subtotal, shippingCost, total, finalTotal, freeShipping, status: 'pending',
+            items: (items || []).map((i: any) => ({ productId: i.productId, productName: i.productName, image: i.image, price: i.price, quantity: i.quantity, selectedSize: i.selectedSize, selectedColor: i.selectedColor, variantId: i.variantId })) } }, 200);
+        };
+        const earlier = await alreadySaved();
+        if (earlier) return earlier;
         const catalog = await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'));
         const quote = quoteOrder(requestBody, catalog);
         if ('error' in quote) { const { ok: _ok, status, ...detail } = quote; return json(detail, status); }
         let record: Awaited<ReturnType<typeof persistValidatedOrder>>;
-        try { record = await persistValidatedOrder(env.DB,quote); }
-        catch (e) { if (isShortage(e)) return json({ error: 'Not enough stock for this option.', code: 'insufficient_stock' }, 409); throw e; }
+        try { record = await persistValidatedOrder(env.DB,quote,false,orderId); }
+        catch (e) { const twin = await alreadySaved(); if (twin) return twin; if (isShortage(e)) return json({ error: 'Not enough stock for this option.', code: 'insufficient_stock' }, 409); throw e; }
         return json({ success: true, order: record }, 201);
       }
       const orderMatch = path.match(/^\/api\/orders\/([^/]+)$/);

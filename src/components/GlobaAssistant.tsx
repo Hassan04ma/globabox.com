@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, Minus, RotateCcw, Send, ShoppingBag, Eye, Zap, ChevronDown, Mic, Square, Volume2, Check, ArrowRight, Phone } from 'lucide-react';
+import Price, { DiscountBadge, discountOf } from './Price';
 import type { CartItem, Language, Product } from '../types';
 import { buildWhatsAppUrl } from '../contactConfig';
 import WhatsAppIcon from './WhatsAppIcon';
@@ -186,7 +187,7 @@ function toCartProduct(p: AssistantProduct, local: Product[]): Product {
   } as Product;
 }
 
-const chipCls = (active: boolean) => `min-h-8 rounded-full border px-2.5 text-[11px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B89455] ${active ? 'border-[#59483B] bg-[#59483B] text-white' : 'border-[#e8dfd1] bg-white text-[#59483B] hover:border-[#B89455]'}`;
+const chipCls = (active: boolean) => `min-h-8 rounded-full border px-2.5 text-[11px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B89455] ${active ? 'border-[#59483B] bg-[#866632] text-white' : 'border-[#e8dfd1] bg-white text-[#59483B] hover:border-[#B89455]'}`;
 
 /* ------------------------------------------------------------ product card */
 
@@ -212,13 +213,12 @@ function ProductCardMini({ p, language, onAdd, onBuy, onDetails }: {
       <div className="flex gap-3">
         <button type="button" onClick={() => onDetails(p)} className="relative h-[86px] w-[86px] shrink-0 overflow-hidden rounded-xl bg-[#F7F3ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]" aria-label={`${t.details} — ${name}`}>
           {p.image ? <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <ShoppingBag className="m-auto h-6 w-6 text-[#B89455]" />}
-          {p.discountPercent ? <span className="absolute start-1 top-1 rounded-full bg-[#8F6F3C] px-1.5 py-0.5 text-[10px] font-bold text-white">-{p.discountPercent}%</span> : null}
+          {discountOf(p.price, p.originalPrice) > 0 && <DiscountBadge percent={discountOf(p.price, p.originalPrice)} className="absolute start-1 top-1" />}
         </button>
         <div className="min-w-0 flex-1">
           <h4 className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#59483B]">{name}</h4>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[14px] font-bold text-[#59483B]">{p.price} MAD</span>
-            {p.originalPrice ? <span className="text-[11px] text-[#9a8a7c] line-through">{p.originalPrice} MAD</span> : null}
+            <Price price={p.price} original={p.originalPrice} language={language} size="sm" />
           </div>
           <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-medium ${out ? 'text-[#a0522d]' : p.stockStatus === 'limited' ? 'text-[#8F6F3C]' : 'text-[#5f7a54]'}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${out ? 'bg-[#a0522d]' : p.stockStatus === 'limited' ? 'bg-[#B89455]' : 'bg-[#6f8f62]'}`} />
@@ -245,10 +245,10 @@ function ProductCardMini({ p, language, onAdd, onBuy, onDetails }: {
         <button type="button" onClick={() => onDetails(p)} className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-[#e8dfd1] bg-white px-2 text-[11px] font-semibold text-[#59483B] hover:border-[#B89455] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
           <Eye size={13} aria-hidden="true" />{t.details}
         </button>
-        <button type="button" disabled={out} onClick={() => check() && onAdd(p, size, color)} className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-[#B89455] bg-[#F7F3ED] px-2 text-[11px] font-semibold text-[#59483B] hover:bg-[#efe5d5] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
+        <button type="button" disabled={out} onClick={() => check() && onAdd(p, size, color)} className="flex min-h-9 items-center justify-center gap-1 rounded-full border border-[#B89455] bg-gb-cream px-2 text-[11px] font-semibold text-gb-gold-text hover:bg-[#fbeed2] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
           <ShoppingBag size={13} aria-hidden="true" />{t.add}
         </button>
-        <button type="button" disabled={out} onClick={() => check() && onBuy(p, size, color)} className="flex min-h-9 items-center justify-center gap-1 rounded-full bg-[#59483B] px-2 text-[11px] font-semibold text-white hover:bg-[#4a3c31] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
+        <button type="button" disabled={out} onClick={() => check() && onBuy(p, size, color)} className="flex min-h-9 items-center justify-center gap-1 rounded-full bg-gb-green px-2 text-[11px] font-semibold text-white hover:bg-gb-green-dark disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
           <Zap size={13} aria-hidden="true" />{t.buy}
         </button>
       </div>
@@ -282,7 +282,7 @@ function ConfirmCard({ action, status, language, onConfirm, onCancel }: {
       {p && (
         <div className="flex items-center gap-3">
           {p.image ? <img src={p.image} alt="" className="h-14 w-14 rounded-lg object-cover" /> : null}
-          <div className="min-w-0"><p className="line-clamp-2 text-[12.5px] font-semibold text-[#59483B]">{name}</p><p className="text-[13px] font-bold text-[#59483B]">{p.price} MAD</p></div>
+          <div className="min-w-0"><p className="line-clamp-2 text-[12.5px] font-semibold text-[#59483B]">{name}</p><Price price={p.price} original={p.originalPrice} language={language} size="sm" /></div>
         </div>
       )}
       {p?.colors?.length ? <div role="group" aria-label={t.color} className="mt-2 flex flex-wrap gap-1.5">{p.colors.map(c => <button key={c} type="button" aria-pressed={color === c} className={chipCls(color === c)} onClick={() => setColor(c)}>{c}</button>)}</div> : null}
@@ -297,7 +297,7 @@ function ConfirmCard({ action, status, language, onConfirm, onCancel }: {
       )}
       {hint && <p role="alert" className="mt-1.5 text-[11px] font-semibold text-[#a0522d]">{hint}</p>}
       <div className="mt-2.5 flex gap-2">
-        <button type="button" onClick={confirm} className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#59483B] px-3 text-[12px] font-semibold text-white hover:bg-[#4a3c31] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
+        <button type="button" onClick={confirm} className="flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#866632] px-3 text-[12px] font-semibold text-white hover:bg-[#6f5427] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
           <Check size={14} aria-hidden="true" />{action.type === 'cart_add' ? t.confirmAdd : t.confirm}
         </button>
         <button type="button" onClick={onCancel} className="min-h-9 rounded-full border border-[#e8dfd1] px-4 text-[12px] font-semibold text-[#59483B] hover:border-[#B89455]">{t.cancel}</button>
@@ -685,7 +685,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
     <div dir={isRtl ? 'rtl' : 'ltr'} className="globa-ai">
       {/* Floating animated character, beside the WhatsApp button (never on top of it). */}
       {!open && (
-        <div className="fixed bottom-4 end-[84px] z-[60] sm:bottom-5 sm:end-[92px]">
+        <div className="gb-dock fixed bottom-4 end-[84px] z-[60] sm:bottom-5 sm:end-[92px]">
           {bubble && (
             <div role="status" className={`${selectedProduct ? 'max-sm:hidden ' : ''}globa-fade absolute bottom-[calc(100%+4px)] end-0 w-[min(250px,calc(100vw-110px))] rounded-2xl rounded-ee-md border border-[#eadfce] bg-white py-3 ps-3.5 pe-8 text-[12.5px] font-medium leading-relaxed text-[#59483B] shadow-[0_12px_32px_rgba(89,72,59,.16)]`}>
               <button type="button" onClick={openPanel} className="whitespace-pre-line text-start">{t.bubble}</button>
@@ -750,7 +750,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
               <p className="text-[13px] font-semibold text-[#59483B]">{vt.micTitle}</p>
               <p className="mt-1 text-[11.5px] leading-relaxed text-[#7d6c5e]">{vt.micText}</p>
               <div className="mt-2 flex gap-2">
-                <button type="button" onClick={acceptMic} className="flex min-h-9 items-center gap-1.5 rounded-full bg-[#59483B] px-4 text-[12px] font-semibold text-white hover:bg-[#4a3c31]"><Mic size={14} aria-hidden="true" />{vt.micAllow}</button>
+                <button type="button" onClick={acceptMic} className="flex min-h-9 items-center gap-1.5 rounded-full bg-[#866632] px-4 text-[12px] font-semibold text-white hover:bg-[#6f5427]"><Mic size={14} aria-hidden="true" />{vt.micAllow}</button>
                 <button type="button" onClick={() => setMicNotice(null)} className="min-h-9 rounded-full border border-[#e8dfd1] px-4 text-[12px] font-semibold text-[#59483B]">{vt.cancel}</button>
               </div>
             </div>
@@ -764,7 +764,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
                   {m.role === 'assistant' && <img src="/globa/globa-avatar-112.webp" alt="" width={28} height={28} className="mb-0.5 h-7 w-7 shrink-0 rounded-full border border-[#eadfce] object-cover" />}
                   <div dir={m.dir || 'auto'}
                     className={`globa-fade whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed ${m.role === 'user'
-                      ? 'rounded-ee-md bg-[#59483B] text-white'
+                      ? 'rounded-ee-md bg-[#866632] text-white'
                       : 'rounded-es-md border border-[#eee5d8] bg-white text-[#4a3c31] shadow-[0_1px_4px_rgba(89,72,59,.05)]'}`}>
                     {m.audio ? (
                       <span className="block">
@@ -876,7 +876,7 @@ export default function GlobaAssistant({ language, products, selectedProduct, ca
                 className="max-h-28 min-h-[44px] min-w-0 flex-1 resize-none rounded-2xl border border-[#e8dfd1] bg-[#FBF8F3] px-3.5 py-2.5 text-[16px] leading-snug text-[#4a3c31] placeholder:text-[#a3968a] focus:border-[#B89455] focus:outline-none focus:ring-2 focus:ring-[#B89455]/25 sm:text-[14px]" />
               {input.trim() ? (
                 <button type="submit" aria-label={t.send}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#59483B] text-white transition hover:bg-[#4a3c31] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#866632] text-white transition hover:bg-[#6f5427] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#59483B]">
                   <Send size={17} className={isRtl ? '-scale-x-100' : ''} aria-hidden="true" />
                 </button>
               ) : (

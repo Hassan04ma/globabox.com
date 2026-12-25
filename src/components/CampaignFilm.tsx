@@ -44,7 +44,7 @@ export default function CampaignFilm({ language, onSelectDepartment }: { languag
           <span className="mb-4 inline-flex items-center gap-3 text-[11px] font-semibold tracking-[.3em] text-[#E6CF9F]"><span className="h-px w-8 bg-[#B89455]" />{t.eyebrow}</span>
           <h2 className="gb-hero-title text-[40px] leading-[1.05] text-white sm:text-[54px] lg:text-[64px]">{t.title}</h2>
           <p className="mt-4 max-w-[400px] text-[14px] leading-7 text-white/85 sm:text-[15px]">{t.text}</p>
-          <button type="button" onClick={() => onSelectDepartment('bijoux')} className="mt-7 inline-flex min-h-11 w-fit items-center gap-3 rounded-full bg-[#F7F3ED] px-6 text-[12px] font-semibold tracking-wide text-[#59483B] transition hover:bg-[#B89455] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6CF9F]">
+          <button type="button" onClick={() => onSelectDepartment('bijoux')} className="mt-7 inline-flex min-h-11 w-fit items-center gap-3 rounded-full bg-[#F7F3ED] px-6 text-[12px] font-semibold tracking-wide text-[#59483B] transition hover:bg-[#6f5427] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E6CF9F]">
             {t.cta}<ArrowRight size={16} className={rtl ? 'rotate-180' : ''} aria-hidden="true" />
           </button>
         </div>

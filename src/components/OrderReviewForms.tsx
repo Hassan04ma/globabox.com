@@ -72,23 +72,23 @@ function ReviewForm({ item, reference, phone, language, onDone, onCancel }: {
       </fieldset>
       <label className="block text-xs font-bold text-[#59483B]">{t.name}
         <input value={name} onChange={e => setName(e.target.value)} maxLength={30} autoComplete="given-name"
-          className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 px-3 text-sm font-normal" /></label>
+          className="mt-1 min-h-11 w-full rounded-lg border border-[#ebe2d5] px-3 text-sm font-normal" /></label>
       <label className="block text-xs font-bold text-[#59483B]">{t.comment} *
         <textarea value={comment} onChange={e => setComment(e.target.value)} required minLength={3} maxLength={1000} rows={4} placeholder={t.commentPh}
-          className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal" /></label>
+          className="mt-1 w-full rounded-lg border border-[#ebe2d5] px-3 py-2 text-sm font-normal" /></label>
       <div>
         <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#d9cdbb] px-3 text-xs font-bold text-[#59483B] hover:bg-[#F7F3ED]">
           <Camera size={16} />{photo ? photo.name.slice(0, 30) : t.photo}
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
             onChange={e => { const f = e.target.files?.[0] || null; if (f && !/^image\/(jpeg|png|webp)$/.test(f.type)) { setError(t.errors.image); return; } setPhoto(f); }} />
         </label>
-        {photo && <button type="button" onClick={() => setPhoto(null)} aria-label={t.cancel} className="ms-2 align-middle text-slate-500"><X size={16} /></button>}
+        {photo && <button type="button" onClick={() => setPhoto(null)} aria-label={t.cancel} className="ms-2 align-middle text-[#6b5a4c]"><X size={16} /></button>}
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={sending} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#59483B] px-4 text-xs font-bold text-white disabled:opacity-60">
+        <button type="submit" disabled={sending} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#866632] px-4 text-xs font-bold text-white disabled:opacity-60">
           {sending && <Loader2 size={14} className="animate-spin" />}{t.send}</button>
-        <button type="button" onClick={onCancel} className="min-h-11 rounded-lg border border-slate-200 px-4 text-xs font-bold text-[#59483B]">{t.cancel}</button>
+        <button type="button" onClick={onCancel} className="min-h-11 rounded-lg border border-[#ebe2d5] px-4 text-xs font-bold text-[#59483B]">{t.cancel}</button>
       </div>
     </form>
   );

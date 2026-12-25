@@ -40,20 +40,20 @@ export default function FAQSection({language}:{language:Language}) {
   const [open, setOpen]=useState<number|null>(0);
   const c=copy[language];
   return (
-    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-slate-100 bg-[#F7F3ED] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
+    <section id="faq-section" dir={language==='ar'?'rtl':'ltr'} className="border-t border-[#ebe2d5] bg-[#F7F3ED] px-4 py-14 sm:px-6 lg:px-10 lg:py-20">
       <div className="mx-auto max-w-3xl lg:grid lg:max-w-[1680px] lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-start lg:gap-16 xl:gap-24">
         <div className="mb-8 text-center lg:sticky lg:top-48 lg:mb-0 lg:text-start">
           <CircleHelp className="mx-auto mb-3 text-[#59483B] lg:mx-0" size={27}/>
           <h2 className="text-2xl font-extrabold text-[#59483B] sm:text-3xl lg:text-4xl">{c.title}</h2>
-          <p className="mt-2 text-sm text-slate-600">{c.subtitle}</p>
+          <p className="mt-2 text-sm text-[#6b5a4c]">{c.subtitle}</p>
         </div>
         <div className="space-y-3">
-          {c.questions.map((item,i)=><div key={i} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {c.questions.map((item,i)=><div key={i} className="overflow-hidden rounded-xl border border-[#ebe2d5] bg-white">
             <button type="button" onClick={()=>setOpen(open===i?null:i)} aria-expanded={open===i}
-              className="flex w-full items-center justify-between gap-4 p-4 text-start text-sm font-bold text-slate-800 hover:text-[#59483B]">
-              {item.q}<ChevronDown size={18} className={'shrink-0 transition-transform '+(open===i?'rotate-180 text-[#59483B]':'text-slate-400')}/>
+              className="flex w-full items-center justify-between gap-4 p-4 text-start text-sm font-bold text-[#59483B] hover:text-[#59483B]">
+              {item.q}<ChevronDown size={18} className={'shrink-0 transition-transform '+(open===i?'rotate-180 text-[#59483B]':'text-[#7d6c5e]')}/>
             </button>
-            {open===i&&<p className="border-t border-slate-100 px-4 py-4 text-sm leading-7 text-slate-600">{item.a}</p>}
+            {open===i&&<p className="border-t border-[#ebe2d5] px-4 py-4 text-sm leading-7 text-[#6b5a4c]">{item.a}</p>}
           </div>)}
         </div>
       </div>

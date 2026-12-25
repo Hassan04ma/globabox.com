@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, LoaderCircle, MapPin, MessageSquare, Minus, PackageCheck, PhoneCall, Plus, ShieldCheck, ShoppingBag, ShoppingCart, Trash2, Truck, UserRound, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Banknote, CheckCircle2, LoaderCircle, MapPin, MessageSquare, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, ShoppingCart, Trash2, Truck, X } from 'lucide-react';
 import { CartItem, Language, CheckoutForm } from '../types';
-import { TRANSLATIONS } from '../translations';
 import { MOROCCAN_CITIES, WHATSAPP_LINK } from '../data';
 import { triggerInitiateCheckout } from '../utils/analytics';
 import WhatsAppIcon from './WhatsAppIcon';
+import Price, { formatMoney } from './Price';
+import { cityLabel, isListedCity, latinDigits, moroccanPhone } from '../checkoutForm';
 import { lineKey, lineOptions, maxQtyOf } from '../variants/cart';
 
 interface CartDrawerProps {
@@ -15,421 +16,324 @@ interface CartDrawerProps {
   onRemoveFromCart: (productId: string, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
   onUpdateQuantity: (productId: string, quantity: number, selectedSize?: string, selectedColor?: string, variantId?: string) => void;
   onClearCart: () => void;
-  onOrderSuccess: (orderData: { reference: string; form: CheckoutForm; items: CartItem[]; subtotal?: number; shippingCost?: number; total: number; freeShipping?: boolean }) => void;
+  onOrderSuccess: (orderData: { reference: string; form: CheckoutForm; items: CartItem[]; subtotal?: number; shippingCost?: number; total: number; freeShipping?: boolean }) => Promise<void> | void;
   onWhatsAppOrder?: (params: any) => void;
 }
 
-export default function CartDrawer({
-  isOpen,
-  onClose,
-  language,
-  cart,
-  onRemoveFromCart,
-  onUpdateQuantity,
-  onClearCart,
-  onOrderSuccess,
-  onWhatsAppOrder,
-}: CartDrawerProps) {
-  const isRtl = language === "ar";
-  const copy = {
-    fr: {
-      title:'Votre panier',items:'articles',yourItems:'Articles sélectionnés',unitPrice:'Prix unitaire',empty:'Votre panier est vide',
-      emptyHint:'Explorez nos produits pour composer votre prochaine commande.',continue:'Continuer mes achats',
-      subtotal:'Sous-total',delivery:'Livraison',free:'Offerte',total:'Total à payer',order:'Passer commande',
-      customer:'Vos coordonnées',customerHelp:'Complétez ces informations pour confirmer votre commande.',
-      details:'Récapitulatif',name:'Nom complet',phone:'Numéro de téléphone',city:'Ville de livraison',
-      address:'Adresse de livraison',notes:'Instructions de livraison (facultatif)',
-      namePlaceholder:'Nom et prénom',phonePlaceholder:'06XXXXXXXX',addressPlaceholder:'Rue, quartier, numéro, immeuble...',
-      notesPlaceholder:'Précisions utiles pour le livreur',cityPlaceholder:'Choisir une ville',
-      deliveryMessage:'Livraison au Maroc, selon la disponibilité pour votre destination.',
-      next:'Il vous manque',toFree:'pour profiter de la livraison offerte.',
-      unlocked:'Vous bénéficiez de la livraison offerte !',quantity:'Quantité',remove:'Retirer le produit',
-      processing:'Enregistrement de la commande…',confirm:'Confirmer la commande',whatsapp:'Questions ? WhatsApp',
-      terms:'J’ai lu et j’accepte les',termsLink:'conditions de vente',and:'et la',returnsLink:'politique de retour',
-      payment:'Paiement en espèces à la livraison',privacy:'Vos coordonnées servent uniquement au traitement de la commande.',
-      close:'Fermer le panier',clear:'Vider le panier',products:'produits'
-    },
-    ar: {
-      title:'سلة التسوق',items:'منتج',yourItems:'المنتجات المختارة',unitPrice:'ثمن الوحدة',empty:'سلتك فارغة',
-      emptyHint:'تصفح المنتجات وأضف اللي عجبك للسلة باش تكمل الطلب.',continue:'مواصلة التسوق',
-      subtotal:'مجموع المنتجات',delivery:'مصاريف التوصيل',free:'مجاني',total:'المجموع النهائي',order:'إتمام الطلب',
-      customer:'معلومات التوصيل',customerHelp:'عمر المعلومات باش نسجلو الطلبية ديالك.',
-      details:'ملخص الطلب',name:'الاسم الكامل',phone:'رقم الهاتف',city:'مدينة التوصيل',
-      address:'عنوان التوصيل',notes:'ملاحظات للتوصيل (اختياري)',
-      namePlaceholder:'الاسم والنسب',phonePlaceholder:'06XXXXXXXX',addressPlaceholder:'الزنقة، الحي، الرقم، العمارة...',
-      notesPlaceholder:'تفاصيل إضافية للموزع',cityPlaceholder:'اختار المدينة',
-      deliveryMessage:'التوصيل داخل المغرب حسب توفر الخدمة فالمدينة ديالك.',
-      next:'باقي ليك',toFree:'باش تستافد من التوصيل المجاني.',
-      unlocked:'تستافد دابا من التوصيل المجاني!',quantity:'الكمية',remove:'حذف المنتج',
-      processing:'جاري تسجيل الطلبية…',confirm:'تأكيد الطلبية',whatsapp:'عندك سؤال؟ واتساب',
-      terms:'قريت ووافقت على',termsLink:'شروط البيع',and:'و',returnsLink:'سياسة الإرجاع',
-      payment:'الدفع نقداً عند الاستلام',privacy:'كنستعملو معلوماتك غير لمعالجة الطلبية.',
-      close:'إغلاق السلة',clear:'تفريغ السلة',products:'منتجات'
-    },
-    en: {
-      title:'Your cart',items:'items',yourItems:'Selected items',unitPrice:'Unit price',empty:'Your cart is empty',
-      emptyHint:'Discover our catalog and add the products you like.',continue:'Continue shopping',
-      subtotal:'Subtotal',delivery:'Delivery',free:'Free',total:'Total to pay',order:'Checkout',
-      customer:'Delivery details',customerHelp:'Enter your details to confirm your order.',
-      details:'Order summary',name:'Full name',phone:'Phone number',city:'Delivery city',
-      address:'Delivery address',notes:'Delivery notes (optional)',
-      namePlaceholder:'First and last name',phonePlaceholder:'06XXXXXXXX',addressPlaceholder:'Street, neighborhood, building...',
-      notesPlaceholder:'Additional notes for the courier',cityPlaceholder:'Select a city',
-      deliveryMessage:'Delivery across Morocco, subject to service availability for your destination.',
-      next:'Add',toFree:'more to unlock free delivery.',
-      unlocked:'Your delivery is now free!',quantity:'Quantity',remove:'Remove product',
-      processing:'Saving your order…',confirm:'Confirm order',whatsapp:'Questions? WhatsApp',
-      terms:'I have read and accept the',termsLink:'terms of sale',and:'and the',returnsLink:'returns policy',
-      payment:'Cash on delivery',privacy:'Your details are used to process your order only.',
-      close:'Close cart',clear:'Clear cart',products:'products'
-    }
-  }[language];
-  const money = (value: number) => new Intl.NumberFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', {maximumFractionDigits:2}).format(value) + ' DH';
-  const orderCount = cart.reduce((sum,item)=>sum+item.quantity,0);
-  const freeDeliveryRemaining = Math.max(0, 500 - cart.reduce((sum,item)=>sum+item.product.price*item.quantity,0));
-  const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#59483B] placeholder:text-slate-400 outline-none transition focus:border-[#59483B] focus:ring-2 focus:ring-[#59483B]/10';
-  
-  const t = (key: string) => {
-    return TRANSLATIONS[key]?.[language] || key;
-  };
+const COPY = {
+  fr: {
+    title: 'Votre panier', items: (n: number) => `${n} article${n > 1 ? 's' : ''}`, empty: 'Votre panier est vide',
+    emptyHint: 'Explorez nos produits pour composer votre prochaine commande.', continue: 'Continuer mes achats',
+    subtotal: 'Sous-total', delivery: 'Livraison', free: 'Offerte', total: 'Total à payer', order: 'Commander maintenant', confirm: 'Confirmer la commande',
+    customer: 'Livraison à domicile', customerHelp: 'Sans créer de compte. Les champs marqués * sont obligatoires.',
+    details: 'Récapitulatif', name: 'Nom complet', phone: 'Numéro de téléphone', city: 'Ville', otherCity: 'Autre ville…', cityName: 'Nom de votre ville',
+    address: 'Adresse', notes: 'Ajouter une note pour le livreur (facultatif)',
+    namePlaceholder: 'Nom et prénom', phoneHelp: 'Nous vous appelons à ce numéro pour confirmer.', addressPlaceholder: 'Rue, quartier, numéro, immeuble…',
+    notesPlaceholder: 'Étage, repère, horaire préféré…', cityPlaceholder: 'Choisir une ville',
+    next: 'Plus que', toFree: 'pour la livraison offerte', unlocked: 'Livraison offerte sur cette commande', quantity: 'Quantité', remove: 'Retirer',
+    processing: 'Enregistrement de la commande…', whatsapp: 'Une question ? WhatsApp',
+    terms: 'J’ai lu et j’accepte les', termsLink: 'conditions de vente', and: 'et la', returnsLink: 'politique de retour',
+    payment: 'Vous payez en espèces à la livraison', privacy: 'Vos coordonnées servent uniquement au traitement de la commande.',
+    close: 'Fermer le panier', clear: 'Vider le panier', soldOut: 'Produit épuisé : retirez-le pour commander.',
+    err: { name: 'Indiquez votre nom complet (3 lettres minimum).', phone: 'Numéro invalide. Exemple : 0612345678.', city: 'Indiquez votre ville de livraison.', address: 'Indiquez votre adresse (rue, quartier, numéro).', terms: 'Acceptez les conditions de vente pour confirmer.', fallback: 'Commande non enregistrée. Réessayez.' },
+  },
+  ar: {
+    title: 'سلة التسوق', items: (n: number) => `${n} منتج`, empty: 'سلتك فارغة',
+    emptyHint: 'تصفح المنتجات وأضف اللي عجبك للسلة باش تكمل الطلب.', continue: 'مواصلة التسوق',
+    subtotal: 'مجموع المنتجات', delivery: 'التوصيل', free: 'مجاني', total: 'المجموع النهائي', order: 'اطلب الآن', confirm: 'تأكيد الطلب',
+    customer: 'التوصيل حتى لباب الدار', customerHelp: 'بلا ما تفتح حساب. الخانات اللي فيها * ضرورية.',
+    details: 'ملخص الطلب', name: 'الاسم الكامل', phone: 'رقم الهاتف', city: 'المدينة', otherCity: 'مدينة أخرى…', cityName: 'اسم المدينة ديالك',
+    address: 'العنوان', notes: 'إضافة ملاحظة للموزع (اختياري)',
+    namePlaceholder: 'الاسم والنسب', phoneHelp: 'غادي نتاصلو بيك فهاد الرقم باش نأكدو الطلب.', addressPlaceholder: 'الزنقة، الحي، الرقم، العمارة…',
+    notesPlaceholder: 'الطابق، علامة قريبة، الوقت المناسب…', cityPlaceholder: 'اختار المدينة',
+    next: 'باقي ليك', toFree: 'باش تستافد من التوصيل المجاني', unlocked: 'التوصيل مجاني لهاد الطلب', quantity: 'الكمية', remove: 'حذف',
+    processing: 'جاري تسجيل الطلب…', whatsapp: 'عندك سؤال؟ واتساب',
+    terms: 'قريت ووافقت على', termsLink: 'شروط البيع', and: 'و', returnsLink: 'سياسة الإرجاع',
+    payment: 'الدفع نقداً عند الاستلام', privacy: 'كنستعملو معلوماتك غير لمعالجة الطلب.',
+    close: 'إغلاق السلة', clear: 'تفريغ السلة', soldOut: 'المنتج نفد: احذفه لإتمام الطلب.',
+    err: { name: 'دخل الاسم الكامل ديالك (3 حروف على الأقل).', phone: 'رقم الهاتف غير صحيح. مثال: 0612345678.', city: 'اختار مدينة التوصيل.', address: 'دخل العنوان ديالك (الزنقة، الحي، الرقم).', terms: 'خاصك توافق على شروط البيع باش تأكد الطلب.', fallback: 'تعذر تسجيل الطلب. حاول مرة أخرى.' },
+  },
+  en: {
+    title: 'Your cart', items: (n: number) => `${n} item${n === 1 ? '' : 's'}`, empty: 'Your cart is empty',
+    emptyHint: 'Discover our catalog and add the products you like.', continue: 'Continue shopping',
+    subtotal: 'Subtotal', delivery: 'Delivery', free: 'Free', total: 'Total to pay', order: 'Order now', confirm: 'Confirm order',
+    customer: 'Home delivery', customerHelp: 'No account needed. Fields marked * are required.',
+    details: 'Order summary', name: 'Full name', phone: 'Phone number', city: 'City', otherCity: 'Another city…', cityName: 'Your city',
+    address: 'Address', notes: 'Add a note for the courier (optional)',
+    namePlaceholder: 'First and last name', phoneHelp: 'We call this number to confirm your order.', addressPlaceholder: 'Street, neighbourhood, number, building…',
+    notesPlaceholder: 'Floor, landmark, preferred time…', cityPlaceholder: 'Select a city',
+    next: 'Only', toFree: 'to go for free delivery', unlocked: 'Free delivery on this order', quantity: 'Quantity', remove: 'Remove',
+    processing: 'Saving your order…', whatsapp: 'A question? WhatsApp',
+    terms: 'I have read and accept the', termsLink: 'terms of sale', and: 'and the', returnsLink: 'returns policy',
+    payment: 'You pay cash on delivery', privacy: 'Your details are used to process your order only.',
+    close: 'Close cart', clear: 'Clear cart', soldOut: 'Sold out: remove it to complete your order.',
+    err: { name: 'Enter your full name (at least 3 letters).', phone: 'Invalid number. Example: 0612345678.', city: 'Enter your delivery city.', address: 'Enter your address (street, neighbourhood, number).', terms: 'Accept the terms of sale to confirm.', fallback: 'Order not saved. Please try again.' },
+  },
+} as const;
 
-  // Form states
-  const [fullName, setFullName] = useState(() => localStorage.getItem('customer_fullname') || '');
-  const [phoneNumber, setPhoneNumber] = useState(() => localStorage.getItem('customer_phone') || '');
-  const [city, setCity] = useState(() => localStorage.getItem('customer_city') || '');
-  const [deliveryAddress, setDeliveryAddress] = useState(() => localStorage.getItem('customer_address') || '');
+type Field = 'name' | 'phone' | 'city' | 'address' | 'terms';
+const FIELD_ID: Record<Field, string> = { name: 'cart-fullname', phone: 'cart-phone', city: 'cart-city', address: 'cart-address', terms: 'cart-terms' };
+const OTHER = '__other';
+const read = (key: string) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
+const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* navigation privée */ } };
+
+export default function CartDrawer({ isOpen, onClose, language, cart, onRemoveFromCart, onUpdateQuantity, onClearCart, onOrderSuccess, onWhatsAppOrder }: CartDrawerProps) {
+  const isRtl = language === 'ar';
+  const c = COPY[language];
+  const money = (value: number) => formatMoney(value, language);
+
+  // Les coordonnées restent sur l'appareil du client : une erreur ou une page rechargée ne les efface pas.
+  const [fullName, setFullName] = useState(() => read('customer_fullname'));
+  const [phoneNumber, setPhoneNumber] = useState(() => read('customer_phone'));
+  const [city, setCity] = useState(() => read('customer_city'));
+  const [otherCity, setOtherCity] = useState(() => { const saved = read('customer_city'); return !!saved && !isListedCity(saved); });
+  const [deliveryAddress, setDeliveryAddress] = useState(() => read('customer_address'));
   const [notes, setNotes] = useState('');
-  const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<Field | 'submit', string>>>({});
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formSeen, setFormSeen] = useState(false);
   const submissionLock = useRef(false);
-  const [acceptedTerms,setAcceptedTerms] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const clearError = (field: Field) => setErrors(e => (e[field] || e.submit ? { ...e, [field]: undefined, submit: undefined } : e));
 
-  // Sync to localStorage on change
-  const handleFullNameChange = (val: string) => {
-    setFullName(val);
-    localStorage.setItem('customer_fullname', val);
-  };
-
-  const handlePhoneChange = (val: string) => {
-    setPhoneNumber(val);
-    localStorage.setItem('customer_phone', val);
-  };
-
-  const handleCityChange = (val: string) => {
-    setCity(val);
-    localStorage.setItem('customer_city', val);
-  };
-
-  const handleAddressChange = (val: string) => {
-    setDeliveryAddress(val);
-    localStorage.setItem('customer_address', val);
-  };
-
-  const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
+  const subtotal = Math.round(cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) / 100;
   const freeShipping = subtotal >= 500;
   const deliveryCost = freeShipping ? 0 : 35;
   const total = subtotal + deliveryCost;
+  const orderCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Trigger InitiateCheckout event when cart is opened with items inside
+  useEffect(() => { if (isOpen && cart.length > 0) triggerInitiateCheckout(cart, total); }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (isOpen && cart.length > 0) {
-      triggerInitiateCheckout(cart, total);
-    }
-  }, [isOpen]);
+    if (!isOpen) { setFormSeen(false); return; }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !submissionLock.current) onClose(); };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; document.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = before; document.removeEventListener('keydown', esc); };
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Le bouton devient « Confirmer » dès que le client a vu le formulaire.
+  const hasItems = cart.length > 0;
+  useEffect(() => {
+    if (!isOpen || !hasItems || !formRef.current || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) setFormSeen(true); }, { rootMargin: '0px 0px -45% 0px' });
+    io.observe(formRef.current);
+    return () => io.disconnect();
+  }, [isOpen, hasItems]);
 
   if (!isOpen) return null;
 
-  // Validate and submit
+  const goTo = (id: string) => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+  };
+
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submissionLock.current) return;
+    if (submissionLock.current || !cart.length) return;
+    const complete = fullName.trim() && phoneNumber.trim() && city.trim() && deliveryAddress.trim();
+    // Premier appui avant d'avoir vu le formulaire : on y conduit le client, sans afficher d'erreurs.
+    if (!formSeen && !complete) { setFormSeen(true); goTo(!fullName.trim() ? FIELD_ID.name : !phoneNumber.trim() ? FIELD_ID.phone : !city.trim() ? FIELD_ID.city : FIELD_ID.address); return; }
+
+    const phone = moroccanPhone(phoneNumber);
+    const found: Partial<Record<Field, string>> = {
+      ...(fullName.trim().length < 3 ? { name: c.err.name } : {}),
+      ...(!phone ? { phone: c.err.phone } : {}),
+      ...(!city.trim() ? { city: c.err.city } : {}),
+      ...(deliveryAddress.trim().length < 5 ? { address: c.err.address } : {}),
+      ...(!acceptedTerms ? { terms: c.err.terms } : {}),
+    };
+    setErrors(found);
+    const first = (['name', 'phone', 'city', 'address', 'terms'] as Field[]).find(f => found[f]);
+    if (first || !phone) { goTo(first === 'city' && otherCity ? 'cart-city-name' : FIELD_ID[first || 'phone']); return; }
+
     submissionLock.current = true;
-    const errors: { [key: string]: string } = {};
-
-    // 1. Name validation
-    if (!fullName.trim()) {
-      errors.fullName = language === 'ar' ? 'الاسم الكامل مطلوب.' : language === 'en' ? 'Full name is required.' : 'Le nom complet est obligatoire.';
-    } else if (fullName.trim().length < 3) {
-      errors.fullName = language === 'ar' ? 'يرجى إدخال اسم كامل صحيح (3 أحرف على الأقل).' : language === 'en' ? 'Please enter a valid full name (min 3 characters).' : 'Veuillez entrer un nom complet valide (minimum 3 caractères).';
-    }
-
-    // 2. Phone number validation
-    const cleanPhone = phoneNumber.replace(/[\s.-]+/g, '');
-    const phoneRegex = /^(?:(?:\+|00)?212|0)[5-7][0-9]{8}$/;
-    if (!phoneNumber.trim()) {
-      errors.phoneNumber = language === 'ar' ? 'رقم الهاتف مطلوب.' : language === 'en' ? 'Phone number is required.' : 'Le numéro de téléphone est obligatoire.';
-    } else if (!phoneRegex.test(cleanPhone)) {
-      errors.phoneNumber = language === 'ar' ? 'رقم هاتف غير صحيح. يرجى إدخال رقم مغربي صالح (مثال: 0612345678).' : language === 'en' ? 'Invalid number. Moroccan mobile format required.' : 'Numéro invalide. Format marocain requis (Ex: 0612345678).';
-    }
-
-    // 3. City validation
-    if (!city || city === "") {
-      errors.city = language === 'ar' ? 'يرجى اختيار مدينة التسليم الخاصة بك.' : language === 'en' ? 'Please select your delivery city.' : 'Veuillez sélectionner votre ville de livraison.';
-    }
-
-    // 4. Address validation
-    if (!deliveryAddress.trim()) {
-      errors.deliveryAddress = language === 'ar' ? 'عنوان التسليم الدقيق مطلوب.' : language === 'en' ? 'Exact delivery address is required.' : "L'adresse exacte de livraison est obligatoire.";
-    } else if (deliveryAddress.trim().length < 5) {
-      errors.deliveryAddress = language === 'ar' ? 'يرجى كتابة عنوان تسليم أكثر تفصيلاً.' : language === 'en' ? 'Please specify a more detailed delivery address.' : 'Veuillez préciser une adresse de livraison plus détaillée.';
-    }
-
-    // 5. Quantity validation
-    const totalQuantity = cart.reduce((acc, item) => acc + item.quantity, 0);
-    if (totalQuantity < 1) {
-      errors.quantity = language === 'ar' ? 'يجب أن تكون الكمية الكلية 1 على الأقل.' : language === 'en' ? 'Ordered quantity must be at least 1.' : "La quantité commandée doit être d'au moins 1.";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      submissionLock.current = false;
-      return;
-    }
-
-    if (!acceptedTerms) {
-      setFormErrors({submit:language === 'ar' ? 'يرجى الاطلاع والموافقة على شروط البيع وسياسة الإرجاع قبل الطلب.' : 'Veuillez accepter les conditions de vente et la politique de retour avant de commander.'});
-      submissionLock.current = false;
-      return;
-    }
-    setFormErrors({});
-
-    // Generate random order reference code
-    const randomRef = `GB-${Math.floor(Math.random() * 900000) + 100000}`;
-
     setIsSubmitting(true);
-
     try {
-      // Pass up to show success
       await onOrderSuccess({
-        reference: randomRef,
-        form: { fullName, phoneNumber, city, deliveryAddress, notes },
-        items: [...cart],
-        subtotal: subtotal,
-        shippingCost: deliveryCost,
-        total: total,
-        freeShipping: freeShipping,
+        reference: '', // la référence officielle est attribuée par le serveur
+        form: { fullName: fullName.trim(), phoneNumber: phone, city: city.trim(), deliveryAddress: deliveryAddress.trim(), notes: notes.trim() },
+        items: [...cart], subtotal, shippingCost: deliveryCost, total, freeShipping,
       });
-
-      // Clear form
-      setFullName('');
-      setPhoneNumber('');
-      setCity('');
-      setDeliveryAddress('');
       setNotes('');
       setAcceptedTerms(false);
     } catch (err) {
       console.error('[GLOBABOX] Order completion error:', err);
-      setFormErrors({ submit: err instanceof Error ? err.message : (language === 'ar' ? 'تعذر تسجيل الطلب. حاول مرة أخرى.' : 'Commande non enregistrée. Réessayez.') });
+      setErrors({ submit: err instanceof Error && err.message ? err.message : c.err.fallback });
     } finally {
       submissionLock.current = false;
       setIsSubmitting(false);
     }
   };
 
+  const inputClass = (field?: Field) => 'min-h-12 w-full rounded-xl border bg-white px-4 py-3 text-base text-[#4a3c31] placeholder:text-[#8a7a6c] outline-none transition focus:border-gb-green focus:ring-2 focus:ring-gb-green/15 sm:text-sm ' + (field && errors[field] ? 'border-gb-sale bg-[#fffafa]' : 'border-[#ddd1bf]');
+  const labelClass = 'mb-1.5 block text-[13px] font-bold text-[#59483B]';
+  const star = <span className="text-gb-sale" aria-hidden="true"> *</span>;
+  const aria = (field: Field, help?: string) => ({ 'aria-invalid': !!errors[field], 'aria-describedby': errors[field] ? `cart-${field}-error` : help });
+  const error = (field: Field) => errors[field] && <p id={`cart-${field}-error`} role="alert" className="mt-1.5 text-[12px] font-semibold text-gb-sale">{errors[field]}</p>;
+  const cardClass = 'rounded-[20px] border border-[#ebe2d5] bg-white p-4 sm:p-5';
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-[85] flex justify-end bg-[#2b221b]/65 backdrop-blur-[2px]"
-      onMouseDown={(event) => { if(event.target===event.currentTarget) onClose(); }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={copy.title}
-        dir={isRtl?'rtl':'ltr'}
-        className="flex h-full w-full flex-col overflow-hidden border-slate-200 bg-[#F7F3ED] shadow-2xl sm:max-w-[570px] sm:border-s"
-      >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e8dfd1] bg-white px-5 py-4 sm:px-7">
+    <div role="presentation" className="fixed inset-0 z-[85] flex justify-end bg-[#59483B]/40 backdrop-blur-[2px]"
+      onMouseDown={event => { if (event.target === event.currentTarget && !isSubmitting) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-label={c.title} dir={isRtl ? 'rtl' : 'ltr'}
+        className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#FBF8F3] shadow-2xl sm:max-w-[540px]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#ebe2d5] bg-white px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f4] text-[#59483B]">
-              <ShoppingBag size={23}/>
-            </span>
+            <span className="gb-chip gb-chip-gold h-11 w-11"><ShoppingCart size={22} strokeWidth={1.8} /></span>
             <div className="min-w-0">
-              <h2 className="text-lg font-black tracking-tight text-[#59483B]">{copy.title}</h2>
-              <p className="mt-0.5 text-xs font-semibold text-slate-500">{orderCount} {copy.items}</p>
+              <h2 className="text-lg font-bold tracking-tight text-[#59483B]">{c.title}</h2>
+              <p className="text-xs font-medium text-[#6b5a4c]" aria-live="polite">{c.items(orderCount)}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label={copy.close}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-[#f5f5f4] hover:text-[#59483B]">
-            <X size={20}/>
-          </button>
+          <button type="button" onClick={onClose} disabled={isSubmitting} aria-label={c.close}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#ebe2d5] bg-white text-[#59483B] transition hover:border-[#B89455] hover:bg-[#F7F3ED] disabled:opacity-40"><X size={20} /></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
-          {cart.length===0 ? (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6">
+          {!hasItems ? (
             <div className="flex min-h-[420px] flex-col items-center justify-center gap-4 text-center">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-[#e7e5e4] bg-[#f5f5f4] text-[#59483B]">
-                <ShoppingCart size={36}/>
-              </span>
-              <h3 className="text-xl font-black text-[#59483B]">{copy.empty}</h3>
-              <p className="max-w-xs text-sm leading-7 text-slate-500">{copy.emptyHint}</p>
-              <button type="button" onClick={onClose} className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#59483B] px-7 text-sm font-extrabold text-white transition hover:bg-[#59483B]">
-                {copy.continue}{isRtl?<ArrowLeft size={17}/>:<ArrowRight size={17}/>}
+              <span className="gb-chip gb-chip-gold h-20 w-20"><ShoppingCart size={34} strokeWidth={1.6} /></span>
+              <h3 className="text-xl font-bold text-[#59483B]">{c.empty}</h3>
+              <p className="max-w-xs text-sm leading-7 text-[#6b5a4c]">{c.emptyHint}</p>
+              <button type="button" onClick={onClose} className="gb-btn-main mt-2 min-h-12 rounded-xl px-7 text-sm font-bold">
+                {c.continue}{isRtl ? <ArrowLeft size={17} /> : <ArrowRight size={17} />}
               </button>
             </div>
           ) : (
-            <div className="space-y-5 pb-7">
-              <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(21,61,49,.04)] sm:p-5">
-                <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-2 text-sm font-extrabold text-[#59483B]">
-                    <ShoppingBag size={18} className="text-[#59483B]"/>{copy.yourItems}
-                  </div>
-                  <button type="button" onClick={onClearCart} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
-                    <Trash2 size={14}/>{copy.clear}
-                  </button>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {cart.map((item) => (
-                    <article key={lineKey(item)}
-                      className="flex gap-3 py-4 first:pt-0 last:pb-0 sm:gap-4">
-                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-[#F7F3ED] sm:h-[92px] sm:w-[92px]">
-                        {!item.product.image || failedImages[item.product.image] ? (
-                          <PackageCheck className="text-[#9fb8ab]" size={29}/>
-                        ) : (
-                          <img src={item.product.image} alt={item.product.name[language]||item.product.name.fr}
-                            loading="lazy" referrerPolicy="no-referrer"
-                            onError={()=>setFailedImages(prev=>({...prev,[item.product.image]:true}))}
-                            className="h-full w-full object-contain p-1.5"/>
+            <div className="space-y-4">
+              <div className={cardClass}>
+                <div className="divide-y divide-[#f1eadf]">
+                  {cart.map(item => {
+                    const name = item.product.name[language] || item.product.name.fr, options = lineOptions(item, language);
+                    return <article key={lineKey(item)} className="flex gap-3 py-4 first:pt-0 last:pb-0 sm:gap-4">
+                      <div className="flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#efe8de] bg-[#F7F3ED]">
+                        {!item.product.image || failedImages[item.product.image] ? <PackageCheck className="text-[#B89455]" size={28} strokeWidth={1.6} /> : (
+                          <img src={item.product.image} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedImages(prev => ({ ...prev, [item.product.image]: true }))} className="h-full w-full object-contain p-1" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-[13px] font-bold leading-5 text-[#59483B]">{item.product.name[language]||item.product.name.fr}</p>
-                        <p className="mt-1 text-[11px] font-medium text-slate-500">{copy.unitPrice}: {money(item.product.price)}</p>
-                        {lineOptions(item,language)&&<p className="mt-1 text-[11px] text-slate-500">{lineOptions(item,language)}</p>}
-                        {item.product.inStock===false&&item.variantId&&<p role="alert" className="mt-1 text-[11px] font-bold text-red-700">{language==='ar'?'هذا الاختيار نفد: احذفه لإتمام الطلب.':language==='en'?'Sold out: remove it to complete your order.':'Option épuisée : retirez-la pour commander.'}</p>}
-                        <p className="mt-2 text-sm font-black text-[#59483B]">{money(item.product.price * item.quantity)}</p>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                          <div className="inline-flex h-9 items-center overflow-hidden rounded-xl border border-slate-200 bg-white" role="group" aria-label={copy.quantity}>
-                            <button type="button" disabled={item.quantity<=1} aria-label={copy.quantity+' -'}
-                              onClick={()=>onUpdateQuantity(item.product.id,Math.max(1,item.quantity-1),item.selectedSize,item.selectedColor,item.variantId)}
-                              className="flex h-9 w-9 items-center justify-center text-[#59483B] hover:bg-[#f5f5f4] disabled:opacity-30"><Minus size={15}/></button>
-                            <span className="min-w-8 px-1 text-center text-xs font-black text-[#59483B]" aria-live="polite">{item.quantity}</span>
-                            <button type="button" disabled={item.quantity>=maxQtyOf(item)} aria-label={copy.quantity+' +'}
-                              onClick={()=>onUpdateQuantity(item.product.id,Math.min(maxQtyOf(item),item.quantity+1),item.selectedSize,item.selectedColor,item.variantId)}
-                              className="flex h-9 w-9 items-center justify-center text-[#59483B] hover:bg-[#f5f5f4] disabled:opacity-30"><Plus size={15}/></button>
+                        <p className="line-clamp-2 text-[13px] font-semibold leading-5 text-[#59483B]">{name}</p>
+                        {options && <p className="mt-0.5 text-[12px] text-[#6b5a4c]">{options}</p>}
+                        <Price price={item.product.price} original={item.product.originalPrice} language={language} size="sm" className="mt-1.5" />
+                        {item.product.inStock === false && <p role="alert" className="mt-1 text-[12px] font-bold text-gb-sale">{c.soldOut}</p>}
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <div className="inline-flex h-11 items-center overflow-hidden rounded-xl border border-[#ddd1bf] bg-white" role="group" aria-label={c.quantity}>
+                            <button type="button" disabled={item.quantity <= 1 || isSubmitting} aria-label={c.quantity + ' −'}
+                              onClick={() => onUpdateQuantity(item.product.id, Math.max(1, item.quantity - 1), item.selectedSize, item.selectedColor, item.variantId)}
+                              className="flex h-11 w-11 items-center justify-center text-[#59483B] hover:bg-[#F7F3ED] disabled:opacity-30"><Minus size={15} /></button>
+                            <span className="min-w-7 text-center text-sm font-bold text-[#59483B]" aria-live="polite">{item.quantity}</span>
+                            <button type="button" disabled={item.quantity >= maxQtyOf(item) || isSubmitting} aria-label={c.quantity + ' +'}
+                              onClick={() => onUpdateQuantity(item.product.id, Math.min(maxQtyOf(item), item.quantity + 1), item.selectedSize, item.selectedColor, item.variantId)}
+                              className="flex h-11 w-11 items-center justify-center text-[#59483B] hover:bg-[#F7F3ED] disabled:opacity-30"><Plus size={15} /></button>
                           </div>
-                          <button type="button" onClick={()=>onRemoveFromCart(item.product.id,item.selectedSize,item.selectedColor,item.variantId)} aria-label={copy.remove} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">
-                            <Trash2 size={15}/><span>{copy.remove}</span>
-                          </button>
+                          <button type="button" disabled={isSubmitting} onClick={() => onRemoveFromCart(item.product.id, item.selectedSize, item.selectedColor, item.variantId)} aria-label={`${c.remove} — ${name}`}
+                            className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#6b5a4c] transition hover:bg-[#fdecec] hover:text-gb-sale"><Trash2 size={15} />{c.remove}</button>
                         </div>
                       </div>
-                    </article>
-                  ))}
+                    </article>;
+                  })}
                 </div>
+                {cart.length > 1 && <button type="button" disabled={isSubmitting} onClick={onClearCart} className="mt-3 min-h-10 text-xs font-semibold text-[#6b5a4c] underline underline-offset-4 hover:text-gb-sale">{c.clear}</button>}
               </div>
 
-              <div className="rounded-2xl border border-[#e8dfd1] bg-[#F7F3ED] px-4 py-4">
-                {freeShipping ? (
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#59483B]">
-                    <CheckCircle2 size={19}/>{copy.unlocked}
+              <div className="flex items-center gap-3 rounded-2xl border border-[#d5e5f5] bg-[#f5f9fe] px-4 py-3">
+                <span className="gb-chip gb-chip-delivery h-9 w-9"><Truck size={18} strokeWidth={1.8} /></span>
+                {freeShipping ? <p className="text-[13px] font-semibold text-gb-green">{c.unlocked}</p> : (
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-medium text-[#59483B]">{c.next} <strong><bdi>{money(500 - subtotal)}</bdi></strong> {c.toFree}</p>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#dfeaf6]" role="progressbar" aria-label={c.toFree} aria-valuenow={Math.min(500, subtotal)} aria-valuemin={0} aria-valuemax={500}>
+                      <div className="h-full rounded-full bg-gb-green transition-all duration-500" style={{ width: Math.min(100, subtotal / 5) + '%' }} />
+                    </div>
                   </div>
-                ) : (
-                  <>
-                    <div className="mb-2 flex items-center justify-between gap-3 text-xs font-bold text-[#59483B]">
-                      <span>{copy.next} <strong>{money(freeDeliveryRemaining)}</strong> {copy.toFree}</span>
-                      <span className="shrink-0">{Math.round(Math.min(100,subtotal/500*100))}%</span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuenow={Math.min(500,subtotal)} aria-valuemin={0} aria-valuemax={500}>
-                      <div className="h-full rounded-full bg-[#59483B] transition-all" style={{width:Math.min(100,subtotal/500*100)+'%'}}/>
-                    </div>
-                  </>
                 )}
               </div>
 
-              <div className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-[0_5px_20px_rgba(21,61,49,.04)]">
-                <h3 className="mb-4 flex items-center gap-2 text-sm font-black text-[#59483B]"><PackageCheck size={19} className="text-[#59483B]"/>{copy.details}</h3>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between gap-4 text-slate-600"><span>{copy.subtotal}</span><span dir="ltr" className="font-semibold text-[#59483B]">{money(subtotal)}</span></div>
-                  <div className="flex justify-between gap-4 text-slate-600"><span>{copy.delivery}</span><span dir="ltr" className={'font-semibold '+(freeShipping?'text-[#8f6f3c]':'text-[#59483B]')}>{freeShipping?copy.free:money(deliveryCost)}</span></div>
-                  <div className="flex justify-between gap-4 border-t border-slate-100 pt-4 text-base font-extrabold text-[#59483B]">
-                    <span>{copy.total}</span><span dir="ltr" className="text-[#59483B]">{money(total)}</span>
+              <form id="gb-checkout" ref={formRef} onSubmit={handleSubmitOrder} noValidate className={cardClass}>
+                <h3 className="text-[15px] font-bold text-[#59483B]">{c.customer}</h3>
+                <p className="mt-1 text-[12px] leading-5 text-[#6b5a4c]">{c.customerHelp}</p>
+                <fieldset disabled={isSubmitting} className="mt-4 min-w-0 space-y-4">
+                  <div>
+                    <label htmlFor="cart-fullname" className={labelClass}>{c.name}{star}</label>
+                    <input id="cart-fullname" name="name" type="text" autoComplete="name" autoCapitalize="words" enterKeyHint="next" maxLength={120} value={fullName} placeholder={c.namePlaceholder} required {...aria('name')}
+                      onChange={e => { setFullName(e.target.value); write('customer_fullname', e.target.value); clearError('name'); }} className={inputClass('name')} />
+                    {error('name')}
                   </div>
-                </div>
-                <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#F7F3ED] p-3 text-xs leading-6 text-[#59483B]">
-                  <Truck size={18} className="mt-1 shrink-0 text-[#59483B]"/>{copy.deliveryMessage}
-                </div>
+                  <div>
+                    <label htmlFor="cart-phone" className={labelClass}>{c.phone}{star}</label>
+                    <input id="cart-phone" name="tel" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" enterKeyHint="next" maxLength={24} value={phoneNumber} placeholder="06 12 34 56 78" required {...aria('phone', 'cart-phone-help')}
+                      onChange={e => { const v = latinDigits(e.target.value); setPhoneNumber(v); write('customer_phone', v); clearError('phone'); }} className={inputClass('phone') + (isRtl ? ' text-right' : '')} />
+                    {error('phone') || <p id="cart-phone-help" className="mt-1.5 text-[12px] text-[#6b5a4c]">{c.phoneHelp}</p>}
+                  </div>
+                  <div>
+                    <label htmlFor="cart-city" className={labelClass}>{c.city}{star}</label>
+                    <select id="cart-city" value={otherCity ? OTHER : city} required {...aria('city')} className={inputClass('city')}
+                      onChange={e => { const other = e.target.value === OTHER, v = other ? '' : e.target.value; setOtherCity(other); setCity(v); write('customer_city', v); clearError('city'); if (other) window.setTimeout(() => document.getElementById('cart-city-name')?.focus(), 0); }}>
+                      <option value="" disabled>{c.cityPlaceholder}</option>
+                      {MOROCCAN_CITIES.map(name => <option key={name} value={name}>{cityLabel(name, language)}</option>)}
+                      <option value={OTHER}>{c.otherCity}</option>
+                    </select>
+                    {otherCity && <input id="cart-city-name" type="text" autoComplete="address-level2" enterKeyHint="next" maxLength={100} value={city} placeholder={c.cityName} aria-label={c.cityName} {...aria('city')}
+                      onChange={e => { setCity(e.target.value); write('customer_city', e.target.value); clearError('city'); }} className={inputClass('city') + ' mt-2'} />}
+                    {error('city')}
+                  </div>
+                  <div>
+                    <label htmlFor="cart-address" className={labelClass}>{c.address}{star}</label>
+                    <textarea id="cart-address" name="street-address" rows={2} maxLength={300} autoComplete="street-address" value={deliveryAddress} placeholder={c.addressPlaceholder} required {...aria('address')}
+                      onChange={e => { setDeliveryAddress(e.target.value); write('customer_address', e.target.value); clearError('address'); }} className={inputClass('address') + ' resize-none'} />
+                    {error('address')}
+                  </div>
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-semibold text-gb-gold-text [&::-webkit-details-marker]:hidden"><MessageSquare size={16} strokeWidth={1.8} />{c.notes}</summary>
+                    <textarea id="cart-notes" rows={2} maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} placeholder={c.notesPlaceholder} aria-label={c.notes} className={inputClass() + ' mt-1 resize-none'} />
+                  </details>
+                  <div>
+                    <label htmlFor="cart-terms" className={'flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-[12.5px] leading-6 text-[#59483B] ' + (errors.terms ? 'border-gb-sale bg-[#fffafa]' : 'border-[#ebe2d5] bg-[#FBF8F3]')}>
+                      <input id="cart-terms" type="checkbox" checked={acceptedTerms} {...aria('terms')} onChange={e => { setAcceptedTerms(e.target.checked); clearError('terms'); }} className="mt-0.5 h-5 w-5 shrink-0 accent-gb-green" />
+                      <span>{c.terms}{' '}
+                        {/* Nouvel onglet : le panier et la saisie restent en place. */}
+                        <a href="/?page=cgv" target="_blank" rel="noopener" className="font-bold underline underline-offset-2">{c.termsLink}</a>{' '}{c.and}{' '}
+                        <a href="/?page=returns" target="_blank" rel="noopener" className="font-bold underline underline-offset-2">{c.returnsLink}</a>.
+                      </span>
+                    </label>
+                    {error('terms')}
+                  </div>
+                </fieldset>
+              </form>
+
+              <div className={cardClass}>
+                <h3 className="mb-3 flex items-center gap-2 text-[15px] font-bold text-[#59483B]"><ShoppingBag size={17} strokeWidth={1.8} className="text-gb-gold-icon" />{c.details}</h3>
+                <dl className="space-y-2.5 text-sm text-[#6b5a4c]">
+                  <div className="flex justify-between gap-4"><dt>{c.subtotal}</dt><dd className="font-semibold text-[#59483B]"><bdi>{money(subtotal)}</bdi></dd></div>
+                  <div className="flex justify-between gap-4"><dt>{c.delivery}</dt><dd className={'font-semibold ' + (freeShipping ? 'text-gb-green' : 'text-[#59483B]')}><bdi>{freeShipping ? c.free : money(deliveryCost)}</bdi></dd></div>
+                  <div className="flex items-baseline justify-between gap-4 border-t border-[#f1eadf] pt-3 text-base font-bold text-[#59483B]"><dt>{c.total}</dt><dd className="gb-price text-xl"><bdi>{money(total)}</bdi></dd></div>
+                </dl>
+                <p className="mt-3 flex items-center gap-2.5 text-[13px] font-medium text-[#59483B]"><span className="gb-chip gb-chip-cod h-8 w-8"><Banknote size={17} strokeWidth={1.8} /></span>{c.payment}</p>
               </div>
 
-              <div className="rounded-[20px] border border-slate-200 bg-white p-4 shadow-[0_5px_20px_rgba(21,61,49,.04)] sm:p-5">
-                <div className="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f5f5f4] text-[#59483B]"><MapPin size={21}/></span>
-                  <div>
-                    <h3 className="text-sm font-black text-[#59483B]">{copy.customer}</h3>
-                    <p className="mt-1 text-xs leading-6 text-slate-500">{copy.customerHelp}</p>
-                  </div>
-                </div>
-                <form onSubmit={handleSubmitOrder} className="space-y-4" noValidate>
-                  {formErrors.submit&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold leading-6 text-red-700">{formErrors.submit}</p>}
-                  <div className="space-y-1.5">
-                    <label htmlFor="cart-fullname" className="flex items-center gap-2 text-xs font-extrabold text-[#59483B]"><UserRound size={15} className="text-[#59483B]"/>{copy.name} *</label>
-                    <input id="cart-fullname" type="text" autoComplete="name" maxLength={120} value={fullName}
-                      placeholder={copy.namePlaceholder} onChange={e=>handleFullNameChange(e.target.value)} className={inputClass} required aria-invalid={!!formErrors.fullName}/>
-                    {formErrors.fullName&&<p role="alert" className="text-xs text-red-600">{formErrors.fullName}</p>}
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cart-phone" className="flex items-center gap-2 text-xs font-extrabold text-[#59483B]"><PhoneCall size={15} className="text-[#59483B]"/>{copy.phone} *</label>
-                    <input id="cart-phone" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" maxLength={32} value={phoneNumber}
-                      placeholder={copy.phonePlaceholder} onChange={e=>handlePhoneChange(e.target.value)} className={inputClass} required aria-invalid={!!formErrors.phoneNumber}/>
-                    {formErrors.phoneNumber&&<p role="alert" className="text-xs text-red-600">{formErrors.phoneNumber}</p>}
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cart-city" className="flex items-center gap-2 text-xs font-extrabold text-[#59483B]"><MapPin size={15} className="text-[#59483B]"/>{copy.city} *</label>
-                    <select id="cart-city" value={city} onChange={e=>handleCityChange(e.target.value)} className={inputClass} required aria-invalid={!!formErrors.city}>
-                      <option value="" disabled>{copy.cityPlaceholder}</option>
-                      {MOROCCAN_CITIES.map(item=><option key={item} value={item}>{item}</option>)}
-                    </select>
-                    {formErrors.city&&<p role="alert" className="text-xs text-red-600">{formErrors.city}</p>}
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cart-address" className="flex items-center gap-2 text-xs font-extrabold text-[#59483B]"><MapPin size={15} className="text-[#59483B]"/>{copy.address} *</label>
-                    <textarea id="cart-address" rows={2} maxLength={300} autoComplete="street-address"
-                      value={deliveryAddress} placeholder={copy.addressPlaceholder} onChange={e=>handleAddressChange(e.target.value)}
-                      className={inputClass+' resize-y'} required aria-invalid={!!formErrors.deliveryAddress}/>
-                    {formErrors.deliveryAddress&&<p role="alert" className="text-xs text-red-600">{formErrors.deliveryAddress}</p>}
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cart-notes" className="flex items-center gap-2 text-xs font-extrabold text-[#59483B]"><MessageSquare size={15} className="text-[#59483B]"/>{copy.notes}</label>
-                    <textarea id="cart-notes" rows={2} maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)}
-                      placeholder={copy.notesPlaceholder} className={inputClass+' resize-y'}/>
-                  </div>
-                  {formErrors.quantity&&<p role="alert" className="text-xs text-red-600">{formErrors.quantity}</p>}
-                  <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-[#F7F3ED] p-4">
-                    <input id="cart-terms" type="checkbox" checked={acceptedTerms} onChange={e=>setAcceptedTerms(e.target.checked)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-[#59483B]"/>
-                    <label htmlFor="cart-terms" className="text-xs leading-6 text-slate-600">
-                      {copy.terms}{' '}
-                      <a href="/?page=cgv" className="font-bold text-[#59483B] underline underline-offset-2 hover:text-[#59483B]">{copy.termsLink}</a>
-                      {' '}{copy.and}{' '}
-                      <a href="/?page=returns" className="font-bold text-[#59483B] underline underline-offset-2 hover:text-[#59483B]">{copy.returnsLink}</a>.
-                    </label>
-                  </div>
-                  <div className="sticky bottom-0 z-10 -mx-4 border-t border-[#e8dfd1] bg-white/95 px-4 pb-4 pt-3 shadow-[0_-8px_24px_rgba(18,57,44,.08)] backdrop-blur sm:-mx-5 sm:px-5">
-                    <button type="submit" disabled={isSubmitting}
-                      className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#59483B] px-5 py-4 text-sm font-black text-white shadow-sm transition hover:bg-[#59483B] focus:outline-none focus:ring-4 focus:ring-[#59483B]/20 disabled:cursor-wait disabled:opacity-60">
-                      {isSubmitting?<LoaderCircle size={18} className="animate-spin"/>:<CheckCircle2 size={19}/>}
-                      {isSubmitting?copy.processing:copy.confirm} <span dir="ltr" className="ms-auto font-extrabold">{!isSubmitting&&money(total)}</span>
-                    </button>
-                    <p className="mt-2 flex items-center justify-center gap-2 text-center text-xs font-semibold text-[#59483B]">
-                      <CreditCard size={16}/>{copy.payment}
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => {
-                    if(onWhatsAppOrder) onWhatsAppOrder({items:cart,form:{
-                      fullName:fullName||(language==='ar'?'زبون واتساب':'Client WhatsApp'),
-                      phoneNumber:phoneNumber,city,deliveryAddress,notes
-                    },source:'cart'});
-                    else window.open(WHATSAPP_LINK,'_blank','noopener,noreferrer');
-                  }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#e8dfd1] bg-[#F7F3ED] px-4 py-3 text-sm font-extrabold text-[#8f6f3c] transition hover:bg-[#e8dfd1]">
-                    <WhatsAppIcon className="h-5 w-5"/>{copy.whatsapp}
-                  </button>
-                  <p className="flex items-center justify-center gap-2 text-center text-[11px] leading-5 text-slate-500"><ShieldCheck size={15}/>{copy.privacy}</p>
-                </form>
-              </div>
+              <button type="button" onClick={() => {
+                if (onWhatsAppOrder) onWhatsAppOrder({ items: cart, form: { fullName: fullName || (isRtl ? 'زبون واتساب' : 'Client WhatsApp'), phoneNumber, city, deliveryAddress, notes }, source: 'cart' });
+                else window.open(WHATSAPP_LINK, '_blank', 'noopener,noreferrer');
+              }} className="gb-btn-wa min-h-12 w-full rounded-xl px-4 text-sm font-bold"><WhatsAppIcon className="h-5 w-5" />{c.whatsapp}</button>
+              <p className="flex items-center justify-center gap-2 pb-2 text-center text-[12px] leading-5 text-[#6b5a4c]"><ShieldCheck size={16} strokeWidth={1.8} className="shrink-0 text-gb-green" />{c.privacy}</p>
             </div>
           )}
         </div>
+
+        {/* Total et bouton toujours visibles : frais compris, sans surprise. */}
+        {hasItems && (
+          <footer className="shrink-0 border-t border-[#ebe2d5] bg-white px-3 pb-[calc(.75rem+env(safe-area-inset-bottom,0px))] pt-3 shadow-[0_-8px_24px_rgba(89,72,59,.07)] sm:px-6">
+            {errors.submit && <p role="alert" className="mb-2.5 rounded-xl border border-[#f5cfcf] bg-[#fdecec] px-3 py-2.5 text-[13px] font-semibold leading-5 text-[#b3261e]">{errors.submit}</p>}
+            <p className="mb-2 flex items-center justify-between gap-3 text-[12px] text-[#6b5a4c]">
+              <span className="flex items-center gap-1.5"><MapPin size={14} className="text-gb-blue" />{c.delivery} : <bdi>{freeShipping ? c.free : money(deliveryCost)}</bdi></span>
+              <span>{c.total} <strong className="gb-price ms-1 text-base"><bdi>{money(total)}</bdi></strong></span>
+            </p>
+            <button type="submit" form="gb-checkout" disabled={isSubmitting} aria-busy={isSubmitting} className="gb-btn-order min-h-[54px] w-full rounded-xl px-5 text-[15px] font-bold">
+              {isSubmitting ? <LoaderCircle size={19} className="animate-spin" /> : <CheckCircle2 size={19} />}{isSubmitting ? c.processing : formSeen ? c.confirm : c.order}
+            </button>
+          </footer>
+        )}
       </section>
     </div>
   );

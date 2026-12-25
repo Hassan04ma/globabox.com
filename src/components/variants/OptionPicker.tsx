@@ -31,7 +31,7 @@ export default function OptionPicker({ axis, value, onSelect, state, language, m
           return <button key={v.id} type="button" role="radio" data-value={v.id} aria-checked={active} disabled={off} tabIndex={active || (!current && i === 0) ? 0 : -1}
             aria-label={off ? `${label} (${s === 'out' ? t.out : t.none})` : label} title={off ? (s === 'out' ? t.out : t.none) : undefined} onClick={() => onSelect(v.id)}
             className={'min-h-11 border px-2 text-[12px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#B89455] ' +
-              (active && !off ? 'border-[#59483B] bg-[#59483B] font-semibold text-white' : off ? 'cursor-not-allowed border-[#efe8de] bg-[#faf8f5] text-[#a99a8b] line-through' : missing ? 'border-[#b94735] bg-white text-[#59483B]' : 'border-[#e2d9cc] bg-white text-[#59483B] hover:border-[#59483B]')}>
+              (active && !off ? 'border-[#59483B] bg-[#866632] font-semibold text-white' : off ? 'cursor-not-allowed border-[#efe8de] bg-[#faf8f5] text-[#a99a8b] line-through' : missing ? 'border-[#b94735] bg-white text-[#59483B]' : 'border-[#e2d9cc] bg-white text-[#59483B] hover:border-[#59483B]')}>
             {axis.type === 'thumbs' && v.image ? <img src={v.image} alt="" className="mx-auto aspect-square w-full object-contain" /> : label}
           </button>;
         })}

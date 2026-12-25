@@ -1,9 +1,12 @@
+import { useState } from 'react';
+import { Banknote, Check, Copy, PackageSearch, PhoneCall, ShoppingBag, X } from 'lucide-react';
 import { lineOptions, whatsappLine } from '../variants/cart';
-import { CheckCircle, X, ShieldAlert, MessageSquare, Compass, Info, ShoppingBag } from 'lucide-react';
 import { CartItem, Language, CheckoutForm } from '../types';
-import { TRANSLATIONS } from '../translations';
 import { triggerWhatsAppClick } from '../utils/analytics';
 import { buildWhatsAppUrl } from '../data';
+import { cityLabel } from '../checkoutForm';
+import { formatMoney } from './Price';
+import WhatsAppIcon from './WhatsAppIcon';
 
 interface OrderSuccessModalProps {
   isOpen: boolean;
@@ -23,63 +26,32 @@ interface OrderSuccessModalProps {
   onOpenTracking?: () => void;
 }
 
-export default function OrderSuccessModal({
-  isOpen,
-  onClose,
-  language,
-  orderData,
-  onContinueShopping,
-  onGoHome,
-  onOpenTracking,
-}: OrderSuccessModalProps) {
+const COPY = {
+  fr: { title: 'Merci, votre commande est enregistrée', number: 'Numéro de commande', copy: 'Copier le numéro', copied: 'Copié', next: 'Prochaine étape', call: 'Nous vous contactons à ce numéro pour confirmer la livraison :', pay: 'Vous payez en espèces à la livraison, rien à régler maintenant.', delivery: 'Livraison à', products: 'Vos articles', subtotal: 'Sous-total', shipping: 'Livraison', free: 'Offerte', total: 'Total à payer à la livraison', track: 'Suivre ma commande', saved: 'Retrouvez-la à tout moment dans « Suivi de commande » sur cet appareil.', whatsapp: 'Confirmer sur WhatsApp', shop: 'Continuer mes achats', close: 'Fermer' },
+  ar: { title: 'شكراً، الطلب ديالك تسجل', number: 'رقم الطلب', copy: 'نسخ رقم الطلب', copied: 'تم النسخ', next: 'الخطوة الجاية', call: 'غادي نتاصلو بيك فهاد الرقم باش نأكدو التوصيل:', pay: 'الدفع نقداً عند الاستلام، ما كاين ما تخلص دابا.', delivery: 'التوصيل إلى', products: 'المنتجات ديالك', subtotal: 'مجموع المنتجات', shipping: 'التوصيل', free: 'مجاني', total: 'المجموع عند الاستلام', track: 'تتبع الطلب', saved: 'تقدر تلقاه وقتما بغيتي فـ «تتبع الطلب» من هاد الجهاز.', whatsapp: 'تأكيد عبر واتساب', shop: 'مواصلة التسوق', close: 'إغلاق' },
+  en: { title: 'Thank you, your order is registered', number: 'Order number', copy: 'Copy the number', copied: 'Copied', next: 'What happens next', call: 'We will contact you on this number to confirm delivery:', pay: 'You pay cash on delivery, nothing to pay now.', delivery: 'Delivery to', products: 'Your items', subtotal: 'Subtotal', shipping: 'Delivery', free: 'Free', total: 'Total to pay on delivery', track: 'Track my order', saved: 'Find it anytime under “Track order” on this device.', whatsapp: 'Confirm on WhatsApp', shop: 'Continue shopping', close: 'Close' },
+} as const;
+
+export default function OrderSuccessModal({ isOpen, onClose, language, orderData, onContinueShopping, onOpenTracking }: OrderSuccessModalProps) {
+  const [copied, setCopied] = useState(false);
   if (!isOpen || !orderData) return null;
-
-  const isRtl = language === "ar";
-  const t = (key: string) => {
-    return TRANSLATIONS[key]?.[language] || key;
-  };
-
+  const c = COPY[language];
   const { reference, form, items, total, subtotal, shippingCost, freeShipping } = orderData;
+  const money = (value: number) => <bdi>{formatMoney(value, language)}</bdi>;
 
   // Derive display values safely to handle older orders
   const finalSubtotal = subtotal !== undefined ? subtotal : (total >= 500 ? total : Math.max(0, total - 35));
   const finalShippingCost = shippingCost !== undefined ? shippingCost : (total >= 500 ? 0 : 35);
   const isFreeDelivery = freeShipping !== undefined ? freeShipping : (total >= 500);
 
-  const navTranslations = {
-    backToShop: {
-      fr: "Retour à la boutique",
-      ar: "العودة إلى المتجر",
-      en: "Back to Shop",
-    },
-    continueShopping: {
-      fr: "Continuer mes achats",
-      ar: "متابعة التسوق",
-      en: "Continue Shopping",
-    },
-    home: {
-      fr: "Accueil",
-      ar: "الرئيسية",
-      en: "Home",
-    },
-    trackOrder: {
-      fr: "Suivre ma commande",
-      ar: "تتبع طلبي",
-      en: "Track My Order",
-    }
+  const copyReference = async () => {
+    try { await navigator.clipboard.writeText(reference); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers refusé : le numéro reste visible */ }
   };
 
-  const getTranslation = (key: 'backToShop' | 'continueShopping' | 'home' | 'trackOrder') => {
-    return navTranslations[key]?.[language] || navTranslations[key]?.['fr'];
-  };
-
-  // Build WhatsApp pre-filled confirmation text blocks
   const handleWhatsAppConfirm = () => {
     const productBlocks = items.map((it, idx) => whatsappLine(it, idx, language)).join('\n\n');
-
     const deliveryStr = isFreeDelivery ? 'Livraison gratuite' : `${finalShippingCost} DH`;
-
-    const messageText = `Bonjour Globabox, je souhaite confirmer ma commande.
+    const messageText = `Bonjour Globabox, je souhaite confirmer ma commande ${reference}.
 
 INFORMATIONS CLIENT:
 Nom: ${form.fullName}
@@ -103,178 +75,65 @@ PAIEMENT:
 Paiement à la livraison
 
 Merci de confirmer la disponibilité et la livraison.`;
-
-    const waUrl = buildWhatsAppUrl(messageText);
     triggerWhatsAppClick(`Order Success Modal Confirm - Ref: ${reference}`);
-    window.open(waUrl, '_blank', 'noreferrer');
+    window.open(buildWhatsAppUrl(messageText), '_blank', 'noreferrer');
   };
 
   return (
-    <div
-      style={{ direction: isRtl ? 'rtl' : 'ltr' }}
-      className="fixed inset-0 z-50 bg-[#2b221b]/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 animate-fade-in"
-    >
-      <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-3xl shadow-2xl text-center flex flex-col max-h-[92vh] overflow-hidden">
-        
-        {/* Absolute Close Icon */}
-        <button
-          onClick={onClose}
-          className={`absolute top-4 ${isRtl ? 'left-4' : 'right-4'} p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer z-10`}
-          aria-label="Close modal"
-        >
-          <X className="w-5 h-5" />
-        </button>
+    <div dir={language === 'ar' ? 'rtl' : 'ltr'} className="fixed inset-0 z-[90] flex items-end justify-center bg-[#59483B]/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="gb-success-title" className="relative flex max-h-[96dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <button type="button" onClick={onClose} aria-label={c.close} className="absolute end-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full text-[#6b5a4c] hover:bg-[#F7F3ED]"><X size={20} /></button>
 
-        {/* Scrollable Content Area */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8 md:p-10 space-y-6 text-center scrollbar-thin">
-          
-          {/* Globabox brand header */}
-          <div className="mt-1 mb-2 flex justify-center select-none">
-            <img src="/brand/globabox-logo.svg" alt="GLOBABOX" width="300" height="70" className="h-10 w-auto sm:h-12" />
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-6 pt-8 text-[#59483B] sm:px-8">
+          <div className="text-center">
+            <span className="gb-pop mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gb-green text-white"><Check size={32} strokeWidth={2.6} /></span>
+            <h2 id="gb-success-title" className="mx-auto mt-4 max-w-sm text-2xl font-bold leading-snug">{c.title}</h2>
           </div>
 
-          {/* Success Icon Badge */}
-          <div className="mx-auto w-20 h-20 rounded-full bg-emerald-50 flex items-center justify-center border border-orange-200 shadow-sm relative shrink-0">
-            <CheckCircle className="w-11 h-11 text-[#59483B]" />
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-gb-green-soft px-4 py-3.5">
+            <div><p className="text-[12px] text-[#3f5a4c]">{c.number}</p><p dir="ltr" className="text-xl font-bold tracking-wide text-gb-green-dark">{reference}</p></div>
+            <button type="button" onClick={copyReference} aria-label={c.copy} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-bold text-gb-green-dark hover:bg-[#f6fbf8]">
+              {copied ? <Check size={15} /> : <Copy size={15} />}<span aria-live="polite">{copied ? c.copied : c.copy}</span>
+            </button>
           </div>
 
-          {/* Modal Head text */}
           <div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-[#59483B] leading-tight">
-              {isRtl ? 'شكراً لكم على طلبكم !' : 'Merci pour votre commande !'}
-            </h2>
-            <p className="text-xs text-slate-500 mt-2 font-sans px-2">
-              {t('orderSuccessDesc')}{' '}
-              <span className="font-mono text-[#59483B] font-bold bg-emerald-50 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded border border-slate-200 inline-block mt-1">
-                {reference}
-              </span>
-            </p>
+            <h3 className="text-sm font-bold">{c.next}</h3>
+            <ul className="mt-3 space-y-3 text-[13px] leading-5">
+              <li className="flex items-center gap-3"><span className="gb-chip gb-chip-support h-9 w-9"><PhoneCall size={17} strokeWidth={1.8} /></span><span>{c.call} <bdi dir="ltr" className="font-bold">{form.phoneNumber}</bdi></span></li>
+              <li className="flex items-center gap-3"><span className="gb-chip gb-chip-cod h-9 w-9"><Banknote size={17} strokeWidth={1.8} /></span><span>{c.pay}</span></li>
+            </ul>
           </div>
 
-          {/* Order Details Preview Box */}
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 sm:p-4 text-left space-y-2 text-xs font-sans">
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'الزبون :' : 'Client :'}</span>
-              <span className="text-slate-850 font-bold">{form.fullName}</span>
-            </div>
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'الهاتف :' : 'Téléphone :'}</span>
-              <span className="text-slate-850 font-mono font-bold">{form.phoneNumber}</span>
-            </div>
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'المدينة :' : 'Ville :'}</span>
-              <span className="text-[#59483B] font-bold">{form.city}</span>
-            </div>
-            <div className={`flex justify-between items-start pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500 shrink-0 mr-4">{isRtl ? 'العنوان :' : 'Adresse :'}</span>
-              <span className="text-slate-800 text-right leading-relaxed">{form.deliveryAddress}</span>
-            </div>
-            <div className="pb-1.5 border-b border-slate-150 text-[11px] space-y-1">
-              <span className="text-slate-500 block mb-1">{isRtl ? 'المنتجات :' : 'Produits :'}</span>
-              <div className="space-y-2 bg-white p-2.5 rounded-xl border border-slate-200/60 max-h-[230px] overflow-y-auto scrollbar-thin">
-                {items.map((item, idx) => {
-                  const name = item.product.name[language] || item.product.name['fr'];
-                  const details = lineOptions(item, language);
-                  return (
-                    <div key={idx} className="flex items-center gap-3 font-semibold text-slate-800 text-[11px]">
-                      <img src={item.product.image} alt="" onError={e=>{e.currentTarget.style.visibility='hidden';}} className="h-14 w-14 shrink-0 rounded-lg border border-[#efe8de] bg-[#F7F3ED] object-cover"/>
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 leading-snug">{name}</span>
-                        {details && <span className="block font-normal text-slate-500">{details}</span>}
-                        <span className="text-slate-400 font-mono font-normal">x{item.quantity}</span>
-                      </span>
-                      <span className="font-mono text-[11px] text-[#59483B] shrink-0">{(item.product.price * item.quantity)} DH</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'المجموع الفرعي :' : 'Sous-total :'}</span>
-              <span className="text-slate-800 font-mono font-semibold">{finalSubtotal} DH</span>
-            </div>
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'الشحن :' : 'Livraison :'}</span>
-              <span className="font-semibold font-mono text-slate-800">
-                {isFreeDelivery ? (isRtl ? 'شحن مجاني' : 'Livraison gratuite') : `${finalShippingCost} DH`}
-              </span>
-            </div>
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'طريقة الدفع :' : 'Paiement :'}</span>
-              <span className="text-slate-800 font-semibold">{isRtl ? 'الدفع عند الاستلام' : 'Paiement à la livraison'}</span>
-            </div>
-            <div className={`flex justify-between items-center pb-1.5 border-b border-slate-150`}>
-              <span className="text-slate-500">{isRtl ? 'حالة الطلب :' : 'Statut :'}</span>
-              <span className="font-bold text-[#59483B] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                {isRtl ? 'في انتظار التأكيد' : 'En attente de confirmation'}
-              </span>
-            </div>
-            <div className="flex justify-between items-center font-bold text-sm pt-1 text-[#59483B]">
-              <span>{t('totalLabel')} :</span>
-              <span className="font-mono text-base sm:text-lg text-[#59483B]">{total} DH</span>
-            </div>
+          <div className="border-t border-[#f1eadf] pt-4">
+            <h3 className="text-sm font-bold">{c.products}</h3>
+            <ul className="mt-3 space-y-3">
+              {items.map((item, idx) => {
+                const details = lineOptions(item, language);
+                return <li key={idx} className="flex items-center gap-3 text-[13px]">
+                  <img src={item.product.image} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} className="h-14 w-14 shrink-0 rounded-lg border border-[#efe8de] bg-[#F7F3ED] object-cover" />
+                  <span className="min-w-0 flex-1"><span className="line-clamp-2 font-semibold leading-snug">{item.product.name[language] || item.product.name.fr}</span><span className="block text-[12px] text-[#6b5a4c]">{details && `${details} · `}× {item.quantity}</span></span>
+                  <span className="shrink-0 font-semibold">{money(Math.round(item.product.price * item.quantity * 100) / 100)}</span>
+                </li>;
+              })}
+            </ul>
+            <dl className="mt-4 space-y-2 border-t border-[#f1eadf] pt-4 text-[13px] text-[#6b5a4c]">
+              <div className="flex justify-between gap-4"><dt>{c.subtotal}</dt><dd className="font-semibold text-[#59483B]">{money(finalSubtotal)}</dd></div>
+              <div className="flex justify-between gap-4"><dt>{c.shipping}</dt><dd className="font-semibold text-[#59483B]">{isFreeDelivery ? c.free : money(finalShippingCost)}</dd></div>
+              <div className="flex items-baseline justify-between gap-4 text-[15px] font-bold text-[#59483B]"><dt>{c.total}</dt><dd className="gb-price text-xl">{money(total)}</dd></div>
+            </dl>
+            <p className="mt-4 text-[13px] leading-6 text-[#6b5a4c]">{c.delivery} <strong className="text-[#59483B]">{form.fullName}</strong> — {form.deliveryAddress}, {cityLabel(form.city, language)}</p>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
-            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#59483B] flex items-center justify-center shrink-0"><ShieldAlert size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'الدفع عند الاستلام، بلا تسبيق' : language === 'en' ? 'Cash on delivery, no deposit' : 'Paiement à la livraison, sans acompte'}</span></div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#59483B] flex items-center justify-center shrink-0"><Compass size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'التوصيل لجميع أنحاء المغرب' : language === 'en' ? 'Delivery across Morocco' : 'Livraison partout au Maroc'}</span></div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3 flex items-center gap-3"><span className="w-9 h-9 rounded-lg bg-emerald-50 text-[#59483B] flex items-center justify-center shrink-0"><MessageSquare size={18} /></span><span className="text-[11px] font-semibold text-slate-700">{isRtl ? 'تأكيد ومتابعة عبر واتساب' : language === 'en' ? 'WhatsApp confirmation and support' : 'Confirmation et suivi sur WhatsApp'}</span></div>
-          </div>
-
-          {/* Informative Instructions */}
-          <div className="text-xs text-slate-650 leading-relaxed font-sans px-1 space-y-3">
-            <p>{t('orderSuccessNext')}</p>
-            <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-[11px] text-emerald-950 flex gap-2 items-start justify-center">
-              <span className="inline-flex items-center gap-1 shrink-0 ring-1 ring-emerald-600/15 rounded px-1.5 py-0.5 bg-emerald-100 font-bold text-emerald-800">
-                <Info size={11} />
-                <span>Info</span>
-              </span>
-              <p className="text-left font-medium leading-normal">
-                {t('orderSuccessWhatsAppOption')}
-              </p>
-            </div>
-          </div>
-
         </div>
 
-        {/* Sticky/Fixed Bottom Footer Actions */}
-        <div className="bg-white border-t border-slate-200 p-5 sm:p-6 flex flex-col space-y-2.5 shrink-0">
-          
-          {/* Confirmer sur WhatsApp */}
-          <button
-            onClick={handleWhatsAppConfirm}
-            className="w-full bg-[#59483B] hover:bg-[#59483B] text-white font-extrabold text-xs sm:text-sm py-3 px-6 rounded-2xl transition-all shadow-md shadow-emerald-100 cursor-pointer flex items-center justify-center gap-2"
-          >
-            {/* Custom WhatsApp Icon */}
-            <svg className="w-5 h-5 fill-current text-white shrink-0" viewBox="0 0 24 24">
-              <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.513 2.261 2.266 3.504 5.279 3.504 8.486 0 6.657-5.338 11.997-12.007 11.997-2.005-.001-3.973-.501-5.727-1.458L0 24zm6.59-4.846c1.6.95 3.1 1.45 4.8 1.45 5.514 0 10.012-4.486 10.012-10 0-2.672-1.037-5.184-2.922-7.07C16.65 1.65 14.134.61 11.534.61c-5.518 0-10.016 4.486-10.016 10 0 1.83.475 3.62 1.39 5.2l-.23 1.28L1.6 22.4l4.3-1.12.3-.12 1.25.75-.804-1.756zM18.1 14.5c-.35-.18-2.2-1.08-2.55-1.2-.35-.12-.6-.18-.85.18-.25.36-.95 1.2-1.15 1.4-.2.25-.4.25-.75.05-.35-.18-1.5-.55-2.85-1.75-1.05-.93-1.75-2.08-1.95-2.43-.2-.35-.02-.54.15-.72.15-.17.35-.4.5-.6.15-.2.2-.35.3-.5.1-.15.05-.3-.02-.45-.07-.15-.6-1.45-.82-1.98-.22-.53-.45-.45-.62-.46-.16 0-.35-.01-.55-.01-.2 0-.52.07-.8.37-.27.3-1.05 1.03-1.05 2.5s1.1 2.9 1.2 3.1c.15.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 2.2-.9 2.5-1.75.3-.85.3-1.57.2-1.72-.1-.05-.3-.15-.65-.35z" />
-            </svg> 
-            <span>{isRtl ? 'تأكيد على الواتساب' : 'Confirmer sur WhatsApp'}</span>
-          </button>
-
-          <p className="rounded-xl border border-[#e8dfd1] bg-[#F7F3ED] px-3 py-2.5 text-center text-[11px] leading-5 text-[#59483B]">
-            {isRtl ? 'طلبيتك محفوظة فهاد الجهاز: تقدر تلقاها وقتما بغيتي فـ «تتبع الطلبية».' : language === 'en' ? 'Your order is saved on this device: find it anytime under “Track your order”.' : 'Votre commande est enregistrée sur cet appareil : retrouvez-la à tout moment dans « Suivi de commande ».'}
-          </p>
-          {/* Secondary Actions */}
+        <div className="shrink-0 space-y-2.5 border-t border-[#ebe2d5] bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-4 sm:px-8">
+          <button type="button" onClick={onOpenTracking || onClose} className="gb-btn-order min-h-[50px] w-full rounded-xl px-4 text-[14px] font-bold"><PackageSearch size={18} />{c.track}</button>
           <div className="grid grid-cols-2 gap-2.5">
-            <button
-              onClick={onOpenTracking || onClose}
-              className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-extrabold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm "
-            >
-              <Info className="w-4 h-4 text-[#59483B]" />
-              <span>{isRtl ? 'تتبع طلبي' : 'Suivre ma commande'}</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="bg-[#59483B] hover:bg-[#59483B] text-white font-extrabold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
-            >
-              <ShoppingBag className="w-4 h-4 text-white" />
-              <span>{isRtl ? 'العودة للمتجر' : 'Retour à la boutique'}</span>
-            </button>
+            <button type="button" onClick={handleWhatsAppConfirm} className="gb-btn-wa min-h-12 rounded-xl px-2 text-[12.5px] font-bold"><WhatsAppIcon className="h-5 w-5 shrink-0" />{c.whatsapp}</button>
+            <button type="button" onClick={onContinueShopping || onClose} className="gb-btn-cart min-h-12 rounded-xl px-2 text-[12.5px] font-bold"><ShoppingBag size={17} strokeWidth={1.8} className="shrink-0" />{c.shop}</button>
           </div>
-
+          <p className="text-center text-[12px] leading-5 text-[#6b5a4c]">{c.saved}</p>
         </div>
-
       </div>
     </div>
   );
