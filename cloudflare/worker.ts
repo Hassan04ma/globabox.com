@@ -93,6 +93,8 @@ async function listProducts(db: D1Database, includeDrafts: boolean, allowDemoCat
   return [...databaseProducts.filter(p => includeDrafts || publicProduct(p)),
     ...PRODUCTS.filter(p => (includeDrafts || publicProduct(p)) && !storedIds.has(p.id))];
 }
+/** Dernière erreur de lecture du catalogue d'aperçu, exposée en en-tête sur les aperçus seulement. */
+let previewIssue = '';
 /** Catalogue montré aux visiteurs, avec variantes et genre. */
 async function storefrontCatalog(env: Env): Promise<any[]> {
   const own = await withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')));
@@ -104,7 +106,7 @@ async function storefrontCatalog(env: Env): Promise<any[]> {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const live = JSON.parse((await r.text()).replaceAll('"/api/product-media/', `"${origin}/api/product-media/`)) as any[], ids = new Set(live.map(p => p.id));
     return [...await withGender(env.DB, live), ...own.filter(p => !ids.has(p.id))];
-  } catch (e) { console.error('[GLOBABOX] preview catalogue failed', e); return own; }
+  } catch (e) { console.error('[GLOBABOX] preview catalogue failed', e); previewIssue = String(e instanceof Error ? e.message : e).slice(0, 120).replace(/[^ -~]/g, ' '); return own; }
 }
 /**
  * Same checkout attempt → same order id, so a retry after a lost response can never create a second order:
@@ -621,7 +623,7 @@ export default {
         const body = JSON.stringify((await storefrontCatalog(env)).map(publicProductView));
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
         const etag = 'W/"' + Array.from(digest.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('') + '"';
-        const headers = { ETag: etag, 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = { ETag: etag, 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/json', ...(env.PREVIEW_CATALOG_ORIGIN ? { 'X-Preview-Catalogue': previewIssue || 'ok' } : {}) };
         return request.headers.get('if-none-match') === etag ? new Response(null, { status: 304, headers }) : new Response(body, { headers });
       }
       if (path === '/api/feeds/google-merchant.xml' && method === 'GET')
