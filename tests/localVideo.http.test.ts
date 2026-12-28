@@ -54,7 +54,7 @@ assert.equal((await f(p2)).headers.get('content-type'), 'video/webm');
 
 // Save with a product (draft), including an external link and invalid entries
 const product = (videos: unknown[], extra: Record<string, unknown> = {}) => ({
-  id: 'video-test-bag', name: { fr: 'Sac vidéo test', ar: 'صاك', en: 'Video test bag' }, price: 299, category: 'sacs',
+  id: 'video-test-bag', name: { fr: 'Sac vidéo test', ar: 'صاك', en: 'Video test bag' }, price: 299, category: 'sacs', gender: 'women',
   description: { fr: 'Test', ar: 'Test', en: 'Test' }, features: { fr: [], ar: [], en: [] },
   image: 'https://images.example/bag.jpg', images: ['https://images.example/bag.jpg'], additionalImages: [],
   rating: 0, reviewsCount: 0, inStock: true, stockStatus: 'in_stock', videos, ...extra,

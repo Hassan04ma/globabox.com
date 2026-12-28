@@ -11,6 +11,8 @@ type Localized = { fr: string; ar: string; en: string };
 
 /** Customer-facing product fields only (no supplier, source URL or internal flags). */
 export interface AssistantProduct {
+  /** Genre enregistré : prioritaire sur les mots de la fiche. */
+  gender?: 'men' | 'women';
   id: string;
   name: Localized;
   description: Localized;
@@ -161,7 +163,7 @@ export function searchCatalog(
     const g = filters.gender, other = g === 'women' ? 'men' : 'women';
     const own = GENDER_TERMS[g], opposite = GENDER_TERMS[other];
     // Only exclude products explicitly made for the other gender; unisex/unlabelled items stay.
-    rules.push({ key: 'gender', test: x => x.p.category === g || !!x.all.hasAny(own) || (x.p.category !== other && !x.all.hasAny(opposite)) });
+    rules.push({ key: 'gender', test: x => x.p.gender ? x.p.gender === g : x.p.category === g || !!x.all.hasAny(own) || (x.p.category !== other && !x.all.hasAny(opposite)) });
   }
 
   // "Cheaper"/"pricier" requests never relax the price limit (that would contradict the request).
@@ -198,7 +200,7 @@ export function searchCatalog(
     for (const k of keywords) { if (x.name.has(k)) s += 4; else if (x.all.has(k)) s += 1.5; }
     for (const t of boostTerms) if (x.name.has(t)) s += 1;
     for (const t of occasionTerms) if (x.all.has(t)) s += 1.5;
-    if (filters.gender && (x.p.category === filters.gender || x.all.hasAny(GENDER_TERMS[filters.gender]))) s += 1.5;
+    if (filters.gender && (x.p.gender === filters.gender || x.p.category === filters.gender || x.all.hasAny(GENDER_TERMS[filters.gender]))) s += 1.5;
     if (filters.gift && GIFT_CATEGORIES.includes(x.p.category)) s += 1;
     if (boostIds.has(x.p.id)) s += 2;
     if (x.p.bestSeller) s += opts.best ? 3 : 0.8;

@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, FolderUp, Loader2, Monitor, RefreshCw, Smartphone, Trash2 } from 'lucide-react';
 import type { Category, Product } from '../../types';
-import { STORE_DEPARTMENTS } from '../../storefrontDepartments';
-import { getStoreSubcategories } from '../../storefrontSubcategories';
+import { departmentLabel, publicDepartments } from '../../storefrontDepartments';
+import { alignSubcategory, getStoreSubcategories } from '../../storefrontSubcategories';
+import { GENDER_ATTR, GENDER_LABEL, parseGender, syncGenderSpec, withGender, type Gender } from '../../gender';
 import { btnDanger, btnGhost, btnPrimary, Card, Field, input, L, mad, Notice, type Lang } from '../erp/kit';
 import { Swatch } from '../variants/ColorSwatches';
 import AdminProductVideos from '../AdminProductVideos';
@@ -32,13 +33,13 @@ interface Stock { tracked: boolean; onHand: number; before: number; lowStock: nu
 const TYPE_GROUP: Record<string, string> = { chaussures: 'shoes-eu', sandales: 'shoes-eu', sacs: 'bags', portefeuilles: 'accessories', parfums: 'volume', bijoux: 'rings', montres: 'watches', echarpes: 'scarves', 'accessoires-mode': 'accessories' };
 const words = (s: string) => s.split(',').map(v => v.trim()).filter(Boolean);
 
-export default function ProductEditor({ language: lang, editing, form, setForm, tags, setTags, categories, can, startImport, onClose, onSaved }: {
-  language: Lang; editing: Product | null; form: any; setForm: Dispatch<SetStateAction<any>>; tags: string; setTags: (v: string) => void; categories: Category[]; can: (p: string) => boolean; startImport?: boolean; onClose: () => void; onSaved: (p: Product) => Promise<void> | void;
+export default function ProductEditor({ language: lang, editing, form, setForm, tags, setTags, categories, can, startImport, copyFrom, onClose, onSaved }: {
+  language: Lang; editing: Product | null; form: any; setForm: Dispatch<SetStateAction<any>>; tags: string; setTags: (v: string) => void; categories: Category[]; can: (p: string) => boolean; startImport?: boolean; /** Duplication : variantes reprises sans SKU, code-barres ni stock. */ copyFrom?: string | null; onClose: () => void; onSaved: (p: Product) => Promise<void> | void;
 }) {
   const t = (fr: string, ar: string, en: string) => L(lang, fr, ar, en);
   const [current, setCurrent] = useState<Product | null>(editing), [tab, setTab] = useState<Tab>('info');
   const [state, setState] = useState<State>({ cfg: emptyConfig(), rows: [] }), [stock, setStock] = useState<Stock>({ tracked: false, onHand: 0, before: 0, lowStock: 2 });
-  const [ready, setReady] = useState(!editing), [loadError, setLoadError] = useState(''), [saving, setSaving] = useState(false), [uploads, setUploads] = useState(0), [videoBusy, setVideoBusy] = useState(false);
+  const [ready, setReady] = useState(!editing && !copyFrom), [loadError, setLoadError] = useState(''), [saving, setSaving] = useState(false), [uploads, setUploads] = useState(0), [videoBusy, setVideoBusy] = useState(false);
   const [problems, setProblems] = useState<Problem[]>([]), [ok, setOk] = useState(''), [importing, setImporting] = useState(!!startImport), [newColor, setNewColor] = useState<string | null>(null), [picker, setPicker] = useState(true), [openColor, setOpenColor] = useState<string | null>(null);
   const colors = useLibrary('color'), sizes = useLibrary('size'), attrs = useLibrary('attribute'), guides = useLibrary('size_guide');
   const { cfg, rows } = state, multi = cfg.mode === 'variants', colorAxis = cfg.axes.find(a => a.attr === COLOR_ATTR);
@@ -60,10 +61,30 @@ export default function ProductEditor({ language: lang, editing, form, setForm, 
     clean.current = null; setReady(true); setLoadError('');
   };
   const start = (id: string) => load(id).catch(e => setLoadError(libraryError(lang, e)));
-  useEffect(() => { if (editing) void start(editing.id); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const startCopy = (id: string) => call<{ config: VariantConfig; variants: AdminVariant[] }>(`/api/admin/products/${encodeURIComponent(id)}/variants`).then(d => {
+    setState({ cfg: { ...emptyConfig(), ...d.config }, rows: d.variants.map(v => { const { id: _id, barcode: _b, reserved: _r, ...rest } = v; return { ...blankRow(v.options, v.position), ...rest, sku: '', stock: 0, stockBefore: 0 } as Row; }) });
+    setReady(true); setLoadError('');
+  }).catch(e => setLoadError(libraryError(lang, e)));
+  useEffect(() => { if (editing) void start(editing.id); else if (copyFrom) void startCopy(copyFrom); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ready && clean.current === null) clean.current = latest.current; });
   useEffect(() => { const warn = (e: BeforeUnloadEvent) => { if (clean.current !== null && clean.current !== latest.current) e.preventDefault(); }; window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn); }, []);
   const close = () => { if ((dirty || uploads) && !window.confirm(t('Fermer sans enregistrer vos modifications ?', 'تسد بلا ما تسجل التغييرات؟', 'Close without saving your changes?'))) return; onClose(); };
+
+  // ----- Genre, puis catégorie, puis sous-catégorie compatible -----
+  const gender = (form.gender || undefined) as Gender | undefined;
+  const setGender = (g: Gender) => {
+    setForm((f: any) => {
+      const swap = f.category === 'men' || f.category === 'women', category = swap ? g : f.category;
+      const sub = swap && f.subcategory ? f.subcategory.replace(/-(homme|femme)$/, g === 'men' ? '-homme' : '-femme') : f.subcategory;
+      return { ...f, gender: g, category, subcategory: getStoreSubcategories(category, g).some(s => s.id === sub) ? sub : alignSubcategory(category, f.subcategory, g) || '' };
+    });
+    setCfg(c => ({ ...c, specs: syncGenderSpec(c.specs, g) })); setProblems([]);
+  };
+  // La même information modifiée dans l'onglet Caractéristiques met à jour la fiche.
+  const specGender = parseGender(cfg.specs.find(s => s.attr === GENDER_ATTR)?.value.fr);
+  useEffect(() => { if (ready && specGender && specGender !== form.gender) setGender(specGender); }, [specGender, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const catName = (id: string) => departmentLabel(id, categories.find(x => x.id === id)?.name, lang);
+  const catOptions = publicDepartments().filter(c => c.id === form.category || (c.id === 'men' || c.id === 'women' ? c.id === gender : true));
 
   // ----- Type de produit, axes, combinaisons -----
   const setMode = (mode: 'simple' | 'variants') => {
@@ -84,7 +105,7 @@ export default function ProductEditor({ language: lang, editing, form, setForm, 
   const refreshColors = () => { const by = new Map<string, LibraryColor>(colors.items.map(c => [c.id, c] as [string, LibraryColor])); setCfg(c => ({ ...c, axes: c.axes.map(a => a.attr === COLOR_ATTR ? { ...a, values: a.values.map(v => { const l = by.get(v.id); return l ? { ...colorValue(l), ...(v.image && !l.image ? { image: v.image } : {}) } : v; }) } : a) })); };
   const finishImport = (r: ImportResult) => {
     const first24 = r.collection24 && !form.nameFr.trim();
-    if (r.collection24) patch({ ...(first24 ? { nameFr: COLLECTION_24.name.fr, nameAr: COLLECTION_24.name.ar, nameEn: COLLECTION_24.name.en } : {}), category: COLLECTION_24.category, subcategory: COLLECTION_24.subcategory });
+    if (r.collection24) patch({ ...(first24 ? { nameFr: COLLECTION_24.name.fr, nameAr: COLLECTION_24.name.ar, nameEn: COLLECTION_24.name.en } : {}), category: COLLECTION_24.category, subcategory: COLLECTION_24.subcategory, gender: parseGender(COLLECTION_24.genre.fr) || '' });
     setState(s => {
       let n = addValues({ ...s, cfg: { ...s.cfg, mode: 'variants' } }, COLOR_ATTR, attrName(COLOR_ATTR, 'Couleur', 'اللون', 'Colour'), 'color', r.groups.map(g => colorValue(g.color)));
       n = { ...n, cfg: { ...n.cfg, colors: n.cfg.colors.map(c => { const g = r.groups.find(x => x.color.id === c.id); return g ? { ...c, images: [...c.images, ...g.images.filter(i => !c.images.some(x => x.url === i.url))] } : c; }) } };
@@ -106,7 +127,7 @@ export default function ProductEditor({ language: lang, editing, form, setForm, 
       id: form.id.trim(), name: { fr: form.nameFr.trim(), ar: form.nameAr.trim() || form.nameFr.trim(), en: form.nameEn.trim() || form.nameFr.trim() },
       price, ...(price ? {} : { priceMissing: true }), originalPrice: Number(form.originalPrice) > 0 ? Number(form.originalPrice) : undefined,
       description: { fr: form.descFr.trim(), ar: form.descAr.trim() || form.descFr.trim(), en: form.descEn.trim() || form.descFr.trim() },
-      features: { fr: form.featuresFr, ar: form.featuresAr, en: form.featuresEn }, category: form.category, subcategory: form.subcategory || undefined, sizes: form.sizes || [], colors: form.colors || [],
+      features: { fr: form.featuresFr, ar: form.featuresAr, en: form.featuresEn }, category: form.category, subcategory: form.subcategory || undefined, ...(gender ? { gender } : {}), sizes: form.sizes || [], colors: form.colors || [],
       tags: Array.from(new Set<string>(words(tags))).slice(0, 30), sku: form.sku.trim() || undefined, barcode: form.barcode.trim() || undefined, seoTitle: form.seoTitle.trim() || undefined, seoDescription: form.seoDescription.trim() || undefined,
       needsSupplierVerification: form.needsSupplierVerification, imageRightsConfirmed: form.imageRightsConfirmed, readyToPublish: form.readyToPublish, sourceUrl: form.sourceUrl.trim() || undefined, supplier: form.supplier.trim() || undefined,
       image: form.image.trim(), images: [form.image.trim(), ...form.additionalImages].filter(Boolean), fallbackImage: form.fallbackImage || '', fallbackImages: form.fallbackImages || [], additionalImages: form.additionalImages || [], videos: form.videos || [],
@@ -115,11 +136,13 @@ export default function ProductEditor({ language: lang, editing, form, setForm, 
       isActive: active, visibilityChanged: current ? active !== (current.isActive === true) : true, createdAt: current?.createdAt || new Date().toISOString(),
     };
   };
-  const publishText = (p: { code: string; detail?: string }): Problem => p.code === 'missing_price' ? { tab: 'price', text: t('Prix manquant', 'الثمن ناقص', 'Missing price') + (p.detail ? ` : ${p.detail}` : '') } : p.code === 'missing_photo' ? { tab: 'colors', text: t('Aucune photo pour la couleur', 'ما كاين حتى صورة للون', 'No photo for colour') + ` : ${p.detail}` } : { tab: 'variants', text: t('Aucune variante active à vendre.', 'ما كاين حتى خيار مفعل للبيع.', 'No active variant to sell.') };
+  const publishText = (p: { code: string; detail?: string }): Problem => p.code === 'missing_gender' ? { tab: 'info', text: t('Choisissez le genre du produit : Homme ou Femme.', 'ختار جنس المنتج: رجال ولا نساء.', 'Choose the product gender: Men or Women.') } : p.code === 'missing_price' ? { tab: 'price', text: t('Prix manquant', 'الثمن ناقص', 'Missing price') + (p.detail ? ` : ${p.detail}` : '') } : p.code === 'missing_photo' ? { tab: 'colors', text: t('Aucune photo pour la couleur', 'ما كاين حتى صورة للون', 'No photo for colour') + ` : ${p.detail}` } : { tab: 'variants', text: t('Aucune variante active à vendre.', 'ما كاين حتى خيار مفعل للبيع.', 'No active variant to sell.') };
   const check = (): Problem[] => {
     const out: Problem[] = [], add = (tb: Tab, text: string) => out.push({ tab: tb, text }), price = Number(form.price) || 0;
     if (!form.nameFr.trim()) add('info', t('Le nom du produit en français est obligatoire.', 'السمية بالفرنسية ضرورية.', 'The French product name is required.'));
     if (!/^[a-z0-9][a-z0-9_-]*$/i.test(form.id.trim())) add('info', t('Identifiant technique invalide.', 'المعرف التقني غالط.', 'Invalid technical identifier.'));
+    // Obligatoire pour un nouveau produit et pour toute mise en ligne ; une ancienne fiche peut encore être corrigée sans lui.
+    if (!gender && (!current || (form.isActive && current.isActive !== true))) out.push(publishText({ code: 'missing_gender' }));
     if (!form.category) add('info', t('Choisissez une catégorie.', 'ختار التصنيف.', 'Choose a category.'));
     if (price < 0) add('price', t('Le prix ne peut pas être négatif.', 'الثمن ما يمكنش يكون سالب.', 'The price cannot be negative.'));
     for (const r of rows) if (multi) {
@@ -198,7 +221,7 @@ export default function ProductEditor({ language: lang, editing, form, setForm, 
       <div id="gb-tab-panel" role="tabpanel" aria-labelledby={`gb-tab-${tab}`} className="space-y-4 p-3 sm:p-5">
         {problems.length > 0 && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900"><p className="font-bold">{t('À corriger avant l’enregistrement', 'خاصو يتصلح قبل التسجيل', 'To fix before saving')}</p><ul className="mt-1 space-y-1">{problems.slice(0, 12).map((p, i) => <li key={i}><button type="button" className="text-start underline underline-offset-2" onClick={() => setTab(p.tab)}>{p.text}</button></li>)}</ul></div>}
         {ok && <Notice kind="ok">{ok}</Notice>}
-        {loadError && <Notice kind="error">{t('Variantes et stock non chargés. Ils ne seront pas modifiés si vous enregistrez.', 'الخيارات والستوك ما تحملوش. ما غاديش يتبدلو إلا سجلتي.', 'Variants and stock could not be loaded. They will not change if you save.')} {loadError} <button type="button" className="font-bold underline" onClick={() => void start(editing!.id)}>{t('Réessayer', 'عاود', 'Retry')}</button></Notice>}
+        {loadError && <Notice kind="error">{t('Variantes et stock non chargés. Ils ne seront pas modifiés si vous enregistrez.', 'الخيارات والستوك ما تحملوش. ما غاديش يتبدلو إلا سجلتي.', 'Variants and stock could not be loaded. They will not change if you save.')} {loadError} <button type="button" className="font-bold underline" onClick={() => void (editing ? start(editing.id) : startCopy(copyFrom!))}>{t('Réessayer', 'عاود', 'Retry')}</button></Notice>}
         {!ready && !loadError && <p role="status" className="flex items-center gap-2 text-xs text-[#59483B]"><Loader2 size={15} className="animate-spin" />{t('Chargement des variantes…', 'كنحملو الخيارات…', 'Loading variants…')}</p>}
 
         {tab === 'info' && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"><div className="space-y-4">
@@ -212,8 +235,11 @@ export default function ProductEditor({ language: lang, editing, form, setForm, 
           <div className="space-y-4"><Card title={t('Publication', 'النشر', 'Publication')}>{current ? <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-bold text-[#59483B]">{t('Visible dans la boutique', 'باين فالمتجر', 'Visible in the store')}<input type="checkbox" checked={!!form.isActive} onChange={e => patch({ isActive: e.target.checked })} className="h-5 w-5 accent-[#59483B]" /></label> : <Notice kind="warn">{t('Un nouveau produit est d’abord enregistré en brouillon. Vous le publierez après avoir vérifié photos, prix et stock.', 'المنتج الجديد كيتسجل أولا كمسودة.', 'A new product is first saved as a draft. Publish it after checking photos, price and stock.')}</Notice>}
             <div className="mt-2 border-t border-[#f2ece2] pt-2">{([['bestSeller', t('Meilleure vente', 'الأكثر مبيعا', 'Best seller')], ['newArrival', t('Nouveauté', 'جديد', 'New')], ['featured', t('Mis en avant', 'مميز', 'Featured')]] as const).map(([k, l]) => <label key={k} className="flex min-h-10 items-center justify-between text-xs font-bold text-[#59483B]">{l}<input type="checkbox" checked={!!form[k]} onChange={e => patch({ [k]: e.target.checked })} className="h-5 w-5 accent-[#59483B]" /></label>)}</div></Card>
             <Card title={t('Organisation', 'التنظيم', 'Organisation')}><div className="space-y-3">
-              <Field label={t('Catégorie principale *', 'التصنيف الرئيسي *', 'Main category *')}><select value={form.category} onChange={e => patch({ category: e.target.value, subcategory: '' })} className={input}>{STORE_DEPARTMENTS.map(c => <option key={c.id} value={c.id}>{categories.find(x => x.id === c.id)?.name[lang] || c.name[lang]}</option>)}{!STORE_DEPARTMENTS.some(d => d.id === form.category) && <option value={form.category}>{categories.find(c => c.id === form.category)?.name[lang] || form.category}</option>}</select></Field>
-              <Field label={t('Sous-catégorie', 'التصنيف الفرعي', 'Subcategory')}><select value={form.subcategory} onChange={e => patch({ subcategory: e.target.value })} className={input}><option value="">{t('Aucune', 'بلا', 'None')}</option>{getStoreSubcategories(form.category).map(s => <option key={s.id} value={s.id}>{s.name[lang]}</option>)}</select></Field>
+              <fieldset id="gb-product-gender" className={`rounded-xl border p-3 ${gender ? 'border-[#e8dfd1]' : 'border-amber-300 bg-amber-50'}`}><legend className="px-1 text-xs font-bold text-[#59483B]">{t('Genre du produit *', 'جنس المنتج *', 'Product gender *')}</legend>
+                <div className="grid grid-cols-2 gap-2">{(['men', 'women'] as Gender[]).map(g => <label key={g} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-sm font-bold text-[#59483B] ${gender === g ? 'border-[#59483B] ring-1 ring-[#59483B]' : 'border-[#e8dfd1] hover:border-[#B89455]'}`}><input type="radio" name="gb-gender" value={g} checked={gender === g} onChange={() => setGender(g)} className="h-4 w-4 accent-[#59483B]" />{GENDER_LABEL[g][lang]}</label>)}</div>
+                {!gender && <p className="mt-2 text-[11px] leading-4 text-amber-900">{current ? t('Genre à vérifier.', 'الجنس خاصو يتأكد.', 'Gender to verify.') : t('À choisir avant la catégorie.', 'ختارو قبل التصنيف.', 'Choose it before the category.')}</p>}</fieldset>
+              <Field label={t('Catégorie principale *', 'التصنيف الرئيسي *', 'Main category *')}><select id="gb-product-category" value={form.category} disabled={!gender && !current} onChange={e => patch({ category: e.target.value, subcategory: '' })} className={input}>{!form.category && <option value="">{t('Choisir…', 'ختار…', 'Choose…')}</option>}{catOptions.map(c => <option key={c.id} value={c.id}>{catName(c.id)}</option>)}{form.category && !catOptions.some(d => d.id === form.category) && <option value={form.category}>{catName(form.category)}</option>}</select></Field>
+              <Field label={t('Sous-catégorie', 'التصنيف الفرعي', 'Subcategory')}><select id="gb-product-subcategory" value={form.subcategory} disabled={!form.category} onChange={e => patch({ subcategory: e.target.value })} className={input}><option value="">{form.category && gender && form.category !== gender && !getStoreSubcategories(form.category, gender).some(s => s.gender) ? withGender(catName(form.category), gender, lang) : t('Aucune', 'بلا', 'None')}</option>{getStoreSubcategories(form.category, gender).filter(s => s.name[lang] !== catName(form.category) || s.id === form.subcategory).map(s => <option key={s.id} value={s.id}>{gender && !s.gender ? withGender(s.name[lang], gender, lang) : s.name[lang]}</option>)}</select></Field>
               <Field label={t('Mots-clés, séparés par des virgules', 'كلمات مفتاحية', 'Keywords, separated by commas')}><input value={tags} onChange={e => setTags(e.target.value)} className={input} /></Field>
               {text(multi ? t('Base des SKU', 'أساس SKU', 'SKU base') : 'SKU', 'sku', { maxLength: 80, placeholder: skuRoot, dir: 'ltr' })}{!multi && text(t('Code-barres', 'الباركود', 'Barcode'), 'barcode', { maxLength: 80, dir: 'ltr' })}
               <Field label={t('Identifiant technique', 'المعرف التقني', 'Technical identifier')}><input dir="ltr" disabled={!!current} value={form.id} onChange={e => patch({ id: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-') })} className={`${input} font-mono text-xs`} /></Field></div></Card>

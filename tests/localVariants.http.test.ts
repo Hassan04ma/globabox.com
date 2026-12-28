@@ -70,7 +70,7 @@ for (const [id] of COLORS) photos.set(id, await Promise.all([1, 2, 3, 4].map(upl
 assert.equal([...photos.values()].flat().length, 24);
 const axisColor = { attr: 'couleur', name: l('Couleur', 'اللون', 'Colour'), type: 'color', values: COLORS.map(([id, fr, hex]) => ({ id, label: l(fr), hex: [hex], kind: 'solid', family: id })) };
 const gallery = COLORS.map(([id]) => ({ id, images: photos.get(id)!.map((url, i) => ({ url, alt: { fr: `${id} ${i + 1}` } })), videos: [] }));
-const product = (id: string, extra: any = {}) => ({ id, name: l(id), price: 300, category: 'sacs', description: l('x'), features: { fr: [], ar: [], en: [] }, image: '', images: [], additionalImages: [], rating: 0, reviewsCount: 0, inStock: true, stockStatus: 'in_stock', ...extra });
+const product = (id: string, extra: any = {}) => ({ id, name: l(id), price: 300, category: 'sacs', gender: 'women', description: l('x'), features: { fr: [], ar: [], en: [] }, image: '', images: [], additionalImages: [], rating: 0, reviewsCount: 0, inStock: true, stockStatus: 'in_stock', ...extra });
 const load = (id: string) => O.json(`/api/admin/products/${id}/variants`);
 /** What the editor sends back: every stock with the value read when the form was opened. */
 const resend = (d: any) => ({ config: d.config, variants: d.variants.map((v: any) => ({ ...v, stockBefore: v.stock })) });

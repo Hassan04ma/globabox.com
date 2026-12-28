@@ -12,6 +12,7 @@ import { hashOf, HOUR, randomToken, DAY, ToolError, type McpEnv } from './common
 import { adminVariantPayload, imageUrl, planVariantSave, withPublicVariants, type VariantData } from '../variants';
 import type { Principal } from '../staff';
 import { isPublicStoreCategory } from '../../src/storefrontDepartments';
+import { GENDER_ATTR, parseGender, resolveGender } from '../../src/gender';
 import { getStoreSubcategories } from '../../src/storefrontSubcategories';
 import { comboKey, emptyConfig, makeSku, publishProblems, skuBase } from '../../src/variants/model';
 import { SIZE_GROUPS } from '../../src/variants/sizeLibrary';
@@ -42,6 +43,7 @@ export async function versionOf(payload: any, withStock = true): Promise<string>
   return (await hashOf(JSON.stringify(stable({ p, config: c?.config, variants, stock: withStock ? c?.stock?.onHand : null })))).slice(0, 32);
 }
 export async function load(ctx: Ctx, id: string): Promise<Stored> {
+  await categoryList(ctx.env.DB); // enregistre les catégories du marchand, utilisées par review()
   const row = await ctx.env.DB.prepare('SELECT active, data_json FROM products WHERE id = ?').bind(id).first<{ active: number; data_json: string }>();
   const product = row && JSON.parse(row.data_json);
   if (!row || product.adminDeletedAt) throw new ToolError('product_not_found', `Aucun produit « ${id} ». Utilisez search_products pour trouver le bon identifiant.`);
@@ -53,7 +55,7 @@ export async function load(ctx: Ctx, id: string): Promise<Stored> {
 export const dropRevision = (ctx: Ctx, id: string) => ctx.env.DB.prepare('DELETE FROM mcp_revisions WHERE product_id = ?').bind(id);
 
 export async function categories(ctx: Ctx) {
-  return (await categoryList(ctx.env.DB)).filter(c => isPublicStoreCategory(c.id)).map(c => ({ id: c.id, name: c.name, subcategories: getStoreSubcategories(c.id).map((s: any) => ({ id: s.id, name: s.name ?? s.label })) }));
+  return (await categoryList(ctx.env.DB)).filter(c => isPublicStoreCategory(c.id)).map(c => ({ id: c.id, name: c.name, subcategories: getStoreSubcategories(c.id).map((s: any) => ({ id: s.id, name: s.name ?? s.label, ...(s.gender ? { gender: s.gender === 'men' ? 'Homme' : 'Femme' } : {}) })) }));
 }
 
 // ---------- Bibliothèque : couleurs, tailles, attributs ----------
@@ -139,6 +141,8 @@ export async function applyArgs(ctx: Ctx, base: any, a: any): Promise<any> {
   if (a.brand !== undefined) setSpec(await resolveAttribute(lib, 'marque'), a.brand ? { fr: a.brand, ar: a.brand, en: a.brand } : null);
   if (a.gender !== undefined) { const at = await resolveAttribute(lib, 'genre'); setSpec(at, a.gender ? optionOf(at, a.gender)!.label : null); }
   for (const s of a.specs || []) { const at = await resolveAttribute(lib, s.attribute); setSpec(at, s.value ? optionOf(at, s.value.fr)?.label || text3(s.value) : null); }
+  // Le genre de la fiche (menus Homme / Femme, recommandations) suit la caractéristique « Genre ».
+  if (a.gender !== undefined || a.specs?.length) { const g = parseGender(cfg.specs.find(s => s.attr === GENDER_ATTR)?.value.fr); if (g) p.gender = g; else delete p.gender; }
   if (a.shipping) for (const [k, f] of [['weight_g', 'weightG'], ['length_cm', 'lengthCm'], ['width_cm', 'widthCm'], ['height_cm', 'heightCm'], ['depth_cm', 'depthCm']] as const) put(cfg.shipping, f, a.shipping[k]);
 
   if (a.images) {
@@ -237,10 +241,11 @@ async function applyColors(ctx: Ctx, lib: Library, base: any, cfg: VariantConfig
 /** Avec des couleurs, la galerie principale est recopiée de la couleur par défaut : son texte ALT est celui de la couleur. */
 const mainImages = (p: any): MediaImage[] => { const inColors = (p.variantConfig.config.colors as VariantConfig['colors']).flatMap(c => c.images); return (p.images || []).map((url: string) => { const alt = p.imageAlts?.[url] || inColors.find(i => i.url === url)?.alt; return { url, ...(alt ? { alt } : {}) }; }); };
 export interface Issue { code: string; message: string }
-export function review(p: any): { blocking: Issue[]; advice: Issue[] } {
+export function review(p: any, live = false): { blocking: Issue[]; advice: Issue[] } {
   const blocking: Issue[] = [], advice: Issue[] = [], cfg: VariantConfig = p.variantConfig.config, multi = cfg.mode === 'variants', rows = p.variantConfig.variants || [];
   const no = (code: string, message: string) => blocking.push({ code, message }), tip = (code: string, message: string) => advice.push({ code, message });
   if (!isPublicStoreCategory(p.category)) no('missing_category', 'Catégorie manquante ou non visible dans la boutique.');
+  if (!live && !resolveGender({ ...p, specs: cfg.specs })) no('missing_gender', 'Genre manquant : précisez Homme ou Femme (champ « gender »).');
   if (multi) for (const x of publishProblems(cfg, rows, { price: p.price })) no(x.code, x.code === 'missing_price' ? `Prix manquant : ${x.detail}` : x.code === 'missing_photo' ? `Aucune photo pour la couleur ${x.detail}` : 'Aucune variante active.');
   else if (!(p.price > 0)) no('missing_price', 'Prix de vente manquant.');
   const photos: MediaImage[] = [...mainImages(p), ...(multi ? cfg.colors.flatMap(c => c.images) : [])];
@@ -354,7 +359,7 @@ export async function publish(ctx: Ctx, id: string): Promise<'published' | 'alre
   const s = await load(ctx, id);
   if (s.active && !s.pending) return 'already_published';
   if (s.baseChanged) { await dropRevision(ctx, id).run(); throw new ToolError('product_changed', 'Ce produit a été modifié dans l’administration depuis la préparation de cette version. Rien n’a été publié : relisez-le et préparez à nouveau la modification.'); }
-  const { blocking } = review(s.payload);
+  const { blocking } = review(s.payload, s.active);
   if (blocking.length) throw new ToolError('publish_blocked', 'La fiche est incomplète. Rien n’a été publié.', { problems: blocking });
   const version = await versionOf(s.payload);
   // L'accord est consommé en une seule opération : il ne peut servir qu'une fois, pour cette version exacte.
@@ -377,7 +382,7 @@ export function view(ctx: Ctx, s: Stored, full = true) {
   const spec = (id: string) => cfg.specs.find(x => x.attr === id)?.value.fr, image = (i: MediaImage) => ({ url: abs(i.url), ...(i.alt ? { alt: i.alt } : {}) });
   return {
     product_id: s.id, status: s.active ? 'published' : 'draft', ...(s.pending ? { pending_changes: true, note: 'Ces valeurs incluent des modifications pas encore visibles dans la boutique.' } : {}),
-    name: p.name, category: p.category, subcategory: p.subcategory ?? null, brand: spec('marque') ?? null, gender: spec('genre') ?? null,
+    name: p.name, category: p.category, subcategory: p.subcategory ?? null, brand: spec('marque') ?? null, gender: spec('genre') ?? ({ men: 'Homme', women: 'Femme' } as Record<string, string>)[resolveGender({ ...p, specs: cfg.specs }) || ''] ?? null,
     price_mad: p.price > 0 ? p.price : null, compare_at_price_mad: p.originalPrice ?? null, sku: p.sku ?? null, barcode: p.barcode ?? null,
     ...(multi ? {} : { stock: vc.stock?.tracked ? vc.stock.onHand : null }),
     ...(full ? { description: p.description, features: p.features, tags: p.tags || [], specs: cfg.specs.map(x => ({ attribute: x.attr, value: x.value })), images: mainImages(p).map(image) } : { image_count: new Set([...(p.images || []), ...cfg.colors.flatMap(c => c.images.map(i => i.url))]).size }),
@@ -387,7 +392,7 @@ export function view(ctx: Ctx, s: Stored, full = true) {
     } : {}),
     seo: { slug: s.id, title: p.seoTitle ?? null, description: p.seoDescription ?? null },
     store_url: s.active ? `${ctx.url.origin}/?product=${encodeURIComponent(s.id)}` : null,
-    ...(() => { const r = review(p); return { ready_to_publish: !r.blocking.length, blocking: r.blocking, advice: r.advice }; })(),
+    ...(() => { const r = review(p, s.active); return { ready_to_publish: !r.blocking.length, blocking: r.blocking, advice: r.advice }; })(),
   };
 }
 

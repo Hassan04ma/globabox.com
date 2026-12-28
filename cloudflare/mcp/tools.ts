@@ -40,7 +40,7 @@ const FIELDS: Record<string, Schema> = {
   features: obj({ fr: arr(str('Feature.', 200), 20, 'Key features in French.'), ar: arr(str('Feature.', 200), 20, 'Key features in Arabic.'), en: arr(str('Feature.', 200), 20, 'Key features in English.') }, [], 'Short bullet points.'),
   category: str('Category id from list_categories.', 60, { minLength: 1 }), subcategory: orNull(str('Subcategory id from list_categories.', 60)),
   brand: orNull(str('Brand name. Only when the owner confirms it or it is legible on the product.', 80)),
-  gender: orNull({ type: 'string', enum: ['Femme', 'Homme', 'Mixte', 'Enfant'], description: 'Target gender.' }),
+  gender: orNull({ type: 'string', enum: ['Femme', 'Homme', 'Mixte', 'Enfant'], description: 'Target gender. Homme or Femme is required to publish: it places the product in the Homme / Femme menus. Ask the owner when it is not obvious from the product name; never infer it from the colour.' }),
   price: orNull(price('Selling price in Moroccan dirhams (MAD). Ask the owner; never invent it. A draft may be saved without a price.')),
   compare_at_price: orNull(price('Original crossed-out price in MAD, higher than price. null removes the promotion.')),
   sku: orNull(str('Product reference. With variants, each variant SKU is derived from it.', 64)), barcode: orNull(str('EAN/UPC barcode, digits only.', 14)),
@@ -127,7 +127,7 @@ export function chatgptPrincipal(grantId: string, scopes: Set<string>): Principa
   return { id: 'mcp:' + grantId, username: 'chatgpt', name: 'ChatGPT', role: 'mcp', isOwner: false, permissions };
 }
 
-export const INSTRUCTIONS = `GLOBABOX product sheets (Moroccan online store, prices in MAD). Workflow for new photos: 1) search_products to avoid duplicates; 2) upload_product_images; 3) list_categories and list_attributes; 4) ask the owner in one message for missing price, stock, sizes and brand, never invent them; 5) create_product (draft) with French, Arabic and English texts, SEO and ALT texts; 6) preview_product and give the link to the owner; 7) the owner can publish directly on that page; call publish_product only if the owner asks for it after approving there, and never say a product is published unless a tool result shows status "published". Reply in the owner's language. Orders, customers, payments and purchase costs are not accessible.`;
+export const INSTRUCTIONS = `GLOBABOX product sheets (Moroccan online store, prices in MAD). Workflow for new photos: 1) search_products to avoid duplicates; 2) upload_product_images; 3) list_categories and list_attributes; 4) ask the owner in one message for missing price, stock, sizes, brand and gender (Homme or Femme, required to publish), never invent them; 5) create_product (draft) with French, Arabic and English texts, SEO and ALT texts; 6) preview_product and give the link to the owner; 7) the owner can publish directly on that page; call publish_product only if the owner asks for it after approving there, and never say a product is published unless a tool result shows status "published". Reply in the owner's language. Orders, customers, payments and purchase costs are not accessible.`;
 
 /** Ce qui est journalisé : jamais le contenu complet ni les liens de téléchargement. */
 export async function logCall(ctx: Ctx, tool: Tool, args: any, outcome: string, id = '') {

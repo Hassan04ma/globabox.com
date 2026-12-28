@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
 import { MessageSquare, Phone, ArrowUp, ShoppingBag, ShieldCheck, Check, ShoppingCart, Home, LayoutGrid, MapPin, Truck, RefreshCw, HelpCircle, FileText, Lock, Star, Flame, Compass, BadgeCheck } from 'lucide-react';
 import { Language, CartItem, CheckoutForm, Order, Product } from './types';
 import { CATEGORIES, WHATSAPP_LINK, buildWhatsAppUrl } from './data';
@@ -10,8 +10,11 @@ import HomeBannerSlider from './components/HomeBannerSlider';
 import StoreSidebar from './components/StoreSidebar';
 import StoreInfoPage from './components/StoreInfoPage';
 import CookieConsent from './components/CookieConsent';
-import { STORE_SUBCATEGORIES, matchesSubcategory } from './storefrontSubcategories';
-import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, CATEGORY_IMAGE_FOCUS, departmentImage, departmentLabel, isPublicStoreCategory, matchesStoreDepartment } from './storefrontDepartments';
+import { matchesSubcategory } from './storefrontSubcategories';
+import { resolveGender, type Gender } from './gender';
+import { buildMenu, crumbsOf, parsePath, pathOf, publishedProducts, targetLabel, type Target } from './navigation';
+import Breadcrumbs, { plainClick } from './components/Breadcrumbs';
+import { STORE_DEPARTMENTS, HOME_CATEGORY_IDS, CATEGORY_IMAGE_FOCUS, departmentImage, departmentLabel, isPublicStoreCategory, matchesStoreDepartment, publicDepartments, registerCategories } from './storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings, type StorefrontSettings } from './storefrontSettings';
 import { useWishlist } from './utils/wishlist';
 import { applyPageMeta, buildPageMeta } from './seo';
@@ -215,6 +218,9 @@ export default function App() {
   // Main states
   // Restore the language selector and remember the customer's choice.
   const [language, setLanguage] = useState<Language>(() => {
+    // Une adresse /ar/femme/sacs impose sa langue.
+    const fromPath = parsePath(window.location.pathname)?.language;
+    if (fromPath) return fromPath;
     try {
       const savedLanguage = localStorage.getItem('globabox_language');
       if (savedLanguage === 'fr' || savedLanguage === 'ar' || savedLanguage === 'en') {
@@ -229,7 +235,9 @@ export default function App() {
   // Search analytics use the term once typing pauses: one page view per search, not one per keystroke.
   const [searchedTerm, setSearchedTerm] = useState('');
   useEffect(() => { const t = window.setTimeout(() => setSearchedTerm(searchTerm.trim()), 900); return () => window.clearTimeout(t); }, [searchTerm]);
-  const [selectedCategory, setSelectedCategory] = useState('');
+  /** Homme / Femme ; toujours séparé du rayon (Mode Femme et Mode Homme = genre sans rayon). */
+  const [selectedGender, setSelectedGender] = useState<Gender | undefined>(() => parsePath(window.location.pathname)?.gender);
+  const [selectedCategory, pickCategory] = useState('');
   const [selectedSubcategory, setSelectedSubcategory] = useState(() => new URLSearchParams(window.location.search).get('subcategory') || '');
   const [infoPage, setInfoPage] = useState<string|null>(() => new URLSearchParams(window.location.search).get('page'));
   const [filterType, setFilterType] = useState<'all' | 'bestsellers' | 'newarrivals'>('all');
@@ -238,7 +246,7 @@ export default function App() {
   const [maxPrice, setMaxPrice] = useState<number | ''>('');
   const [filters, setFilters] = useState<CatalogFilterState>(emptyFilters);
   // Un filtre de pointure n'a pas de sens dans un autre rayon : on repart à zéro au changement de rayon.
-  useEffect(() => { setFilters(emptyFilters()); }, [selectedCategory]);
+  useEffect(() => { setFilters(emptyFilters()); }, [selectedCategory, selectedGender]);
 
   // Persist the selected language and keep document-level accessibility direction in sync.
   useEffect(() => {
@@ -258,10 +266,12 @@ export default function App() {
 
   // Persistent data states
   const [products, setProducts] = useState<any[]>([]);
+  const productsRef = useRef<any[]>([]); productsRef.current = products;
   const [productsLoaded, setProductsLoaded] = useState(false);
 
   // Live category metadata is served by D1; keep bundled defaults only as a network fallback.
   const [categories, setCategories] = useState<any[]>(CATEGORIES);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
 
   useEffect(() => {
     fetch('/api/categories', {cache:'no-store'})
@@ -269,8 +279,9 @@ export default function App() {
         if (!response.ok) throw new Error('Categories HTTP ' + response.status);
         return response.json();
       })
-      .then(data => { if (Array.isArray(data)) setCategories(data); })
-      .catch(error => console.warn('[GLOBABOX CATEGORIES] Using bundled fallback:',error));
+      .then(data => { if (Array.isArray(data)) { registerCategories(data); setCategories(data); } })
+      .catch(error => console.warn('[GLOBABOX CATEGORIES] Using bundled fallback:',error))
+      .finally(() => setCategoriesLoaded(true));
   }, []);
 
   // Homepage slider and verified social links, managed from the admin ("Vitrine").
@@ -285,7 +296,7 @@ export default function App() {
   // Per-browser wishlist (product ids only).
   const wishlist = useWishlist();
   const [showWishlist, setShowWishlist] = useState(false);
-  useEffect(() => { if (selectedCategory || searchTerm) setShowWishlist(false); }, [selectedCategory, searchTerm]);
+  useEffect(() => { if (selectedCategory || selectedGender || searchTerm) setShowWishlist(false); }, [selectedCategory, selectedGender, searchTerm]);
 
   // Admin-only order state: never hydrate customers' private orders from browser storage.
   const [orders, setOrders] = useState<Order[]>([]);
@@ -307,8 +318,21 @@ export default function App() {
   const [selectedProduct, setSelectedProductState] = useState<any>(null);
   // Option affichée sur la fiche ouverte (couleur choisie sur la carte, lien partagé, clic du client).
   const [choice, setChoice] = useState<{ variantId?: string; colorId?: string }>({});
-  const openProduct = (product: any, start: { variantId?: string; colorId?: string } = {}) => { setChoice(start); setSelectedProductState(product ? products.find(p => p.id === product.id) || product : null); };
+  const initialLinkHandled = useRef(false);
+  const openProduct = (product: any, start: { variantId?: string; colorId?: string } = {}) => {
+    // Une entrée d'historique par fiche : « Retour » referme la fiche et retrouve la liste.
+    if (product && initialLinkHandled.current && product.id !== selectedProduct?.id) window.history.pushState(null, '', window.location.href);
+    setChoice(start); setSelectedProductState(product ? products.find(p => p.id === product.id) || product : null);
+  };
   const setSelectedProduct = (product: any) => openProduct(product);
+  /** Ouvre un rayon, un genre ou une sous-catégorie avec sa propre adresse (partage, retour du navigateur). */
+  const browse = (to: Target, toCatalog = true) => {
+    const gender = to.category === 'women' || to.category === 'men' ? to.category : to.gender, category = to.category === gender ? '' : to.category || '', next = pathOf(to, language);
+    setInfoPage(null); setShowWishlist(false); setSelectedProductState(null); setChoice({});
+    setSelectedGender(gender); pickCategory(category); setSelectedSubcategory(to.subcategory || '');
+    if (next !== window.location.pathname + window.location.search) window.history.pushState(null, '', next);
+    if (toCatalog && (gender || category)) window.requestAnimationFrame(() => window.requestAnimationFrame(() => catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
+  };
   const seenProduct = selectedProduct && choice.variantId ? productForVariant(selectedProduct as Product, choice.variantId) : selectedProduct;
 
   // Success screen state
@@ -368,13 +392,15 @@ export default function App() {
       virtualPage = '/admin';
     } else if (selectedProduct) {
       virtualPage = `/products/${selectedProduct.id}`;
+    } else if (selectedGender) {
+      virtualPage = pathOf({ gender: selectedGender, category: selectedCategory || undefined, subcategory: selectedSubcategory || undefined }, language);
     } else if (selectedCategory) {
       virtualPage = `/categories/${selectedCategory}`;
     } else if (searchedTerm) {
       virtualPage = `/search?q=${encodeURIComponent(searchedTerm)}`;
     }
     triggerPageView(virtualPage);
-  }, [isAdminOpen, selectedProduct?.id, selectedCategory, searchedTerm]);
+  }, [isAdminOpen, selectedProduct?.id, selectedGender, selectedCategory, searchedTerm]);
 
   // Track product views (ViewContent), then each option the customer looks at.
   const trackedOf = (p: Product) => ({ id: p.id, name: p.name[language] || p.name['fr'], price: p.price, category: p.category, ...(p.variantId ? { variantId: p.variantId, variantLabel: p.variantOptions?.map(o => o.value.fr).join(' / ') } : {}) });
@@ -393,27 +419,32 @@ export default function App() {
     if (searchParams.get('admin') === 'true') setIsAdminOpen(true);
   }, []);
 
+  /** Sélection décrite par l'adresse : /fr/homme/montres ou l'ancienne forme ?category=montres. */
+  const readLocation = () => {
+    const query = new URLSearchParams(window.location.search), route = parsePath(window.location.pathname);
+    const category = route?.category || query.get('category') || '', gender = category === 'women' || category === 'men' ? category : route?.gender;
+    return { gender, category: category === gender ? '' : category, subcategory: query.get('subcategory') || route?.subcategory || '' };
+  };
+
   // Shared links (?product=, ?category=) are applied once, as soon as the catalogue is loaded.
   // Until then the URL is left untouched, otherwise the product id would be lost before it can be opened.
-  const initialLinkHandled = useRef(false);
   const [initialLinkReady, setInitialLinkReady] = useState(false);
   useEffect(() => {
-    if (initialLinkHandled.current || !productsLoaded) return;
+    if (initialLinkHandled.current || !productsLoaded || !categoriesLoaded) return;
     initialLinkHandled.current = true;
     const searchParams = new URLSearchParams(window.location.search);
     const initialProduct = searchParams.get('product');
-    const initialCategory = searchParams.get('category');
-    const initialSubcategory = searchParams.get('subcategory');
-    if(initialSubcategory) setSelectedSubcategory(initialSubcategory);
+    const start = readLocation(), initialCategory = start.category;
+    const showCategory = () => { setSelectedGender(start.gender); pickCategory(start.category); setSelectedSubcategory(start.subcategory); };
     if (initialProduct) {
       const found = products.find(p => p.id === initialProduct);
       if (found) openProduct(found, { variantId: searchParams.get('variant') || undefined, colorId: searchParams.get('color') || undefined });
-      else if (initialCategory) setSelectedCategory(initialCategory);
-    } else if (initialCategory) {
-      setSelectedCategory(initialCategory);
+      else if (initialCategory || start.gender) showCategory();
+    } else if (initialCategory || start.gender) {
+      showCategory();
     }
     setInitialLinkReady(true);
-  }, [products, productsLoaded]);
+  }, [products, productsLoaded, categoriesLoaded]);
 
   // Load non-sensitive storefront configuration only; order data belongs to the authenticated admin session.
   useEffect(() => {
@@ -467,23 +498,20 @@ export default function App() {
       searchParams.set('product', selectedProduct.id);
       if (choice.variantId) searchParams.set('variant', choice.variantId);
       else if (choice.colorId) searchParams.set('color', choice.colorId);
-    } else if (selectedCategory) {
-      searchParams.set('category', selectedCategory);
-      if (selectedSubcategory) searchParams.set('subcategory', selectedSubcategory);
     }
-    
-    const query = searchParams.toString();
-    const newRelativePathQuery = window.location.pathname + (query ? `?${query}` : '');
-    window.history.replaceState(null, '', newRelativePathQuery);
-  }, [selectedProduct, choice, selectedCategory, selectedSubcategory, initialLinkReady]);
+    // Une fiche produit et une page d'information gardent leur adresse historique (/?product=…, /?page=…).
+    const base = new URL(selectedProduct || infoPage ? '/' : pathOf({ gender: selectedGender, category: selectedCategory || undefined, subcategory: selectedSubcategory || undefined }, language), window.location.origin);
+    searchParams.forEach((value, key) => base.searchParams.set(key, value));
+    window.history.replaceState(null, '', base.pathname + base.search);
+  }, [selectedProduct, choice, selectedGender, selectedCategory, selectedSubcategory, infoPage, language, initialLinkReady]);
 
   // Keep full policy pages shareable and responsive to browser back/forward.
   useEffect(() => {
     const syncLocation = () => {
-      const query = new URLSearchParams(window.location.search);
-      setInfoPage(query.get('page'));
-      setSelectedCategory(query.get('category') || '');
-      setSelectedSubcategory(query.get('subcategory') || '');
+      const query = new URLSearchParams(window.location.search), at = readLocation(), found = productsRef.current.find(p => p.id === query.get('product'));
+      const route = parsePath(window.location.pathname); if (route) setLanguage(route.language);
+      setInfoPage(query.get('page')); setSelectedGender(at.gender); pickCategory(at.category); setSelectedSubcategory(at.subcategory);
+      setChoice({ variantId: query.get('variant') || undefined, colorId: query.get('color') || undefined }); setSelectedProductState(found || null);
     };
     window.addEventListener('popstate', syncLocation);
     return () => window.removeEventListener('popstate', syncLocation);
@@ -492,10 +520,11 @@ export default function App() {
 
   // SEO metadata per page (title, description, canonical, Open Graph, product structured data) from real catalogue data.
   useEffect(() => {
-    const dep = STORE_DEPARTMENTS.find(d => d.id === (selectedProduct?.category || selectedCategory));
-    const categoryName = dep ? departmentLabel(dep.id, undefined, language) : undefined;
-    applyPageMeta(buildPageMeta({ language, product: selectedProduct, variantId: choice.variantId, category: selectedCategory || undefined, categoryName }), language);
-  }, [selectedProduct, choice.variantId, selectedCategory, language]);
+    const target = { gender: selectedGender, category: selectedCategory || undefined, subcategory: selectedSubcategory || undefined };
+    const dep = publicDepartments().find(d => d.id === (selectedProduct?.category || selectedCategory));
+    const empty = productsLoaded && !!selectedGender && !products.some(p => p.isActive !== false && resolveGender(p) === selectedGender && (!selectedCategory || matchesStoreDepartment(p, selectedCategory)) && (!selectedSubcategory || matchesSubcategory(p, selectedSubcategory)));
+    applyPageMeta(buildPageMeta({ language, product: selectedProduct, variantId: choice.variantId, ...target, categoryName: dep ? departmentLabel(dep.id, undefined, language) : undefined, categories, empty }), language);
+  }, [selectedProduct, choice.variantId, selectedGender, selectedCategory, selectedSubcategory, language, categories, products, productsLoaded]);
 
   const handleScrollToCatalog = () => {
     catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -581,28 +610,28 @@ export default function App() {
     const toCatalog = () => window.requestAnimationFrame(() => window.requestAnimationFrame(handleScrollToCatalog));
     switch (action.target) {
       case 'home':
-        resetListing(); setSelectedCategory(''); window.history.pushState(null, '', '/');
+        resetListing(); browse({}, false);
         window.scrollTo({ top: 0, behavior: 'smooth' }); break;
       case 'category':
         if (!action.categoryId || !categories.some(c => c.id === action.categoryId) && !isPublicStoreCategory(action.categoryId)) break;
-        resetListing(); setSelectedCategory(action.categoryId);
+        resetListing(); browse({ category: action.categoryId }, false);
         if (typeof action.minPrice === 'number') setMinPrice(action.minPrice);
         if (typeof action.maxPrice === 'number') setMaxPrice(action.maxPrice);
         toCatalog(); break;
       case 'catalog':
-        resetListing(); setSelectedCategory('');
+        resetListing(); browse({}, false);
         if (typeof action.minPrice === 'number') setMinPrice(action.minPrice);
         if (typeof action.maxPrice === 'number') setMaxPrice(action.maxPrice);
         toCatalog(); break;
       case 'new':
-        resetListing(); setSelectedCategory(''); setFilterType('newarrivals'); toCatalog(); break;
+        resetListing(); browse({}, false); setFilterType('newarrivals'); toCatalog(); break;
       case 'cart':
       case 'checkout':
         setSelectedProduct(null); setIsCartOpen(true); break;
       case 'tracking':
         setSelectedProduct(null); setIsTrackingOpen(true); break;
       case 'returns':
-        setSelectedProduct(null); setInfoPage('returns'); window.history.pushState(null, '', '?page=returns');
+        setSelectedProduct(null); setInfoPage('returns'); window.history.pushState(null, '', '/?page=returns');
         window.scrollTo({ top: 0, behavior: 'smooth' }); break;
     }
   };
@@ -825,12 +854,13 @@ Merci de confirmer la disponibilité et la livraison.`;
   };
 
   // Step-by-step filter operations
-  const activeProducts = products.filter(p => p.isActive !== false && p.isActive !== 'FALSE' && isPublicStoreCategory(p.category));
+  const activeProducts = publishedProducts(products);
+  const inGender = selectedGender ? activeProducts.filter(p => resolveGender(p) === selectedGender) : activeProducts;
   const afterCategory = showWishlist
     ? activeProducts.filter(p => wishlist.ids.includes(p.id))
     : selectedCategory
-    ? activeProducts.filter(p => matchesStoreDepartment(p, selectedCategory))
-    : activeProducts;
+    ? inGender.filter(p => matchesStoreDepartment(p, selectedCategory))
+    : inGender;
 
   // Apply search and sorting
   const filteredProducts = afterCategory.filter((product) => {
@@ -905,7 +935,7 @@ Merci de confirmer la disponibilité et la livraison.`;
   }
 
   const totalCartItems = cart.reduce((acc, item) => acc + item.quantity, 0);
-  const isHome = !selectedCategory && !searchTerm && !showWishlist;
+  const isHome = !selectedCategory && !selectedGender && !searchTerm && !showWishlist;
   // Sections marked .gb-reveal glide in softly the first time they enter the screen.
   useEffect(()=>{
     if(typeof IntersectionObserver==='undefined')return;
@@ -935,9 +965,14 @@ Merci de confirmer la disponibilité et la livraison.`;
     return()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerout',out);};
   },[]);
   
-  const activeCategoryObj = STORE_DEPARTMENTS.find(cat => cat.id === selectedCategory) || categories.find(cat => cat.id === selectedCategory);
-  const activeSubcategoryObj=STORE_SUBCATEGORIES.find(sub=>sub.id===selectedSubcategory && sub.parent===selectedCategory);
-  const categoryName = activeSubcategoryObj ? activeSubcategoryObj.name[language] : activeCategoryObj ? departmentLabel(selectedCategory, categories.find(cat => cat.id === selectedCategory)?.name, language) : (selectedCategory ? (language === 'ar' ? 'القسم' : language === 'en' ? 'Category' : 'Catégorie') : '');
+  const currentTarget: Target = { gender: selectedGender, category: selectedCategory || undefined, subcategory: selectedSubcategory || undefined };
+  const hasSelection = !!selectedCategory || !!selectedGender;
+  const categoryName = targetLabel(currentTarget, language, categories);
+  const menu = useMemo(() => buildMenu(products, categories, language), [products, categories, language]);
+  // Raccourcis de la page : rubriques du genre ouvert, ou choix Femme / Homme dans un rayon. Jamais de lien vers une page vide.
+  const shortcuts = !hasSelection ? [] : selectedCategory
+    ? (menu.categories.find(e => e.target.category === selectedCategory)?.children || [])
+    : (menu.genders.find(e => e.target.gender === selectedGender)?.children || []);
 
   return (
     <div 
@@ -950,21 +985,21 @@ Merci de confirmer la disponibilité et la livraison.`;
         setLanguage={setLanguage}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
-        selectedCategory={selectedCategory}
-        setSelectedCategory={setSelectedCategory}
+        menu={menu}
+        current={showWishlist ? {} : currentTarget}
+        onNavigate={browse}
         cart={cart}
         setIsCartOpen={setIsCartOpen}
-        categories={categories}
         onOpenTracking={() => setIsTrackingOpen(true)}
         social={storefront.social}
         wishlistCount={wishlist.ids.length}
-        onOpenWishlist={() => { setInfoPage(null); setSelectedCategory(''); setSelectedSubcategory(''); setSearchTerm(''); setShowWishlist(true); window.requestAnimationFrame(handleScrollToCatalog); }}
+        onOpenWishlist={() => { browse({}, false); setSearchTerm(''); setShowWishlist(true); window.requestAnimationFrame(handleScrollToCatalog); }}
       />
 
       {infoPage ? (
         <StoreInfoPage language={language} page={infoPage}
-          onSelectPage={(tab)=>{setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'});}}
-          onBackToShop={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.scrollTo({top:0,behavior:'smooth'});}}/>
+          onSelectPage={(tab)=>{setInfoPage(tab);window.history.pushState(null,'','/?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'});}}
+          onBackToShop={()=>{browse({},false);window.scrollTo({top:0,behavior:'smooth'});}}/>
       ) : (<>
         {isHome && (
           <nav className="gb-category-strip mx-auto w-full max-w-[1680px] px-3 pb-4 pt-5 sm:px-6 lg:px-10" aria-label={language==='ar'?'تسوق حسب القسم':language==='en'?'Shop by category':'Acheter par catégorie'}>
@@ -974,14 +1009,14 @@ Merci de confirmer la disponibilité et la livraison.`;
                 const focus=CATEGORY_IMAGE_FOCUS[id];
                 return {id,label:departmentLabel(id,live?.name,language),image:departmentImage(id,live?.image),position:focus?.position,zoom:focus?.zoom};
               })}
-              onSelect={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+              onSelect={(id)=>{browse({category:id});}}/>
           </nav>
         )}
 
         {isHome && (
           <HomeBannerSlider language={language} categories={categories} slides={storefront.slides}
             onShopAll={handleScrollToCatalog}
-            onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+            onSelectDepartment={(id)=>{browse({category:id});}}/>
         )}
 
         {isHome && (
@@ -992,7 +1027,7 @@ Merci de confirmer la disponibilité et la livraison.`;
               const focus=CATEGORY_IMAGE_FOCUS[id];
               return {id,label:departmentLabel(id,live?.name,language),image:departmentImage(id,live?.image)||fallback.image,position:focus?.position,zoom:focus?.zoom};
             })}
-            onSelect={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>
+            onSelect={(id)=>{browse({category:id});}}/>
         )}
 
         {isHome && activeProducts.some(p=>p.bestSeller) && (
@@ -1022,19 +1057,24 @@ Merci de confirmer la disponibilité et la livraison.`;
 
 
         <main id="product-catalog" ref={catalogRef} className="mx-auto w-full max-w-[1680px] px-4 sm:px-6 lg:px-10 scroll-mt-32 py-10 lg:py-14">
+          {hasSelection && !showWishlist && <div className="mb-4"><Breadcrumbs language={language} items={crumbsOf(currentTarget, language, categories)} onNavigate={browse}/></div>}
           <div className="mb-6 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold tracking-tight text-[#59483B] sm:text-2xl">
-                {showWishlist ? (language==='ar'?'المفضلة':language==='en'?'My wishlist':'Mes favoris') : selectedCategory ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
+                {showWishlist ? (language==='ar'?'المفضلة':language==='en'?'My wishlist':'Mes favoris') : hasSelection ? categoryName : searchTerm ? (language==='ar'?'نتائج البحث':language==='en'?'Search results':'Résultats de recherche') : (language==='ar'?'جميع المنتجات':language==='en'?'All products':'Tous les produits')}
               </h2>
               <p className="mt-1 text-xs text-[#666]">{filteredProducts.length} {language==='ar'?'منتج':language==='en'?'products':'produits'}</p>
             </div>
-            {(selectedCategory||showWishlist) && <button type="button" onClick={()=>{setShowWishlist(false);setSelectedCategory('');setSelectedSubcategory('');}} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
+            {(hasSelection||showWishlist) && <button type="button" onClick={()=>{browse({},false);}} className="text-xs font-semibold text-[#8f6f3c] hover:underline">{language==='ar'?'إظهار الكل':language==='en'?'Show all':'Tout afficher'}</button>}
           </div>
+          {!showWishlist && shortcuts.length > 1 && <nav data-shortcuts aria-label={language==='ar'?'روابط سريعة':language==='en'?'Quick links':'Accès rapides'} className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+            {shortcuts.map(x=>{const on=(x.target.gender||'')===(selectedGender||'')&&(x.target.category||'')===selectedCategory&&(x.target.subcategory||'')===selectedSubcategory;return (
+              <a key={x.key+x.label} href={x.href} aria-current={on?'page':undefined} onClick={e=>{if(plainClick(e)){e.preventDefault();browse(x.target,false);}}} className={'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[12px] font-semibold transition '+(on?'border-[#59483B] bg-[#59483B] text-white':'border-[#e6dccd] bg-[#F8F5EF] text-[#59483B] hover:border-[#B89455]')}>{x.label}</a>);})}
+          </nav>}
           <CatalogFilters language={language} products={facetProducts} count={filteredProducts.length} filters={filters} onChange={setFilters}
             minPrice={minPrice} maxPrice={maxPrice} onPrice={(a,b)=>{setMinPrice(a);setMaxPrice(b);}} sort={sortOption} onSort={setSortOption}
-            category={selectedCategory} onCategory={id=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');}}
-            categories={STORE_DEPARTMENTS.filter(d=>categories.find(c=>c.id===d.id)?.isActive!==false).map(d=>({id:d.id,label:departmentLabel(d.id,categories.find(c=>c.id===d.id)?.name,language)}))}/>
+            category={selectedCategory||selectedGender||''} onCategory={id=>browse(id==='women'||id==='men'?{gender:id}:{gender:selectedGender,category:id},false)}
+            categories={publicDepartments().filter(d=>categories.find(c=>c.id===d.id)?.isActive!==false).map(d=>({id:d.id,label:departmentLabel(d.id,categories.find(c=>c.id===d.id)?.name,language)}))}/>
           {filteredProducts.length===0 ? (
             <div className="border-y border-[#e8e5df] py-16 text-center text-sm text-[#777]">
               {showWishlist ? (language==='ar'?'لم تضف أي منتج إلى المفضلة بعد. اضغط على ♡ في بطاقة المنتج.':language==='en'?'Your wishlist is empty. Tap ♡ on a product to save it.':'Votre liste de favoris est vide. Touchez ♡ sur un produit pour l’enregistrer.') : (language==='ar'?'لا توجد منتجات متاحة حالياً.':language==='en'?'No products are available right now.':'Aucun produit disponible pour le moment.')}
@@ -1047,7 +1087,7 @@ Merci de confirmer la disponibilité et la livraison.`;
         </main>
       </>)}
 
-      {isHome && !infoPage && <CampaignFilm language={language} onSelectDepartment={(id)=>{setShowWishlist(false);setSelectedCategory(id);setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}/>}
+      {isHome && !infoPage && <CampaignFilm language={language} onSelectDepartment={(id)=>{browse({category:id});}}/>}
       {isHome && !infoPage && <TrustBadges language={language}/>}
       {isHome && !infoPage && <FAQSection language={language}/>}
       {isHome && !infoPage && <StoreLocation language={language} mapsLink={storefront.social.maps}/>}
@@ -1057,12 +1097,12 @@ Merci de confirmer la disponibilité et la livraison.`;
       {/* 6. Professional public storefront footer */}
       <StoreFooter
         language={language}
-        onHome={() => { setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');setSearchTerm('');setFilterType('all');window.scrollTo({top: 0, behavior: 'smooth'}); }}
-        onBrowse={()=>{setInfoPage(null);window.history.pushState(null,'','/');setSelectedCategory('');setSelectedSubcategory('');window.requestAnimationFrame(handleScrollToCatalog);}}
+        onHome={() => { browse({},false);setSearchTerm('');setFilterType('all');window.scrollTo({top: 0, behavior: 'smooth'}); }}
+        onBrowse={()=>{browse({},false);window.requestAnimationFrame(handleScrollToCatalog);}}
         onTrack={() => setIsTrackingOpen(true)}
         onCart={() => setIsCartOpen(true)}
         social={storefront.social}
-        onLegal={(tab) => { setInfoPage(tab);window.history.pushState(null,'','?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'}); }}
+        onLegal={(tab) => { setInfoPage(tab);window.history.pushState(null,'','/?page='+encodeURIComponent(tab));window.scrollTo({top:0,behavior:'smooth'}); }}
       />
 
       {/* 9. Interactive sliding Cart Drawer */}
@@ -1097,10 +1137,11 @@ Merci de confirmer la disponibilité et la livraison.`;
             onInstantCheckout={handleInstantCheckout}
             onWhatsAppOrder={handleWhatsAppOrderSubmit}
             allProducts={products}
-            onSelectProduct={(relatedProduct) => {
-              setSelectedProduct(relatedProduct);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onSelectProduct={openProduct}
+            favorites={wishlist.ids}
+            onToggleRelatedFavorite={wishlist.toggle}
+            categories={categories}
+            onNavigate={browse}
           />
         )}
       </Suspense>

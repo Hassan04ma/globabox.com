@@ -8,7 +8,9 @@ export const formatMoney = (value: number, language: Language) =>
 export const discountOf = (price: number, original?: number | null) =>
   original && original > price && price > 0 ? Math.max(1, Math.round(((original - price) / original) * 100)) : 0;
 
-const SIZE = { sm: 'text-sm', md: 'text-lg sm:text-xl', lg: 'text-[26px] leading-8' } as const;
+/** md : cartes (20 / 24 px). lg : fiche produit (27 / 32 px). sm : lignes compactes du panier. Voir index.css. */
+const SIZE = { sm: 'text-base', md: 'gb-price-md', lg: 'gb-price-lg' } as const;
+const OLD_SIZE = { sm: '', md: 'gb-price-old-md', lg: 'gb-price-old-lg' } as const;
 
 interface PriceProps {
   price: number;
@@ -21,7 +23,7 @@ interface PriceProps {
   className?: string;
 }
 
-/** Prix actuel vert profond ; ancien prix rouge barré sur jaune pastel, seulement en promotion. */
+/** Prix actuel vert profond ; ancien prix rouge sur jaune pâle, barré d'une diagonale, seulement en promotion. */
 export default function Price({ price, original, language, size = 'md', from = false, showDiscount = false, className = '' }: PriceProps) {
   const percent = discountOf(price, original);
   const t = {
@@ -30,12 +32,12 @@ export default function Price({ price, original, language, size = 'md', from = f
     en: { from: 'From', now: 'Current price', old: 'Previous price' },
   }[language];
   return (
-    <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
+    <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1.5 ${className}`}>
       <span className={`gb-price ${SIZE[size]}`}>
         <span className="sr-only">{t.now} : </span>
         {from && <small className="me-1 text-[11px] font-semibold">{t.from}</small>}<bdi>{formatMoney(price, language)}</bdi>
       </span>
-      {percent > 0 && <span className={`gb-price-old ${size === 'lg' ? 'text-sm' : 'text-[11px]'}`}><span className="sr-only">{t.old} : </span><del><bdi>{formatMoney(original!, language)}</bdi></del></span>}
+      {percent > 0 && <span className={`gb-price-old ${OLD_SIZE[size]}`}><span className="sr-only">{t.old} : </span><del><bdi>{formatMoney(original!, language)}</bdi></del></span>}
       {percent > 0 && showDiscount && <DiscountBadge percent={percent} />}
     </span>
   );

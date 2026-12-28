@@ -1,3 +1,4 @@
+import { GENDER_LABEL, parseGender, resolveGender, type Gender } from '../gender';
 import { isVideoUrl, productVideosOf, type ProductVideo } from '../productVideos';
 import React, { useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
@@ -36,6 +37,9 @@ interface AdminPanelProps {
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
   isOrdersApiConfigured?: boolean;
 }
+
+/** Genre exporté : « Homme », « Femme » ou vide s'il reste à vérifier. Mêmes valeurs acceptées à l'import. */
+const genderCell = (p: Product) => { const g = resolveGender(p); return g ? GENDER_LABEL[g].fr : ''; };
 
 export default function AdminPanel({
   language,
@@ -363,6 +367,7 @@ export default function AdminPanel({
     descEn: string;
     category: string;
     subcategory: string;
+    gender: Gender | '';
     image: string;
     additionalImages: string[];
     videos: ProductVideo[];
@@ -402,6 +407,7 @@ export default function AdminPanel({
     descEn: '',
     category: 'maison',
     subcategory: '',
+    gender: '',
     image: '',
     additionalImages: [],
     videos: [],
@@ -545,6 +551,7 @@ export default function AdminPanel({
       "Ancien Prix": p.originalPrice ?? "",
       "Categorie": p.category || "",
       "Sous-categorie": p.subcategory || "",
+      "Genre": genderCell(p),
       "Image Principale": p.image || "",
       "Images Galerie": (p.additionalImages || []).join(";"),
       "Etat Stock": p.stockStatus || (p.inStock ? "in_stock" : "out_of_stock"),
@@ -574,7 +581,7 @@ export default function AdminPanel({
 
   // Download a workbook template that matches the product export columns.
   const downloadProductsExcelTemplate = () => {
-    const headers = ["ID","Nom FR","Nom AR","Nom EN","Prix","Ancien Prix","Categorie","Sous-categorie","Image Principale","Images Galerie","Etat Stock","Meilleure Vente","Nouveaute","En Vedette","Publie","SKU","Code-barres","Tags","Description FR","Description AR","Description EN","Caracteristiques FR","Caracteristiques AR","Caracteristiques EN","SEO Titre","SEO Description"];
+    const headers = ["ID","Nom FR","Nom AR","Nom EN","Prix","Ancien Prix","Categorie","Sous-categorie","Genre","Image Principale","Images Galerie","Etat Stock","Meilleure Vente","Nouveaute","En Vedette","Publie","SKU","Code-barres","Tags","Description FR","Description AR","Description EN","Caracteristiques FR","Caracteristiques AR","Caracteristiques EN","SEO Titre","SEO Description"];
     const sheet = XLSX.utils.aoa_to_sheet([headers]);
     sheet["!cols"] = headers.map(() => ({ wch: 22 }));
     const workbook = XLSX.utils.book_new();
@@ -641,6 +648,7 @@ export default function AdminPanel({
             ...(Number.isFinite(originalPriceValue) && originalPriceValue > 0 ? { originalPrice: originalPriceValue } : {}),
             category,
             subcategory: value(row, "Sous-categorie"),
+            ...(parseGender(value(row, "Genre")) ? { gender: parseGender(value(row, "Genre")) } : {}),
             image,
             images: [image, ...gallery].filter(Boolean),
             additionalImages: gallery,
@@ -782,6 +790,8 @@ export default function AdminPanel({
       "Prix",
       "Ancien Prix",
       "Categorie",
+      "Sous-categorie",
+      "Genre",
       "Image Principale",
       "Images Galerie",
       "Etat Stock",
@@ -821,6 +831,8 @@ export default function AdminPanel({
         price,
         originalPrice,
         category,
+        cleanFieldName(p.subcategory || ''),
+        cleanFieldName(genderCell(p)),
         image,
         gallery,
         stockStatus,
@@ -941,6 +953,8 @@ export default function AdminPanel({
             price: Number(priceStr),
             originalPrice,
             category,
+            ...(valOf("Sous-categorie") ? { subcategory: valOf("Sous-categorie") } : {}),
+            ...(parseGender(valOf("Genre")) ? { gender: parseGender(valOf("Genre")) } : {}),
             image,
             images: [image, ...gallery].filter(Boolean),
             additionalImages: gallery,
@@ -1008,6 +1022,8 @@ export default function AdminPanel({
   };
 
   const [importOnOpen,setImportOnOpen]=useState(false);
+  const [copyFrom,setCopyFrom]=useState<string|null>(null);
+  const [productGenderFilter,setProductGenderFilter]=useState<'all'|Gender|'verify'>('all');
   const fillCamelDraft=()=>{
     setEditingProduct(null);
     setProductForm({
@@ -1041,8 +1057,10 @@ export default function AdminPanel({
       descFr: '',
       descAr: '',
       descEn: '',
-      category: categories.find(c=>isPublicStoreCategory(c.id))?.id || STORE_DEPARTMENTS[0].id,
+      // Aucun genre ni rayon n'est présumé : l'administrateur choisit d'abord Homme ou Femme.
+      category: '',
       subcategory: '',
+      gender: '',
       image: '',
       additionalImages: [],
     videos: [],
@@ -1079,6 +1097,7 @@ export default function AdminPanel({
       descEn: prod.description.en || '',
       category: prod.category,
       subcategory: prod.subcategory || '',
+      gender: resolveGender(prod) || '',
       image: prod.image,
       // Legacy: video links that were mixed into the photo gallery move to the video section.
       additionalImages: (prod.additionalImages || []).filter(u => !isVideoUrl(u)),
@@ -1109,6 +1128,9 @@ export default function AdminPanel({
   /** Après enregistrement : l'Admin et la boutique ouverte relisent les données réelles du serveur. */
   const handleProductSaved = async (saved: Product) => {
     setAdminProducts(current => current.some(p => p.id === saved.id) ? current.map(p => p.id === saved.id ? { ...p, ...saved } : p) : [saved, ...current]);
+    await reloadCatalog();
+  };
+  const reloadCatalog = async () => {
     try {
       const [admin, shop] = await Promise.all(['/api/admin/products', '/api/products'].map(async path => { const r = await fetch(path, { credentials: 'same-origin' }); return r.ok ? r.json() : null; }));
       if (Array.isArray(admin)) setAdminProducts(admin);
@@ -1117,7 +1139,25 @@ export default function AdminPanel({
   };
   /** Une fiche déjà ouverte n'est jamais remplacée sans que l'administrateur la ferme lui-même. */
   const startNewProduct = () => { if (!isAddingProduct && !editingProduct) handleStartAddProduct(); setActiveTab('products'); };
-  const closeProductEditor = () => { setEditingProduct(null); setIsAddingProduct(false); setImportOnOpen(false); };
+  /** Copie en brouillon : textes, genre, catégorie, photos et variantes. Références et stock ne sont jamais copiés. */
+  const handleDuplicateProduct = (prod: Product) => {
+    handleStartEditProduct(prod);
+    setProductForm(f => ({ ...f, id: `prod-${Date.now()}`, nameFr: `${f.nameFr} (copie)`, sku: '', barcode: '', bestSeller: false, isActive: false, stockStatus: 'out_of_stock', inStock: false }));
+    setEditingProduct(null); setCopyFrom(prod.id); setIsAddingProduct(true);
+  };
+  /** Genre de produits existants, en masse ou en un clic depuis « Genre à vérifier ». */
+  const handleSetGender = async (ids: string[], gender: Gender) => {
+    if (!ids.length || (ids.length > 1 && !window.confirm(`Classer ${ids.length} produit(s) en « ${GENDER_LABEL[gender].fr} » ?`))) return;
+    try {
+      const response = await fetch('/api/admin/products/gender', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, gender }) });
+      const data: any = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || 'HTTP ' + response.status);
+      await reloadCatalog();
+      if (ids.length > 1) setSelectedProductIds(new Set());
+      if (data.missing?.length) alert(`${data.updated.length} produit(s) classé(s), ${data.missing.length} introuvable(s).`);
+    } catch (err) { console.error('[GLOBABOX] Gender update failed', err); alert('Genre non enregistré. ' + (err instanceof Error ? err.message : '')); }
+  };
+  const closeProductEditor = () => { setCopyFrom(null); setEditingProduct(null); setIsAddingProduct(false); setImportOnOpen(false); };
 
   // Bulk order selection/actions
   const toggleOrderSelection = (orderId: string) => {
@@ -1326,7 +1366,9 @@ export default function AdminPanel({
       (productStatusFilter==='published' && p.isActive===true) ||
       (productStatusFilter==='draft' && p.isActive!==true) ||
       (productStatusFilter==='outofstock' && (!p.inStock || p.stockStatus==='out_of_stock'));
-    return matches && statusMatches;
+    const gender=resolveGender(p);
+    const genderMatches=productGenderFilter==='all' || (productGenderFilter==='verify' ? !gender : gender===productGenderFilter);
+    return matches && statusMatches && genderMatches;
   });
 
   if (authLoading) return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#F7F3ED] text-sm font-bold text-[#59483B]">Vérification de la session administrateur…</div>;
@@ -1458,6 +1500,11 @@ export default function AdminPanel({
             setProductQuery={setProductQuery}
             productStatusFilter={productStatusFilter}
             setProductStatusFilter={setProductStatusFilter}
+            productGenderFilter={productGenderFilter}
+            setProductGenderFilter={setProductGenderFilter}
+            handleSetGender={handleSetGender}
+            handleDuplicateProduct={handleDuplicateProduct}
+            copyFrom={copyFrom}
             editingProduct={editingProduct}
             isAddingProduct={isAddingProduct}
             productForm={productForm}

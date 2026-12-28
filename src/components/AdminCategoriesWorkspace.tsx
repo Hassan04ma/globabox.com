@@ -4,18 +4,19 @@ import {
   Pencil, Plus, RefreshCw, Search, Upload, X
 } from 'lucide-react';
 import type { Category, Product } from '../types';
-import { STORE_DEPARTMENTS } from '../storefrontDepartments';
-import { getStoreSubcategories } from '../storefrontSubcategories';
+import { registerCategories, STORE_DEPARTMENTS, type ManagedCategory } from '../storefrontDepartments';
+import { allSubcategories, getStoreSubcategories, STORE_SUBCATEGORIES } from '../storefrontSubcategories';
+import { GENDER_LABEL, resolveGender, type Gender } from '../gender';
 
-type ManagedCategory = Category & { isActive?: boolean };
+type SubRow = { id: string; fr: string; ar: string; en: string; gender: '' | Gender; active: boolean; builtin: boolean };
 type Editor = {
   id: string; fr: string; ar: string; en: string;
   descriptionFr: string; descriptionAr: string; descriptionEn: string;
-  image: string; active: boolean;
+  image: string; active: boolean; storefront: boolean; subs: SubRow[];
 };
 const emptyEditor: Editor = {
   id: '', fr: '', ar: '', en: '', descriptionFr: '',
-  descriptionAr: '', descriptionEn: '', image: '', active: true
+  descriptionAr: '', descriptionEn: '', image: '', active: true, storefront: true, subs: []
 };
 const normalizeId = (s:string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
   .toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
@@ -48,6 +49,7 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
       if (!r.ok) throw new Error(r.status===401?'Session administrateur expirée':'Erreur de chargement HTTP '+r.status);
       const data=await r.json();
       if(!Array.isArray(data)) throw new Error('Liste de catégories invalide');
+      registerCategories(data);
       setAll(data);
       onCategoriesChange(data.filter((c:ManagedCategory)=>c.isActive!==false));
     } catch(e) {setError(e instanceof Error?e.message:'Connexion impossible');}
@@ -56,7 +58,7 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
   useEffect(()=>{void refresh();},[]);
 
   const visible=useMemo(()=>all.filter(c=>{
-    if(!showHistorical && !STORE_DEPARTMENTS.some(d=>d.id===c.id))return false;
+    if(!showHistorical && !STORE_DEPARTMENTS.some(d=>d.id===c.id) && !c.storefront)return false;
     const q=search.trim().toLowerCase();
     return !q || [c.id,c.name.fr,c.name.ar,c.name.en].some(v=>String(v||'').toLowerCase().includes(q));
   }),[all,search,showHistorical]);
@@ -66,6 +68,7 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
   const publishedProducts=products.filter(p=>p.isActive!==false);
   const counts=new Map<string,number>();
   for(const p of publishedProducts) counts.set(p.category,(counts.get(p.category)||0)+1);
+  const genderCounts=(id:string)=>{const own=publishedProducts.filter(p=>p.category===id);if(!own.length)return null;const n=(g?:Gender)=>own.filter(p=>resolveGender(p)===g).length;return <span className="block text-[11px] text-slate-500">Femme {n('women')} · Homme {n('men')}{n()?` · à vérifier ${n()}`:''}</span>;};
   const activeCount=all.filter(c=>c.isActive!==false).length;
   const withProducts=all.filter(c=>(counts.get(c.id)||0)>0).length;
   const withImages=all.filter(c=>!!c.image).length;
@@ -75,7 +78,8 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
     setForm({
       id:category.id,fr:category.name.fr,ar:category.name.ar,en:category.name.en,
       descriptionFr:category.description?.fr||'',descriptionAr:category.description?.ar||'',
-      descriptionEn:category.description?.en||'',image:category.image,active:category.isActive!==false
+      descriptionEn:category.description?.en||'',image:category.image,active:category.isActive!==false,storefront:category.storefront===true,
+      subs:allSubcategories(category.id).map(s=>({id:s.id,fr:s.name.fr,ar:s.name.ar,en:s.name.en,gender:s.gender||'',active:s.isActive!==false,builtin:STORE_SUBCATEGORIES.some(b=>b.id===s.id&&b.parent===category.id)}))
     });
   };
   const beginAdd=()=>{setNewCategory(true);setEditing(true);setError('');setMessage('');setForm(emptyEditor);};
@@ -105,13 +109,19 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
     const id=newCategory?form.id.trim():form.id;
     if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(id)){setError('Identifiant requis : 2 à 64 caractères (a-z, 0-9, tiret).');return;}
     if(!form.fr.trim()||!form.image.trim()){setError('Nom français et image requis.');return;}
+    if(newCategory&&all.some(c=>c.id===id)){setError('Cet identifiant existe déjà. Modifiez la catégorie existante ou choisissez un autre identifiant.');return;}
+    const subs=form.subs.filter(s=>s.fr.trim()).map(s=>({...s,id:s.id||normalizeId(`${id}-${s.fr.replace(/\s+(homme|femme)s?$/i,'')}`).replace(/-+$/,'')+(s.gender?(s.gender==='men'?'-homme':'-femme'):'')}));
+    if(new Set(subs.map(s=>s.id)).size!==subs.length){setError('Deux sous-catégories portent le même nom.');return;}
+    // Seules les différences avec les sous-catégories d'origine sont enregistrées.
+    const subcategories=subs.filter(s=>{const b=STORE_SUBCATEGORIES.find(x=>x.id===s.id&&x.parent===id);return !b||!s.active||b.name.fr!==s.fr||b.name.ar!==s.ar||b.name.en!==s.en;})
+      .map(s=>({id:s.id,name:{fr:s.fr.trim(),ar:s.ar.trim()||s.fr.trim(),en:s.en.trim()||s.fr.trim()},...(s.gender?{gender:s.gender}:{}),isActive:s.active}));
     const existsInDatabase=all.some(c=>c.id===id);
     const shouldCreate=newCategory || !existsInDatabase;
     setSaving(true);
     try {
       const body={
         id,name:{fr:form.fr.trim(),ar:form.ar.trim()||form.fr.trim(),en:form.en.trim()||form.fr.trim()},
-        image:form.image.trim(),isActive:form.active,
+        image:form.image.trim(),isActive:form.active,storefront:form.storefront,subcategories,
         description:{fr:form.descriptionFr.trim(),ar:form.descriptionAr.trim(),en:form.descriptionEn.trim()}
       };
       const r=await fetch(shouldCreate?'/api/admin/categories':'/api/admin/categories/'+encodeURIComponent(id),{
@@ -121,6 +131,7 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
       const data:any=await r.json();
       if(!r.ok)throw new Error(data.error||'Échec de sauvegarde HTTP '+r.status);
       const updated=all.some(c=>c.id===id)?all.map(c=>c.id===id?data.category:c):[...all,data.category];
+      registerCategories(updated);
       setAll(updated);
       onCategoriesChange(updated.filter(c=>c.isActive!==false));
       setEditing(false);setNewCategory(false);
@@ -165,6 +176,7 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
                <span className="min-w-0 flex-1">
                  <span className="block truncate text-xs font-black text-[#59483B]">{cat.name.fr}</span>
                  <span className="mt-1 block text-[11px] text-slate-500">{children.length} sous-catégories · {counts.get(dept.id)||0} produits</span>
+                 {genderCounts(dept.id)}
                  <span className="mt-1 block text-[10px] font-bold text-[#8f6f3c]">Modifier image et libellé</span>
                </span>
              </button>;
@@ -292,6 +304,23 @@ export default function AdminCategoriesWorkspace({categories,products,onCategori
                     <input type="file" disabled={uploading} className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e=>void upload(e.target.files?.[0])}/>
                   </label>
                 </div>
+                <fieldset className="space-y-2 rounded-xl border border-slate-200 p-3" data-subcategories>
+                  <legend className="px-1 text-xs font-semibold text-slate-700">Sous-catégories</legend>
+                  <p className="text-[11px] leading-4 text-slate-500">Choisissez « Homme et Femme » pour une sous-catégorie commune. Décocher masque la sous-catégorie sans toucher aux produits.</p>
+                  {form.subs.map((s,i)=>{const set=(patch:Partial<SubRow>)=>setForm(c=>({...c,subs:c.subs.map((x,j)=>j===i?{...x,...patch}:x)}));return <div key={i} className={'space-y-1.5 rounded-lg border p-2 '+(s.active?'border-slate-200':'border-dashed border-slate-300 opacity-60')}>
+                    <div className="flex items-center gap-2"><input aria-label={'Sous-catégorie visible : '+s.fr} type="checkbox" checked={s.active} onChange={e=>set({active:e.target.checked})} className="h-4 w-4 accent-[#59483B]"/>
+                      <input aria-label="Nom français de la sous-catégorie" value={s.fr} maxLength={80} placeholder="Français" onChange={e=>set({fr:e.target.value})} className={inputClass+' !py-1.5'}/>
+                      {!s.builtin&&!s.id&&<button type="button" aria-label="Retirer cette ligne" onClick={()=>setForm(c=>({...c,subs:c.subs.filter((_,j)=>j!==i)}))} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={15}/></button>}</div>
+                    <div className="grid grid-cols-2 gap-1.5"><input aria-label="Nom arabe de la sous-catégorie" dir="rtl" value={s.ar} maxLength={80} placeholder="العربية" onChange={e=>set({ar:e.target.value})} className={inputClass+' !py-1.5'}/>
+                      <input aria-label="Nom anglais de la sous-catégorie" value={s.en} maxLength={80} placeholder="English" onChange={e=>set({en:e.target.value})} className={inputClass+' !py-1.5'}/></div>
+                    <select aria-label="Genre de la sous-catégorie" value={s.gender} disabled={s.builtin} onChange={e=>set({gender:e.target.value as SubRow['gender']})} className={inputClass+' !py-1.5 disabled:bg-slate-50'}><option value="">Homme et Femme</option><option value="men">{GENDER_LABEL.men.fr} seulement</option><option value="women">{GENDER_LABEL.women.fr} seulement</option></select>
+                  </div>;})}
+                  <button type="button" onClick={()=>setForm(c=>({...c,subs:[...c.subs,{id:'',fr:'',ar:'',en:'',gender:'',active:true,builtin:false}]}))} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#B89455] text-xs font-bold text-[#59483B]"><Plus size={15}/>Ajouter une sous-catégorie</button>
+                </fieldset>
+                {!STORE_DEPARTMENTS.some(d=>d.id===form.id)&&<label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700">
+                  <span>Afficher dans les menus<span className="mt-0.5 block text-[11px] font-normal text-slate-500">Proposée aux clients et dans la fiche produit, avec Homme et Femme.</span></span>
+                  <input type="checkbox" checked={form.storefront} onChange={e=>setForm(c=>({...c,storefront:e.target.checked}))} className="h-5 w-5 shrink-0 accent-[#59483B]"/>
+                </label>}
                 <label className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700">
                   Visible sur la boutique
                   <input type="checkbox" checked={form.active} onChange={e=>setForm(c=>({...c,active:e.target.checked}))} className="h-5 w-5 accent-[#59483B]"/>

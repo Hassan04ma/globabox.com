@@ -150,7 +150,7 @@ let noir = '', beige = '', bag = '';
 
 const t3 = (fr: string, ar: string, en: string) => ({ fr, ar, en });
 const shoe = {
-  name: t3('Baskets Atlas en toile', 'حذاء رياضي أطلس من القماش', 'Atlas Canvas Sneakers'), description: t3('Baskets légères en toile.', 'حذاء خفيف من القماش.', 'Light canvas sneakers.'), category: 'chaussures', brand: 'Atlas', gender: 'Mixte', price: 299, compare_at_price: 399, sku: 'ATL-01',
+  name: t3('Baskets Atlas en toile', 'حذاء رياضي أطلس من القماش', 'Atlas Canvas Sneakers'), description: t3('Baskets légères en toile.', 'حذاء خفيف من القماش.', 'Light canvas sneakers.'), category: 'chaussures', brand: 'Atlas', gender: 'Homme', price: 299, compare_at_price: 399, sku: 'ATL-01',
   variants: ['39', '40'].flatMap(size => [{ color: 'Noir', size, stock: 4 }, { color: 'beige', size, stock: 0, price: 319 }]).map((v, i) => i === 0 ? { ...v, promo_price: 249 } : v),
   colors: [{ color: 'Noir', images: [{ url: '', alt: t3('Baskets noires vues de profil', 'حذاء أسود من الجانب', 'Black sneakers, side view') }] }, { color: 'beige', images: [{ url: '', alt: t3('Baskets beiges', 'حذاء بيج', 'Beige sneakers') }] }],
   specs: [{ attribute: 'matiere', value: { fr: 'Toile', ar: 'قماش', en: 'Canvas' } }], seo: { slug: 'baskets-atlas-toile', title: 'Baskets Atlas en toile', description: 'Baskets Atlas légères, livrées partout au Maroc.' },
@@ -163,7 +163,7 @@ section('Création d’un brouillon avec variantes');
 const id = 'baskets-atlas-toile';
 {
   const p = await ok('create_product', shoe);
-  assert.equal(p.product_id, id); assert.equal(p.status, 'draft'); assert.equal(p.variants.length, 4); assert.equal(p.brand, 'Atlas'); assert.equal(p.gender, 'Mixte');
+  assert.equal(p.product_id, id); assert.equal(p.status, 'draft'); assert.equal(p.variants.length, 4); assert.equal(p.brand, 'Atlas'); assert.equal(p.gender, 'Homme');
   assert.equal(new Set(p.variants.map((v: any) => v.sku)).size, 4); assert.ok(p.variants.every((v: any) => v.sku.startsWith('ATL-01')), JSON.stringify(p.variants)); assert.equal(p.variants[0].promo_price_mad, 249); assert.equal(p.variants[1].price_mad, 319);
   assert.equal(p.ready_to_publish, true, JSON.stringify(p.blocking)); assert.deepEqual(p.advice, [], JSON.stringify(p.advice)); assert.equal(p.colors[0].images[0].alt.ar, 'حذاء أسود من الجانب');
   assert.equal(await find(id), undefined, 'draft is not public'); assert.equal((await f('/api/products/' + id)).status === 200, false);
@@ -238,7 +238,7 @@ section('Modification d’un produit en ligne : en attente jusqu’à l’accord
 
 section('Produit simple : stock, promotion, ALT, SKU retiré');
 {
-  const p = await ok('create_product', { name: t3('Sac Rubis', 'حقيبة روبي', 'Ruby Bag'), category: 'sacs', images: [{ url: bag, alt: t3('Sac rouge', 'حقيبة حمراء', 'Red bag') }] });
+  const p = await ok('create_product', { name: t3('Sac Rubis', 'حقيبة روبي', 'Ruby Bag'), category: 'sacs', gender: 'Femme', images: [{ url: bag, alt: t3('Sac rouge', 'حقيبة حمراء', 'Red bag') }] });
   assert.equal(p.product_id, 'sac-rubis'); assert.equal(p.ready_to_publish, false); assert.ok(p.blocking.some((b: any) => b.code === 'missing_price')); await no('publish_product', { product_id: 'sac-rubis' }, 'publish_blocked');
   assert.equal((await approveAt(p.preview_url)).status, 409, 'incomplete sheet cannot be approved');
   const q = await ok('update_product', { product_id: 'sac-rubis', price: 450, compare_at_price: 600, stock: 3 }); assert.equal(q.stock, 3); assert.equal(q.compare_at_price_mad, 600); assert.equal(q.images[0].alt.en, 'Red bag');
@@ -250,7 +250,9 @@ section('Produit simple : stock, promotion, ALT, SKU retiré');
 
 section('Publication directe par le propriétaire depuis l’aperçu');
 {
-  const d = await ok('create_product', { name: t3('Sac Topaze', 'حقيبة توباز', 'Topaz Bag'), category: 'sacs', price: 320, stock: 4, sku: 'TOP-1', images: [{ url: bag }], allow_duplicate: true }), pid = d.product_id, now = { action: 'publish' };
+  // Sans genre certain (absent ou « Mixte »), un produit se crée en brouillon mais ne peut pas être publié.
+  for (const gender of [undefined, 'Mixte']) { const g = await ok('create_product', { name: { fr: 'Étui Agate' + (gender || '') }, category: 'sacs', price: 90, images: [{ url: bag }], allow_duplicate: true, ...(gender ? { gender } : {}) }); assert.ok(g.blocking.some((b: any) => b.code === 'missing_gender')); }
+  const d = await ok('create_product', { name: t3('Sac Topaze', 'حقيبة توباز', 'Topaz Bag'), category: 'sacs', gender: 'Femme', price: 320, stock: 4, sku: 'TOP-1', images: [{ url: bag }], allow_duplicate: true }), pid = d.product_id, now = { action: 'publish' };
   sql(`UPDATE products SET data_json = json_set(data_json, '$.purchasePrice', 111) WHERE id = '${pid}'`);
   assert.equal((await approveAt(d.preview_url, { ...now, username: USER, password: 'mauvais-mot-de-passe' }, { Origin: base! })).status, 401); assert.equal((await approveAt(d.preview_url, now, { Cookie: cookie, Origin: 'https://evil.example' })).status, 403);
   assert.equal((await approveAt(d.preview_url, now, { Authorization: 'Bearer ' + token, Origin: base! })).status, 401, 'ChatGPT cannot publish from the page'); assert.equal(await find(pid), undefined);
@@ -284,7 +286,7 @@ section('Expirations et réutilisation de jetons');
 {
   const old = await connect('products.read'), reuse = await connect('products.read'), refresh = (c: typeof old, t = c.refresh_token) => form('/api/oauth/token', { grant_type: 'refresh_token', refresh_token: t, client_id: c.client });
   const next: any = await (await refresh(reuse)).json(); assert.equal((await refresh(reuse)).status, 200, 'two refreshes at the same time are tolerated');
-  const draft = await ok('create_product', { name: { fr: 'Ceinture Saphir' }, category: 'sacs', price: 90, images: [{ url: bag }], allow_duplicate: true }); await approveAt(draft.preview_url);
+  const draft = await ok('create_product', { name: { fr: 'Ceinture Saphir' }, category: 'sacs', gender: 'Homme', price: 90, images: [{ url: bag }], allow_duplicate: true }); await approveAt(draft.preview_url);
   const h = (t: string) => createHash('sha256').update(t).digest('hex');
   const p = pkce(), client = await register(), a = await form('/api/oauth/authorize', { ...request(client, p.challenge), username: USER, password: PASS, decision: 'allow' }, { Origin: base }), code = new URL(a.headers.get('location')!).searchParams.get('code')!;
   sql(`UPDATE mcp_tokens SET expires_at = 1 WHERE hash = '${h(old.access_token)}'; UPDATE mcp_tokens SET rotated_at = 1 WHERE hash = '${h(reuse.refresh_token)}'; UPDATE mcp_codes SET expires_at = 1 WHERE hash = '${h(code)}'; UPDATE mcp_approvals SET expires_at = 1; UPDATE mcp_previews SET expires_at = 1;`);

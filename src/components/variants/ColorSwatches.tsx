@@ -4,7 +4,7 @@ import { isLight, swatchStyle } from '../../variants/swatch';
 
 type Lang = 'fr' | 'ar' | 'en';
 /** Pastille seule : vraie teinte, bordure discrète si claire, double anneau si choisie, barrée si épuisée. */
-export function Swatch({ value, size = 34, selected = false, out = false }: { value: Pick<AxisValue, 'hex' | 'kind' | 'image'>; size?: number; selected?: boolean; out?: boolean }) {
+export function Swatch({ value, size = 34, selected = false, out = false }: { value: Pick<AxisValue, 'hex' | 'kind' | 'image'>; /** Nombre de pixels, ou longueur CSS (var(--gb-swatch)). */ size?: number | string; selected?: boolean; out?: boolean }) {
   const light = !value.image && isLight(value.hex);
   const shadow = [`inset 0 0 0 1px ${light ? 'rgba(89,72,59,.38)' : 'rgba(43,34,27,.14)'}`, ...(selected ? ['0 0 0 2px #fff', '0 0 0 4px #59483B'] : [])].join(', ');
   return <span aria-hidden="true" className="relative inline-block shrink-0 overflow-visible rounded-full transition-shadow duration-200" style={{ width: size, height: size, ...(swatchStyle(value) as CSSProperties), boxShadow: shadow, opacity: out ? .55 : 1 }}>

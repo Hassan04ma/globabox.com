@@ -21,9 +21,9 @@
   --color-gb-green: #247a50;
   --color-gb-green-dark: #1c6241;
   --color-gb-green-soft: #e6f4ec;
-  --color-gb-price: #176b45;
+  --color-gb-price: #087653;
   --color-gb-sale: #c62828;
-  --color-gb-sale-soft: #fff3c4;
+  --color-gb-sale-soft: #fff0b3;
   --color-gb-cream: #fff9ec;
   --color-gb-gold-text: #7a5a22;
   --color-gb-gold-icon: #ad8743;
@@ -206,8 +206,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ── Design system fonctionnel ───────────────────────────────── */
 .gb-price { color: var(--color-gb-price); font-weight: 800; letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gb-price-old { display: inline-flex; border-radius: 6px; background: var(--color-gb-sale-soft); color: var(--color-gb-sale); padding: 2px 7px; font-weight: 600; white-space: nowrap; }
-.gb-price-old del { text-decoration-thickness: 1.5px; }
+.gb-price-md { font-size: 20px; line-height: 1.25; }
+.gb-price-lg { font-size: 27px; line-height: 1.2; }
+.gb-price-old { position: relative; display: inline-flex; align-items: center; border-radius: 6px; background: var(--color-gb-sale-soft); color: var(--color-gb-sale); padding: 2px 7px; font-size: 13px; line-height: 1.3; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+.gb-price-old-md { font-size: 16px; }
+.gb-price-old-lg { font-size: 20px; padding: 3px 9px; }
+.gb-price-old del { text-decoration: none; }
+/* Barre diagonale : sa longueur suit la largeur du prix, montant et DH compris. */
+.gb-price-old::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2.5px; border-radius: 2px; background: var(--color-gb-sale); transform: translateY(-50%) rotate(-15deg); pointer-events: none; }
+.gb-price-old-lg::after { height: 3px; }
+@media (min-width: 768px) {
+  .gb-price-md { font-size: 24px; }
+  .gb-price-lg { font-size: 32px; }
+  .gb-price-old-md { font-size: 19px; }
+  .gb-price-old-lg { font-size: 24px; }
+}
 .gb-discount { display: inline-flex; border-radius: 999px; border: 1px solid #f5cfcf; background: #fdecec; color: #b3261e; padding: 3px 9px; font-size: 11px; line-height: 1.3; font-weight: 800; white-space: nowrap; }
 
 .gb-btn-order, .gb-btn-cart, .gb-btn-main, .gb-btn-wa { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .15s ease; }

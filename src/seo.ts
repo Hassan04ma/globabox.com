@@ -4,6 +4,9 @@
  */
 import type { Language, Product } from './types';
 import { COLOR_ATTR, SIZE_ATTRS, type SpecValue } from './variants/types';
+import { GENDER_LABEL, resolveGender, type Gender } from './gender';
+import { crumbsOf, LANGUAGES, pathOf, targetLabel, type Target } from './navigation';
+import type { ManagedCategory } from './storefrontDepartments';
 import { mediaFor, valueOf, variantById, variantsOf } from './variants/model';
 
 const SITE = 'https://globabox.com';
@@ -45,6 +48,8 @@ export const CATEGORY_META: Record<string, { name: L3; description: L3 }> = {
     description: { fr: 'Montres pour femme et homme. Livraison partout au Maroc, paiement à la livraison.', ar: 'ساعات للنساء والرجال. التوصيل لجميع مدن المغرب والدفع عند الاستلام.', en: 'Watches for women and men. Delivery across Morocco, cash on delivery.' } },
   portefeuilles: { name: { fr: 'Portefeuilles', ar: 'المحافظ', en: 'Wallets' },
     description: { fr: 'Portefeuilles et porte-cartes pour homme et femme. Livraison partout au Maroc, paiement à la livraison.', ar: 'محافظ وحاملات بطاقات للرجال والنساء. التوصيل لجميع مدن المغرب والدفع عند الاستلام.', en: 'Wallets and card holders for men and women. Delivery across Morocco, cash on delivery.' } },
+  bracelets: { name: { fr: 'Bracelets', ar: 'الأساور', en: 'Bracelets' },
+    description: { fr: 'Bracelets pour femme et homme. Livraison partout au Maroc, paiement à la livraison.', ar: 'أساور للنساء والرجال. التوصيل لجميع مدن المغرب والدفع عند الاستلام.', en: 'Bracelets for women and men. Delivery across Morocco, cash on delivery.' } },
   bijoux: { name: { fr: 'Bijoux', ar: 'المجوهرات', en: 'Jewellery' },
     description: { fr: 'Colliers, bracelets, boucles d’oreilles et bagues. Livraison partout au Maroc, paiement à la livraison.', ar: 'سلاسل، أساور، أقراط وخواتم. التوصيل لجميع مدن المغرب والدفع عند الاستلام.', en: 'Necklaces, bracelets, earrings and rings. Delivery across Morocco, cash on delivery.' } },
   parfums: { name: { fr: 'Parfums', ar: 'العطور', en: 'Perfumes' },
@@ -68,9 +73,29 @@ const absolute = (url: string | undefined) => {
   return DEFAULT_IMAGE;
 };
 
-export interface PageMeta { title: string; description: string; canonical: string; image: string; type: 'website' | 'product'; jsonLd: object | null }
+export interface PageMeta { title: string; description: string; canonical: string; image: string; type: 'website' | 'product'; jsonLd: object | null;
+  /** Fil d'Ariane (données structurées), versions linguistiques et exclusion d'une page sans produit. */
+  breadcrumb?: object | null; alternates?: Array<{ lang: string; href: string }>; noindex?: boolean }
 
-export function buildPageMeta(opts: { language: Language; product?: Product | null; variantId?: string; category?: string; categoryName?: string }): PageMeta {
+const breadcrumbLd = (target: Target, lang: Language, categories?: ManagedCategory[], last?: { label: string; url: string }) => {
+  const items = [...crumbsOf(target, lang, categories).map(c => ({ label: c.label, url: SITE + c.href })), ...(last ? [last] : [])];
+  return items.length < 2 ? null : { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.label, item: c.url })) };
+};
+/** Pages Homme / Femme : une adresse par langue, indexée seulement si elle contient des produits. */
+export function buildGenderMeta(o: { language: Language; gender: Gender; category?: string; subcategory?: string; categories?: ManagedCategory[]; empty?: boolean }): PageMeta {
+  const { language: lang, gender, category, subcategory, categories } = o, target = { gender, category, subcategory };
+  const label = category ? targetLabel(target, lang, categories) : CATEGORY_META[gender].name[lang], who = GENDER_LABEL[gender][lang].toLowerCase();
+  const description = category ? clip({
+    fr: `${label} : découvrez la sélection GLOBABOX pour ${who}. Prix en dirhams, livraison partout au Maroc et paiement à la livraison.`,
+    ar: `${label}: اكتشف تشكيلة GLOBABOX ${gender === 'men' ? 'للرجال' : 'للنساء'}. الأثمنة بالدرهم، التوصيل لجميع مدن المغرب والدفع عند الاستلام.`,
+    en: `${label}: discover the GLOBABOX selection for ${who}. Prices in dirhams, delivery across Morocco, cash on delivery.`,
+  }[lang], 160) : CATEGORY_META[gender].description[lang];
+  const at = (l: Language) => SITE + pathOf(target, l);
+  return { title: `${label} | ${SUFFIX[lang]}`, description, canonical: at(lang), image: DEFAULT_IMAGE, type: 'website', jsonLd: null, breadcrumb: breadcrumbLd(target, lang, categories),
+    alternates: [...LANGUAGES.map(l => ({ lang: l, href: at(l) })), { lang: 'x-default', href: at('fr') }], ...(o.empty ? { noindex: true } : {}) };
+}
+
+export function buildPageMeta(opts: { language: Language; product?: Product | null; variantId?: string; gender?: Gender; category?: string; subcategory?: string; categoryName?: string; categories?: ManagedCategory[]; empty?: boolean }): PageMeta {
   const { language: lang, product, category } = opts;
   if (product) {
     const name = product.name?.[lang] || product.name?.fr || '';
@@ -113,14 +138,17 @@ export function buildPageMeta(opts: { language: Language; product?: Product | nu
       title: clip(product.seoTitle || `${name} | ${SUFFIX[lang]}`, 70),
       description: clip(product.seoDescription || (desc ? `${clip(desc, 120)} ${tail}` : tail), 160),
       canonical, image: absolute((pv && opts.variantId && mediaFor(pv, variantById(pv, opts.variantId)?.options[COLOR_ATTR]).images[0]?.url) || images[0]), type: 'product', jsonLd,
+      breadcrumb: breadcrumbLd({ gender: resolveGender(product), category: product.category }, lang, opts.categories, { label: name, url: canonical }),
     };
   }
+  const gender = category === 'women' || category === 'men' ? category : opts.gender;
+  if (gender) return buildGenderMeta({ language: lang, gender, category: category === gender ? undefined : category, subcategory: opts.subcategory, categories: opts.categories, empty: opts.empty });
   if (category) {
     const meta = CATEGORY_META[category];
     const name = meta?.name[lang] || opts.categoryName || category.replace(/[_-]+/g, ' ');
     return {
       title: `${name} | ${SUFFIX[lang]}`, description: meta?.description[lang] || HOME_META.description[lang],
-      canonical: `${SITE}/?category=${encodeURIComponent(category)}`, image: DEFAULT_IMAGE, type: 'website', jsonLd: null,
+      canonical: `${SITE}/?category=${encodeURIComponent(category)}`, image: DEFAULT_IMAGE, type: 'website', jsonLd: null, breadcrumb: breadcrumbLd({ category }, lang, opts.categories),
     };
   }
   return { title: HOME_META.title[lang], description: HOME_META.description[lang], canonical: SITE + '/', image: DEFAULT_IMAGE, type: 'website', jsonLd: null };
@@ -148,10 +176,29 @@ export function applyPageMeta(m: PageMeta, lang: Language) {
   setMeta('name', 'twitter:title', m.title);
   setMeta('name', 'twitter:description', m.description);
   setMeta('name', 'twitter:image', m.image);
-  const old = document.getElementById('gb-page-jsonld');
-  if (m.jsonLd) {
-    const s = old || Object.assign(document.createElement('script'), { id: 'gb-page-jsonld', type: 'application/ld+json' });
-    s.textContent = JSON.stringify(m.jsonLd);
-    if (!old) document.head.appendChild(s);
-  } else old?.remove();
+  setMeta('name', 'robots', m.noindex ? 'noindex, follow' : 'index, follow');
+  // Les liens hreflang d'index.html décrivent l'accueil ; ils sont remplacés sur les pages qui ont leurs propres versions.
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(l => l.remove());
+  for (const a of m.alternates || (m.canonical === SITE + '/' ? [{ lang: 'fr', href: SITE + '/' }, { lang: 'x-default', href: SITE + '/' }] : [])) {
+    const link = document.createElement('link'); link.rel = 'alternate'; link.hreflang = a.lang; link.href = a.href; document.head.appendChild(link);
+  }
+  setJsonLd('gb-page-jsonld', m.jsonLd);
+  setJsonLd('gb-breadcrumb-jsonld', m.breadcrumb);
+}
+function setJsonLd(id: string, data?: object | null) {
+  const old = document.getElementById(id);
+  if (!data) { old?.remove(); return; }
+  const s = old || Object.assign(document.createElement('script'), { id, type: 'application/ld+json' });
+  s.textContent = JSON.stringify(data);
+  if (!old) document.head.appendChild(s);
+}
+
+const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** Mêmes métadonnées, écrites par le serveur dans index.html pour les adresses /fr/homme/… (moteurs et aperçus de liens). */
+export function injectPageMeta(html: string, m: PageMeta, lang: Language): string {
+  const meta = (h: string, key: string, value: string) => h.replace(new RegExp(`(<meta (?:name|property)="${key}" content=")[^"]*(")`), (_x, a, b) => a + attr(value) + b);
+  let out = html.replace(/<html[^>]*>/, `<html lang="${lang}"${lang === 'ar' ? ' dir="rtl"' : ''}>`).replace(/<title>[^<]*<\/title>/, () => `<title>${attr(m.title)}</title>`)
+    .replace(/\s*<link rel="alternate" hreflang[^>]*>/g, '').replace(/<link rel="canonical"[^>]*>/, () => `<link rel="canonical" href="${attr(m.canonical)}" />` + (m.alternates || []).map(a => `\n    <link rel="alternate" hreflang="${a.lang}" href="${attr(a.href)}" />`).join(''));
+  for (const [k, v] of [['description', m.description], ['robots', m.noindex ? 'noindex, follow' : 'index, follow'], ['og:title', m.title], ['og:description', m.description], ['og:url', m.canonical], ['twitter:title', m.title], ['twitter:description', m.description]]) out = meta(out, k, v);
+  return m.breadcrumb ? out.replace('</head>', () => `  <script type="application/ld+json" id="gb-breadcrumb-jsonld">${JSON.stringify(m.breadcrumb).replace(/</g, '\\u003c')}</script>\n  </head>`) : out;
 }

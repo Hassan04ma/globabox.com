@@ -1,3 +1,4 @@
+import type { Gender } from './gender';
 import type { ProductVideo } from './productVideos';
 import type { L10n, OrderOption, PublicVariants, ShippingInfo, SizeGuide, SpecValue, SwatchKind } from './variants/types';
 import { CALL_PHONE_DISPLAY, WHATSAPP_BUSINESS_NUMBER, WHATSAPP_BUSINESS_LINK } from './contactConfig';
@@ -22,6 +23,8 @@ export interface Product {
   };
   category: string;
   subcategory?: string;
+  /** Homme ou Femme ; absent = genre à vérifier (voir src/gender.ts). */
+  gender?: Gender;
   /** Optional merchandising and search keywords (no secrets). */
   tags?: string[];
   /** Public product reference for warehouse/inventory bookkeeping. */

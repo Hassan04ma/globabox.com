@@ -1,12 +1,17 @@
 import type { Language, Product } from './types';
+import { genderOfId, type Gender } from './gender';
 
 export interface StoreSubcategory {
   id: string;
   parent: string;
   name: Record<Language,string>;
   terms: string[];
+  /** Réservée à un genre ; absente = compatible Homme et Femme. */
+  gender?: Gender;
 }
-const sub=(parent:string,id:string,fr:string,ar:string,en:string,terms:string[]):StoreSubcategory=>({parent,id,name:{fr,ar,en},terms});
+/** Sous-catégorie ajoutée ou modifiée dans l'administration (enregistrée avec sa catégorie). */
+export interface CustomSubcategory { id: string; name: Record<Language,string>; gender?: Gender; isActive?: boolean }
+const sub=(parent:string,id:string,fr:string,ar:string,en:string,terms:string[]):StoreSubcategory=>({parent,id,name:{fr,ar,en},terms,...(genderOfId(id)?{gender:genderOfId(id)}:{})});
 
 export const STORE_SUBCATEGORIES:StoreSubcategory[] = [
  sub('women','sacs-femme','Sacs à main','حقائب اليد','Handbags',['handbag','sac à main','حقيبة يد']),
@@ -41,14 +46,32 @@ export const STORE_SUBCATEGORIES:StoreSubcategory[] = [
  sub('parfums','parfums-femme','Parfums Femme','عطور نسائية','Women’s Fragrances',['parfum femme','pour femme','eau de parfum femme','for women','for her','عطر نسائي','عطور نسائية'])
 ];
 
-export const getStoreSubcategories=(parent:string)=>STORE_SUBCATEGORIES.filter(x=>x.parent===parent);
+/** Réglages de l'administration, par catégorie ; remplis par registerCategories (storefrontDepartments.ts). */
+let custom=new Map<string,CustomSubcategory[]>();
+export const registerSubcategories=(all:Map<string,CustomSubcategory[]>)=>{custom=all;};
+const merged=(parent:string):Array<StoreSubcategory&{isActive?:boolean}>=>{
+ const own=custom.get(parent)||[],base=STORE_SUBCATEGORIES.filter(x=>x.parent===parent);
+ return [...base.map(b=>{const o=own.find(x=>x.id===b.id);return o?{...b,name:o.name,isActive:o.isActive}:b;}),
+  ...own.filter(o=>!base.some(b=>b.id===o.id)).map(o=>({id:o.id,parent,name:o.name,terms:[],...(o.gender?{gender:o.gender}:{}),isActive:o.isActive}))];
+};
+/** Sous-catégories proposées, limitées à celles compatibles avec un genre s'il est indiqué. */
+export const getStoreSubcategories=(parent:string,gender?:Gender):StoreSubcategory[]=>merged(parent).filter(x=>x.isActive!==false&&(!gender||!x.gender||x.gender===gender));
+export const allSubcategories=(parent:string)=>merged(parent);
+export const findSubcategory=(parent:string,id?:string)=>id?merged(parent).find(x=>x.id===id):undefined;
+/** Garde la sous-catégorie si elle convient au genre, prend son équivalent (parfums-femme → parfums-homme) ou la retire. */
+export function alignSubcategory(parent:string,id:string|undefined,gender:Gender|undefined):string|undefined{
+ const sub=findSubcategory(parent,id);
+ if(!id||!gender||!sub?.gender||sub.gender===gender)return id||undefined;
+ const twin=id.replace(/-(homme|femme)$/,gender==='men'?'-homme':'-femme');
+ return twin!==id&&findSubcategory(parent,twin)?twin:undefined;
+}
 const normal=(value:unknown)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 export function matchesSubcategory(product:Product,subcatId:string):boolean {
  const rule=STORE_SUBCATEGORIES.find(x=>x.id===subcatId);
- if(!rule)return false;
  const tagged=(product as Product & {subcategory?:string;subCategory?:string}).subcategory ||
    (product as Product & {subcategory?:string;subCategory?:string}).subCategory;
  if(tagged)return tagged===subcatId;
+ if(!rule)return false;
  const searchable=normal([product.name?.fr,product.name?.ar,product.name?.en,product.description?.fr,product.description?.ar,product.description?.en].filter(Boolean).join(' '));
  return rule.terms.some(t=>searchable.includes(normal(t)));
 }
