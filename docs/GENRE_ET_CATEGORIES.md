@@ -28,3 +28,6 @@ Chaque classement copie d'abord l'état précédent dans `product_gender_backup`
 
 ## Tests
 `npx tsx tests/gender.test.ts` et `bash scripts/test-local-gender.sh`.
+
+## Prévisualisations
+Les aperçus de branche du Worker `globabox-com` affichent, en plus des exemples, les produits publiés du site (`PREVIEW_CATALOG_ORIGIN`, lecture seule, commandes fermées). Leur administration utilise la base de staging.

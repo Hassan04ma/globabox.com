@@ -27,7 +27,7 @@ import { assistantResponse, assistantStatus } from './assistant';
 import { transcribeRequest, MAX_AUDIO_BYTES } from './assistant/stt';
 import { synthesize } from './assistant/tts';
 
-interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string; MEDIA_BUCKET?: R2Bucket }
+interface Env { PREVIEW_CATALOG_ORIGIN?: string; ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string; MEDIA_BUCKET?: R2Bucket }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const MAX_JSON_BYTES = 64 * 1024;
 /** A product with hundreds of variants and one gallery per colour is larger than any other JSON request. */
@@ -92,6 +92,19 @@ async function listProducts(db: D1Database, includeDrafts: boolean, allowDemoCat
   const storedIds = new Set(ids.results.map(p => p.id));
   return [...databaseProducts.filter(p => includeDrafts || publicProduct(p)),
     ...PRODUCTS.filter(p => (includeDrafts || publicProduct(p)) && !storedIds.has(p.id))];
+}
+/** Catalogue montré aux visiteurs, avec variantes et genre. */
+async function storefrontCatalog(env: Env): Promise<any[]> {
+  const own = await withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')));
+  const origin = env.PREVIEW_CATALOG_ORIGIN;
+  // Défini seulement pour les aperçus (wrangler.jsonc → previews) et ignoré dès que les commandes sont ouvertes.
+  if (!origin || env.STORE_ACCEPTING_ORDERS === 'true') return own;
+  try {
+    const r = await fetch(origin + '/api/products', { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const live = JSON.parse((await r.text()).replaceAll('"/api/product-media/', `"${origin}/api/product-media/`)) as any[], ids = new Set(live.map(p => p.id));
+    return [...await withGender(env.DB, live), ...own.filter(p => !ids.has(p.id))];
+  } catch (e) { console.error('[GLOBABOX] preview catalogue failed', e); return own; }
 }
 /**
  * Same checkout attempt → same order id, so a retry after a lost response can never create a second order:
@@ -202,7 +215,7 @@ export default {
     const mcp = await handleMcpRoutes(request, env as McpEnv, url); if (mcp) return mcp;
     // Adresses propres /fr/homme/portefeuilles : même application, avec les métadonnées de la page.
     if ((method === 'GET' || method === 'HEAD') && /^\/(fr|ar|en)(\/|$)/i.test(path)) {
-      const catalog = async () => env.DB ? withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'))) : [];
+      const catalog = async () => env.DB ? storefrontCatalog(env) : [];
       const page = await storefrontPage(request, env, url, catalog);
       if (page) return page;
     }
@@ -605,7 +618,7 @@ export default {
       }
       if (path === '/api/products' && method === 'GET') {
         // Always revalidated (price, stock), but an unchanged catalogue answers 304 without a body.
-        const body = JSON.stringify((await withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')))).map(publicProductView));
+        const body = JSON.stringify((await storefrontCatalog(env)).map(publicProductView));
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
         const etag = 'W/"' + Array.from(digest.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('') + '"';
         const headers = { ETag: etag, 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/json' };
@@ -637,7 +650,7 @@ export default {
           .filter(c => c.isActive && !HIDDEN_LEGACY_CATEGORIES.has(c.id));
         const visible = (id: string) => isPublicStoreCategory(id) || liveCategories.some(c => c.id === id);
         const result = await assistantResponse(await readBody(request), env, {
-          products: async () => (await withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'))))
+          products: async () => (await storefrontCatalog(env))
             .filter((p: any) => p && p.isActive !== false && p.isActive !== 'FALSE' && visible(String(p.category || ''))),
           categories: async () => liveCategories.map(c => ({ id: c.id, name: c.name })),
         });

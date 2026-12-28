@@ -37,6 +37,8 @@
     "vars": {
       "ADMIN_USERNAME": "admin",
       "STORE_DEMO_CATALOG": "true",
+      // Aperçus uniquement : montre aussi les produits publiés du site, lus en ligne et jamais enregistrés. Commandes fermées.
+      "PREVIEW_CATALOG_ORIGIN": "https://globabox.com",
       "STORE_ACCEPTING_ORDERS": "false"
     },
     "ai": {
