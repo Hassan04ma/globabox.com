@@ -30,4 +30,4 @@ Chaque classement copie d'abord l'état précédent dans `product_gender_backup`
 `npx tsx tests/gender.test.ts` et `bash scripts/test-local-gender.sh`.
 
 ## Prévisualisations
-Les aperçus de branche du Worker `globabox-com` affichent, en plus des exemples, les produits publiés du site (`PREVIEW_CATALOG_ORIGIN`, lecture seule, commandes fermées). Leur administration utilise la base de staging.
+L’aperçu de branche du Worker `globabox-staging` affiche, en plus des exemples, les produits publiés du site (`PREVIEW_CATALOG_ORIGIN`, lecture seule, commandes fermées). Celui de `globabox-com` ne montre que les exemples : Cloudflare interdit à un Worker de relire son propre domaine. L’administration des deux utilise la base de staging.
