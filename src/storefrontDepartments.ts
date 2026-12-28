@@ -1,4 +1,6 @@
 import type { Category, Product } from './types';
+import { resolveGender } from './gender';
+import { registerSubcategories, type CustomSubcategory } from './storefrontSubcategories';
 
 const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`;
 /** Professional studio photos (Pexels licence: free commercial use, no attribution required). */
@@ -18,6 +20,7 @@ export const STORE_DEPARTMENTS: Category[] = [
   { id:'echarpes', name:{fr:'Foulards',ar:'الأوشحة والفولارات',en:'Scarves'}, image:pex(17740560) },
   { id:'lunettes', name:{fr:'Lunettes',ar:'النظارات',en:'Eyewear'}, image:pex(36312853) },
   { id:'montres', name:{fr:'Montres',ar:'الساعات',en:'Watches'}, image:pex(16189380) },
+  { id:'bracelets', name:{fr:'Bracelets',ar:'الأساور',en:'Bracelets'}, image:pex(29502931) },
   { id:'portefeuilles', name:{fr:'Portefeuilles',ar:'المحافظ',en:'Wallets'}, image:pex(23371092) },
   { id:'bijoux', name:{fr:'Bijoux',ar:'المجوهرات',en:'Jewelry'}, image:pex(29502931) },
   { id:'parfums', name:{fr:'Parfums',ar:'العطور',en:'Fragrances'}, image:pex(11059440) },
@@ -52,6 +55,7 @@ export const CATEGORY_GROUPS: Record<string,string[]> = {
   echarpes: ['echarpes'],
   lunettes: ['lunettes'],
   montres: ['montres'],
+  bracelets: ['bracelets'],
   portefeuilles: ['portefeuilles'],
   bijoux: ['bijoux'],
   parfums: ['parfums'],
@@ -68,17 +72,43 @@ const productSub = (p: Product) => (p as Product & {subcategory?:string}).subcat
  * existed were filed under "accessoires-mode" with a subcategory. They keep their
  * stored category and are additionally surfaced in the matching new department.
  */
+const BRACELET_TERMS = ['bracelet','سوار','اساور','أساور'];
 const LEGACY_ACCESSORY_LINKS: Record<string,(p:Product)=>boolean> = {
   lunettes: p => productSub(p) === 'lunettes',
   montres: p => productSub(p) === 'bijoux' && WATCH_TERMS.some(t => productText(p).includes(normal(t))),
   bijoux: p => productSub(p) === 'bijoux' && !WATCH_TERMS.some(t => productText(p).includes(normal(t)))
 };
 
+/** Rayons rangés sous Mode Femme / Mode Homme avant la séparation par genre : rubrique d'aujourd'hui. */
+const LEGACY_GENDER_SUBS: Record<string,string> = {
+  'sacs-femme':'sacs','sacs-homme':'sacs','chaussures-femme':'chaussures','chaussures-homme':'chaussures',
+  'sandales-femme':'sandales','sandales-homme':'sandales','foulards-femme':'echarpes','echarpes-homme':'echarpes',
+  'accessoires-femme':'accessoires-mode','accessoires-homme':'accessoires-mode'
+};
+
+export type ManagedCategory = Category & { isActive?: boolean; /** Catégorie créée dans l'administration et montrée aux clients. */ storefront?: boolean; subcategories?: CustomSubcategory[] };
+/**
+ * Catégories créées par le marchand. Le Worker et la boutique les enregistrent ici dès qu'elles sont lues,
+ * pour que les menus, les filtres et les contrôles de publication les traitent comme les rayons d'origine.
+ */
+let custom: ManagedCategory[] = [];
+export function registerCategories(all: ManagedCategory[]) {
+  custom = all.filter(c => c.storefront === true && c.isActive !== false && !HIDDEN_LEGACY_CATEGORIES.has(c.id) && !CATEGORY_GROUPS[c.id]);
+  registerSubcategories(new Map(all.filter(c => c.subcategories?.length).map(c => [c.id, c.subcategories!])));
+}
+export const customDepartments = () => custom;
+/** Tous les rayons publics : ceux du code, puis ceux du marchand. */
+export const publicDepartments = (): Category[] => [...STORE_DEPARTMENTS, ...custom];
+
 export const isPublicStoreCategory = (id: string) =>
-  Object.values(CATEGORY_GROUPS).some(ids => ids.includes(id)) && !HIDDEN_LEGACY_CATEGORIES.has(id);
+  (Object.values(CATEGORY_GROUPS).some(ids => ids.includes(id)) || custom.some(c => c.id === id)) && !HIDDEN_LEGACY_CATEGORIES.has(id);
 
 export const matchesStoreDepartment = (product: Product, departmentId: string) => {
+  // Mode Femme / Mode Homme réunissent tous les produits de ce genre, quel que soit leur rayon.
+  if (departmentId === 'women' || departmentId === 'men') return resolveGender(product) === departmentId;
   if ((CATEGORY_GROUPS[departmentId] || [departmentId]).includes(product.category)) return true;
+  if ((product.category === 'women' || product.category === 'men') && LEGACY_GENDER_SUBS[productSub(product)] === departmentId) return true;
+  if (departmentId === 'bracelets' && product.category === 'bijoux') return BRACELET_TERMS.some(t => productText(product).includes(normal(t)));
   const legacy = LEGACY_ACCESSORY_LINKS[departmentId];
   return !!legacy && product.category === 'accessoires-mode' && legacy(product);
 };
@@ -94,7 +124,7 @@ const LEGACY_DEFAULT_NAMES: Record<string, string[]> = {
   portefeuilles: ['Portefeuilles & Ceintures', 'المحافظ والأحزمة', 'Wallets & Belts']
 };
 export function departmentLabel(id: string, liveName: Partial<Record<'fr'|'ar'|'en', string>> | undefined, language: 'fr'|'ar'|'en'): string {
-  const fallback = STORE_DEPARTMENTS.find(d => d.id === id)?.name;
+  const fallback = publicDepartments().find(d => d.id === id)?.name;
   const live = liveName?.[language]?.trim();
   if (live && !(LEGACY_DEFAULT_NAMES[id] || []).includes(live)) return live;
   return fallback?.[language] || fallback?.fr || live || id;

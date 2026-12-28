@@ -1,5 +1,11 @@
-import { STORE_DEPARTMENTS } from '../storefrontDepartments';
-import { getStoreSubcategories } from '../storefrontSubcategories';
+import { departmentLabel, type ManagedCategory } from '../storefrontDepartments';
+import { findSubcategory } from '../storefrontSubcategories';
+import { resolveGender } from '../gender';
+import { crumbsOf, type Target } from '../navigation';
+import { recommendProducts } from '../recommendations';
+import Breadcrumbs from './Breadcrumbs';
+import ProductCard from './ProductCard';
+import ProductCarousel from './ProductCarousel';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { X, ShoppingBag, ShoppingCart, Banknote, Heart, MessageSquare, Star, Compass, ChevronLeft, ChevronRight, Truck, ShieldCheck, Flame, Clock, Plus, Minus, Share2, Check } from 'lucide-react';
 import { Product, Language } from '../types';
@@ -36,7 +42,12 @@ interface ProductDetailModalProps {
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   allProducts?: Product[];
-  onSelectProduct?: (product: Product) => void;
+  onSelectProduct?: (product: Product, start?: { colorId?: string }) => void;
+  /** Favoris et fil d'Ariane, partagés avec la boutique. */
+  favorites?: string[];
+  onToggleRelatedFavorite?: (id: string) => void;
+  categories?: ManagedCategory[];
+  onNavigate?: (target: Target) => void;
 }
 
 export default function ProductDetailModal({
@@ -52,6 +63,10 @@ export default function ProductDetailModal({
   onToggleFavorite,
   allProducts = [],
   onSelectProduct,
+  favorites = [],
+  onToggleRelatedFavorite,
+  categories = [],
+  onNavigate,
   initialVariantId,
   initialColorId,
   onVariantChange,
@@ -62,6 +77,7 @@ export default function ProductDetailModal({
   // Produit à variantes : la fiche entière (photos, vidéos, prix, stock, SKU) est vue à travers le choix du client.
   const pv = variantsOf(baseProduct);
   const [selection, setSelection] = useState<Record<string, string | undefined>>(() => pv ? initialSelection(pv, { variantId: initialVariantId, colorId: initialColorId }) : {});
+  const related = useMemo(() => preview ? [] : recommendProducts(baseProduct, allProducts), [baseProduct, allProducts, preview]);
   const [missing, setMissing] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [shared, setShared] = useState(false);
@@ -291,7 +307,7 @@ Merci de confirmer la disponibilité et la livraison.`;
 
   const productName = product.name[language] || product.name.fr;
   const L = (fr: string, ar: string, en: string) => (language === 'ar' ? ar : language === 'en' ? en : fr);
-  const categoryLabel = STORE_DEPARTMENTS.find(d => d.id === product.category)?.name[language] || product.category.replace(/[_-]+/g, ' ');
+  const categoryLabel = departmentLabel(product.category, categories.find(c => c.id === product.category)?.name, language) || product.category.replace(/[_-]+/g, ' ');
   const descriptionText = product.description?.[language] || product.description?.fr || '';
   const longDescription = descriptionText.length > 320;
   const features = product.features?.[language] || [];
@@ -450,9 +466,9 @@ Merci de confirmer la disponibilité et la livraison.`;
           {/* ===== Product information ===== */}
           <div className="min-w-0 px-5 pb-10 pt-6 sm:px-8 lg:px-0 lg:pt-0">
             <div className="lg:sticky lg:top-[88px] lg:max-w-[460px]">
-              <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-[#7f6334]">
-                {categoryLabel}{product.subcategory ? ` · ${getStoreSubcategories(product.category).find(x => x.id === product.subcategory)?.name[language] || product.subcategory.replace(/[_-]+/g, ' ')}` : ''}
-              </p>
+              {onNavigate && !preview
+                ? <Breadcrumbs language={language} current={productName} onNavigate={onNavigate} items={crumbsOf({ gender: resolveGender(baseProduct), category: product.category, subcategory: findSubcategory(product.category, product.subcategory)?.name.fr !== findSubcategory(product.category, product.category)?.name.fr ? product.subcategory : undefined }, language, categories)} />
+                : <p className="text-[10px] font-semibold uppercase tracking-[.28em] text-[#7f6334]">{categoryLabel}</p>}
               <div className="mt-3 flex items-start justify-between gap-3">
                 <h1 className="text-[19px] font-medium uppercase leading-snug tracking-[.06em] text-[#59483B] sm:text-[22px]">
                   {productName}
@@ -655,44 +671,17 @@ Merci de confirmer la disponibilité et la livraison.`;
             </div>
           </div>
         </div>
-        {(() => {
-          const candidates = (preview ? [] : allProducts).filter(candidate => {
-            if (candidate.id === product.id || candidate.isActive === false || candidate.inStock === false || candidate.stockStatus === 'out_of_stock') return false;
-            const sameCategory = candidate.category === product.category;
-            const sameSubcategory = !!product.subcategory && candidate.subcategory === product.subcategory;
-            const productTags = new Set((product.tags || []).map(tag => tag.toLowerCase()));
-            const sharedTag = (candidate.tags || []).some(tag => productTags.has(tag.toLowerCase()));
-            return sameCategory || sameSubcategory || sharedTag;
-          }).sort((a, b) => {
-            const score = (candidate: Product) => (candidate.subcategory && candidate.subcategory === product.subcategory ? 5 : 0) + (candidate.category === product.category ? 3 : 0) + (candidate.tags || []).filter(tag => (product.tags || []).some(current => current.toLowerCase() === tag.toLowerCase())).length;
-            return score(b) - score(a);
-          }).slice(0, 6);
-          if (!candidates.length) return null;
-          return (
-            <section className="w-full px-4 pb-10 pt-6 sm:px-6 lg:px-8 lg:pb-14" aria-label={language === 'ar' ? 'منتجات مشابهة' : language === 'en' ? 'You may also like' : 'Produits similaires'}>
-              <div className="mb-5 flex items-end justify-between gap-3 border-t border-[#ebe2d5] pt-7">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#7f6334]">{language === 'ar' ? 'اختيارات مناسبة لك' : language === 'en' ? 'Picked for you' : 'Sélection pour vous'}</p>
-                  <h3 className="mt-1 text-[18px] font-medium uppercase tracking-[.08em] text-[#59483B] sm:text-[20px]">{language === 'ar' ? 'منتجات قد تعجبك' : language === 'en' ? 'You may also like' : 'Vous aimerez aussi'}</h3>
-                </div>
-                <span className="text-xs font-semibold text-[#7d6c5e]">{candidates.length}</span>
-              </div>
-              <div className="no-scrollbar flex w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4 sm:gap-4">
-                {candidates.map(relatedProduct => (
-                  <button key={relatedProduct.id} type="button" onClick={() => onSelectProduct?.(relatedProduct)} className="group w-[47%] min-w-[47%] snap-start overflow-hidden border border-[#efe8de] bg-white text-start transition hover:-translate-y-0.5 hover:border-[#B89455]/50 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B89455] sm:w-[31%] sm:min-w-[31%] lg:w-[16%] lg:min-w-[16%]">
-                    <div className="aspect-square overflow-hidden bg-[#FBF8F3]">
-                      <ProductImage src={relatedProduct.image} fallbackSrc={relatedProduct.fallbackImage} alt={relatedProduct.name[language] || relatedProduct.name.fr} loading="lazy" language={language} className="h-full w-full object-contain bg-white transition duration-300 group-hover:scale-[1.03]" containerClassName="h-full w-full" />
-                    </div>
-                    <div className="p-2.5 sm:p-3">
-                      <p className="line-clamp-2 min-h-[2.5rem] text-[11px] font-bold leading-snug text-[#59483B]">{relatedProduct.name[language] || relatedProduct.name.fr}</p>
-                      <Price price={relatedProduct.price} original={relatedProduct.originalPrice} language={language} size="sm" className="mt-2" />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          );
-        })()}
+        {!preview && related.length > 0 && (
+          <section className="mx-auto w-full max-w-[1680px] px-4 pb-10 pt-6 sm:px-8 lg:px-12 lg:pb-14" aria-labelledby="gb-related-title" data-related>
+            <div className="mb-3 border-t border-[#ebe2d5] pt-8 text-center">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#7f6334]">{L('Sélection pour vous', 'اختيارات مناسبة لك', 'Picked for you')}</p>
+              <h2 id="gb-related-title" className="mt-1.5 text-[19px] font-medium uppercase tracking-[.08em] text-[#59483B] sm:text-[23px]">{L('Vous aimerez aussi', 'منتجات قد تعجبك', 'You may also like')}</h2>
+            </div>
+            <ProductCarousel language={language} label={L('Vous aimerez aussi', 'منتجات قد تعجبك', 'You may also like')} items={related.map(item => ({ key: item.id, node:
+              <ProductCard product={item} language={language} onViewDetails={(p, start) => onSelectProduct?.(p, start)} onAddToCart={p => onAddToCart(p, 1) !== false} onInstantOrder={p => onInstantCheckout(p, 1)}
+                isFavorite={favorites.includes(item.id)} onToggleFavorite={onToggleRelatedFavorite && (p => onToggleRelatedFavorite(p.id))} /> }))} />
+          </section>
+        )}
       </div>
       {showBar && buyable && (
         <div className="gb-buybar fixed inset-x-0 bottom-0 z-40 flex items-center gap-2.5 border-t border-[#ebe2d5] bg-white px-3 pt-3 shadow-[0_-8px_24px_rgba(89,72,59,.10)] lg:hidden">

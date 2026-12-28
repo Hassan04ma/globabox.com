@@ -9,7 +9,7 @@ GLOBABOX is a Moroccan online fashion, beauty and accessories store.
 - Palette: White `#FFFFFF` · Ivory `#F7F3ED` · Champagne gold `#B89455` (accents, icons; `#8F6F3C` when white text sits on gold) · Dark warm brown `#59483B` (text only — never large dark fills)
 - No black, navy or dark-blue backgrounds. Official brand-icon colors (WhatsApp, Facebook, Instagram, TikTok, YouTube, Google Maps, Gmail) are the only exception — see `src/components/BrandIcons.tsx`.
 - Functional colours (tokens in `src/index.css`, one function each; text meets WCAG AA 4.5:1, icons 3:1):
-  - Order now / confirm: green `#247A50`, white text (`.gb-btn-order`) · Current price: `#176B45` · Previous price: `#C62828` struck through on `#FFF3C4`, discount badge red on `#FDECEC` — always through `src/components/Price.tsx`, and only when a real promotion is configured.
+  - Order now / confirm: green `#247A50`, white text (`.gb-btn-order`) · Current price: `#087653` · Previous price: `#C62828` on `#FFF0B3`, crossed by a diagonal red bar (`.gb-price-old::after`), discount badge red on `#FDECEC` — always through `src/components/Price.tsx`, and only when a real promotion is configured.
   - Add to cart: cream `#FFF9EC`, border `#B89455`, text `#7A5A22` (`.gb-btn-cart`) · Other main buttons: warm gold `#866632` (`.gb-btn-main`).
   - Cart icon: gold `#AD8743` (`#B89455` darkened slightly to reach 3:1 on white) · cart counter green · wishlist `#D9536F`.
   - Icons on pastel discs (`.gb-chip-*`): delivery blue `#2878C8`, cash on delivery and security green, customer service violet `#8060B5`, returns turquoise `#1F8A8A`. WhatsApp keeps `#25D366`.

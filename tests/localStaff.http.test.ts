@@ -74,7 +74,7 @@ assert.equal((await LD.send('/api/admin/staff', 'POST', { username: 'new.sup', r
 assert.equal((await O.send('/api/admin/staff', 'POST', { username: 'csrf.test', role: 'support_agent' }, false)).status, 401, 'write without Origin refused');
 
 // ---- Purchase prices ----
-const product = { id: 'staff-test-bag', name: { fr: 'Sac équipe', ar: 'صاك', en: 'Team bag' }, price: 300, category: 'sacs', description: { fr: 'x', ar: 'x', en: 'x' },
+const product = { id: 'staff-test-bag', name: { fr: 'Sac équipe', ar: 'صاك', en: 'Team bag' }, price: 300, category: 'sacs', gender: 'women', description: { fr: 'x', ar: 'x', en: 'x' },
   features: { fr: [], ar: [], en: [] }, image: 'https://images.example/b.jpg', images: [], additionalImages: [], rating: 0, reviewsCount: 0, inStock: true, stockStatus: 'in_stock', supplier: 'Fournisseur secret', purchasePrice: 120 };
 assert.equal((await O.send('/api/products', 'POST', product)).status, 200);
 assert.equal((await O.send('/api/products/staff-test-bag', 'PUT', { ...product, isActive: true, visibilityChanged: true })).status, 200);

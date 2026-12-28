@@ -19,7 +19,7 @@ const adminJson = (path: string, method: string, body?: unknown) =>
 
 
 // Product + real order
-const product = { id: 'review-test-bag', name: { fr: 'Sac test avis', ar: 'صاك', en: 'Review bag' }, price: 250, category: 'sacs',
+const product = { id: 'review-test-bag', name: { fr: 'Sac test avis', ar: 'صاك', en: 'Review bag' }, price: 250, category: 'sacs', gender: 'women',
   description: { fr: 'Sac', ar: 'صاك', en: 'Bag' }, features: { fr: [], ar: [], en: [] }, image: 'https://images.example/bag.jpg',
   images: ['https://images.example/bag.jpg'], additionalImages: [], rating: 0, reviewsCount: 0, inStock: true, stockStatus: 'in_stock' };
 assert.equal((await adminJson('/api/products', 'POST', product)).status, 200, 'product created (draft)');

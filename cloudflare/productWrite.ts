@@ -4,6 +4,8 @@
  * la publication est une mise à jour explicite (visibilityChanged + isActive).
  */
 import { sanitizeProductVideos, uploadedVideoKey } from '../src/productVideos';
+import { GENDER_ATTR, parseGender, resolveGender, syncGenderSpec } from '../src/gender';
+import { placeFor } from './gender';
 import { audit, type Principal } from './staff';
 import { adminVariantPayload, COMPUTED_FIELDS, planVariantSave } from './variants';
 
@@ -91,15 +93,27 @@ export async function writeProduct({ env, request, principal, method, id, payloa
   // Variants: validated here, then written in the same atomic batch as the product.
   // Older clients that do not send variantConfig leave the stored variants untouched.
   if (storedBefore?.variantMode) row.variantMode = storedBefore.variantMode;
-  const input = variantInput && typeof variantInput === 'object' ? variantInput
+  const input: any = variantInput && typeof variantInput === 'object' ? variantInput
     : active && previous?.active !== 1 && row.variantMode === 'variants' ? await adminVariantPayload(env.DB, id, true).then(d => ({ config: d.config, variants: d.variants.map((v: any) => ({ ...v, stockBefore: v.stock })) })) : null;
+  // Genre : la valeur envoyée, sinon la caractéristique « Genre », sinon la valeur déjà enregistrée, sinon une information explicite de la fiche.
+  const specs = Array.isArray(input?.config?.specs) ? input.config.specs : undefined;
+  const gender = parseGender(p.gender) || (specs?.some((s: any) => s?.attr === GENDER_ATTR) ? resolveGender({ specs }) : parseGender(storedBefore?.gender) || resolveGender({ ...row, gender: undefined }));
+  delete row.gender;
+  if (gender) {
+    row.gender = gender;
+    const place = placeFor(row, gender); row.category = place.category;
+    if (place.subcategory) row.subcategory = place.subcategory; else delete row.subcategory;
+    if (specs) input.config = { ...input.config, specs: syncGenderSpec(specs, gender) };
+  }
   const plan = input ? await planVariantSave(env.DB, row, active, input, principal, host) : null;
   if (plan && !plan.ok) return json((plan as any).body, (plan as any).status);
   if (plan?.ok) Object.assign(row, plan.patch);
   else if (row.variantMode === 'variants' && storedBefore) for (const k of ['image','images','additionalImages','colors','sizes']) row[k] = storedBefore[k];
   if (active && row.price <= 0 && row.variantMode !== 'variants') return json({error:'publish_blocked',problems:[{code:'missing_price'}]},422);
+  // Une nouvelle mise en ligne exige un genre ; un produit déjà publié reste en ligne et apparaît dans « Genre à vérifier ».
+  if (active && previous?.active !== 1 && !gender) return json({error:'publish_blocked',problems:[{code:'missing_gender'}]},422);
   const saveProduct = env.DB.prepare('INSERT INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET category=excluded.category,name_fr=excluded.name_fr,price_mad=excluded.price_mad,image_url=excluded.image_url,active=excluded.active,data_json=excluded.data_json,updated_at=CURRENT_TIMESTAMP')
-    .bind(id,p.sourceUrl || null,p.supplier || null,p.category || '',p.name.fr,row.price > 0 ? row.price : 0.01,row.image || '',row.isActive ? 1 : 0,JSON.stringify(row));
+    .bind(id,p.sourceUrl || null,p.supplier || null,row.category || '',p.name.fr,row.price > 0 ? row.price : 0.01,row.image || '',row.isActive ? 1 : 0,JSON.stringify(row));
   if (plan?.ok) {
     try { await env.DB.batch([saveProduct, ...plan.statements]); }
     catch (e) { if (/UNIQUE constraint failed/i.test(String((e as any)?.message))) return json({error:'duplicate_sku'},409); throw e; }

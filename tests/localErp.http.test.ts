@@ -28,7 +28,7 @@ const WH = await staff('stock.one', 'warehouse_manager');
 const SUP = await staff('support.one', 'support_agent');
 const MKT = await staff('mkt.one', 'marketing_manager');
 
-const product = (id: string, price: number, purchasePrice: number, extra: any = {}) => ({ id, name: { fr: id, ar: id, en: id }, price, category: 'sacs', description: { fr: 'x', ar: 'x', en: 'x' },
+const product = (id: string, price: number, purchasePrice: number, extra: any = {}) => ({ id, name: { fr: id, ar: id, en: id }, price, category: 'sacs', gender: 'women', description: { fr: 'x', ar: 'x', en: 'x' },
   features: { fr: [], ar: [], en: [] }, image: 'https://images.example/b.jpg', images: [], additionalImages: [], rating: 0, reviewsCount: 0, inStock: true, stockStatus: 'in_stock', purchasePrice, ...extra });
 for (const p of [product('erp-bag', 300, 120), product('erp-shoe', 400, 150)]) {
   assert.equal((await O.send('/api/products', 'POST', p)).status, 200);

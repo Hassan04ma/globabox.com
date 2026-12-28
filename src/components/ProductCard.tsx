@@ -58,7 +58,7 @@ export default function ProductCard({ product, language, onViewDetails, onAddToC
 
   return (
     <article id={`product-card-${product.id}${product.cardColor ? '-' + product.cardColor : ''}`} dir={isRtl ? 'rtl' : 'ltr'}
-      className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white transition duration-300 hover:border-[#B89455] hover:shadow-[0_10px_28px_rgba(89,72,59,.10)]">
+      className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#efe8de] bg-white transition duration-300 hover:border-[#B89455] hover:shadow-[0_10px_28px_rgba(89,72,59,.10)]">
       <button type="button" onClick={open}
         aria-label={`${t('btnViewingProduct')}: ${name}${colorName ? ` — ${colorName}` : ''}`}
         className="relative block w-full overflow-hidden bg-[#F7F3ED] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#B89455]">
@@ -81,15 +81,15 @@ export default function ProductCard({ product, language, onViewDetails, onAddToC
         </button>
       )}
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:p-4">
+      <div className="flex flex-1 flex-col gap-2.5 p-2.5 sm:p-4">
         {values.length > 1 && pv && (
-          <div role="group" aria-label={{ fr: 'Couleurs', ar: 'الألوان', en: 'Colours' }[language]} className="-mx-1.5 -mb-1.5 -mt-1 flex items-center">
+          <div role="group" aria-label={{ fr: 'Couleurs', ar: 'الألوان', en: 'Colours' }[language]} className="-mx-1 -mb-1.5 -mt-1 flex flex-wrap items-center [--gb-swatch:22px] md:[--gb-swatch:26px]">
             {shown.map(v => {
               const label = v.label[language] || v.label.fr, out = valueState(pv, {}, axis!.attr, v.id) !== 'ok';
               return <button key={v.id} type="button" onClick={() => setColor(v.id)} onPointerEnter={() => preload(v.id)} aria-pressed={v.id === view.colorId} title={label}
                 aria-label={out ? `${label} (${soldOut})` : label}
-                className="flex h-9 w-[33px] items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455]">
-                <Swatch value={v} size={19} selected={v.id === view.colorId} out={out}/>
+                className="flex h-9 w-[31px] items-center justify-center rounded-full transition-transform hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B89455] motion-reduce:transition-none md:h-10 md:w-[37px]">
+                <Swatch value={v} size="var(--gb-swatch)" selected={v.id === view.colorId} out={out}/>
               </button>;
             })}
             {more > 0 && <button type="button" onClick={open} className="min-h-9 px-1 text-[11px] font-semibold text-[#7f6334] hover:underline" aria-label={{ fr: `${more} autres couleurs`, ar: `${more} ألوان أخرى`, en: `${more} more colours` }[language]}>+{more}</button>}

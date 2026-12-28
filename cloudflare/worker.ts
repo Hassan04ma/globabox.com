@@ -1,7 +1,7 @@
 import { PRODUCTS } from '../src/data';
 import { adminDeleteReview, adminListReviews, adminUpdateReview, featuredReviews, listProductReviews, reviewableItems, submitReview, uploadReviewPhoto, MAX_PHOTO_BYTES } from './reviews';
 import { MAX_VIDEO_BYTES, sniffVideo, VIDEO_MIME_TYPES } from '../src/productVideos';
-import { STORE_DEPARTMENTS, isPublicStoreCategory, HIDDEN_LEGACY_CATEGORIES } from '../src/storefrontDepartments';
+import { STORE_DEPARTMENTS, isPublicStoreCategory, publicDepartments, HIDDEN_LEGACY_CATEGORIES } from '../src/storefrontDepartments';
 import { DEFAULT_STOREFRONT_SETTINGS, validateStorefrontSettings } from '../src/storefrontSettings';
 import { DEFAULT_TRACKING_CONFIG, validateTrackingConfig } from '../src/trackingConfig';
 import { requirePermission, handleAuthRoutes, handleStaffRoutes, audit, type Principal } from './staff';
@@ -12,6 +12,10 @@ import { adminVariantPayload, withPublicVariants, withVariantSummary } from './v
 import { handleLibrary } from './library';
 import { ensureMediaTable, MAX_IMAGE_BYTES, publicProductView, storeMedia, withoutCosts, writeProduct } from './productWrite';
 import { categoryList, parseCategoryPayload } from './categories';
+import { assignGender, withGender } from './gender';
+import { parseGender, resolveGender, type Gender } from '../src/gender';
+import { storefrontPage } from './storefrontPage';
+import { buildMenu, parsePath } from '../src/navigation';
 import { merchantFeed } from './merchantFeed';
 import { handleMcpRoutes } from './mcp';
 import type { McpEnv } from './mcp/common';
@@ -23,7 +27,7 @@ import { assistantResponse, assistantStatus } from './assistant';
 import { transcribeRequest, MAX_AUDIO_BYTES } from './assistant/stt';
 import { synthesize } from './assistant/tts';
 
-interface Env { ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string; MEDIA_BUCKET?: R2Bucket }
+interface Env { PREVIEW_CATALOG_ORIGIN?: string; ADMIN_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; CHECKOUT_RATE_LIMITER?: {limit: (options:{key:string}) => Promise<{success:boolean}>}; DB: D1Database; ASSETS: Fetcher; ADMIN_USERNAME?: string; ADMIN_PASSWORD?: string; ADMIN_SESSION_SECRET?: string; ADMIN_API_KEY?: string; STORE_ACCEPTING_ORDERS?: string; STORE_DEMO_CATALOG?: string; AMEEX_API_ID?: string; AMEEX_API_KEY_TEST?: string; AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> }; ASSISTANT_AI_ENABLED?: string; ASSISTANT_AI_MODEL?: string; ASSISTANT_AI_DAILY_LIMIT?: string; ASSISTANT_STT_ENABLED?: string; ASSISTANT_STT_MODEL?: string; ASSISTANT_STT_DAILY_LIMIT?: string; AZURE_SPEECH_KEY?: string; AZURE_SPEECH_REGION?: string; ASSISTANT_TTS_ENABLED?: string; ASSISTANT_TTS_DAILY_CHARS?: string; ASSISTANT_TTS_VOICE_AR?: string; ASSISTANT_TTS_VOICE_FR?: string; ASSISTANT_TTS_VOICE_EN?: string; MEDIA_BUCKET?: R2Bucket }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const MAX_JSON_BYTES = 64 * 1024;
 /** A product with hundreds of variants and one gallery per colour is larger than any other JSON request. */
@@ -89,6 +93,21 @@ async function listProducts(db: D1Database, includeDrafts: boolean, allowDemoCat
   return [...databaseProducts.filter(p => includeDrafts || publicProduct(p)),
     ...PRODUCTS.filter(p => (includeDrafts || publicProduct(p)) && !storedIds.has(p.id))];
 }
+/** Dernière erreur de lecture du catalogue d'aperçu, exposée en en-tête sur les aperçus seulement. */
+let previewIssue = '';
+/** Catalogue montré aux visiteurs, avec variantes et genre. */
+async function storefrontCatalog(env: Env): Promise<any[]> {
+  const own = await withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')));
+  const origin = env.PREVIEW_CATALOG_ORIGIN;
+  // Défini seulement pour les aperçus (wrangler.jsonc → previews) et ignoré dès que les commandes sont ouvertes.
+  if (!origin || env.STORE_ACCEPTING_ORDERS === 'true') return own;
+  try {
+    const r = await fetch(origin + '/api/products', { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const live = JSON.parse((await r.text()).replaceAll('"/api/product-media/', `"${origin}/api/product-media/`)) as any[], ids = new Set(live.map(p => p.id));
+    return [...await withGender(env.DB, live), ...own.filter(p => !ids.has(p.id))];
+  } catch (e) { console.error('[GLOBABOX] preview catalogue failed', e); previewIssue = String(e instanceof Error ? e.message : e).slice(0, 120).replace(/[^ -~]/g, ' '); return own; }
+}
 /**
  * Same checkout attempt → same order id, so a retry after a lost response can never create a second order:
  * the primary key refuses it, atomically with the stock reservation. The HMAC keeps ids and references unguessable.
@@ -134,9 +153,15 @@ async function sitemapResponse(env: Env, origin: string): Promise<Response> {
   const esc = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const today = new Date().toISOString().slice(0,10);
   const urls: Array<{loc:string;lastmod?:string;priority:string;image?:string}> = [{loc: site + '/', lastmod: today, priority: '1.0'}];
-  for (const d of STORE_DEPARTMENTS) urls.push({loc: `${site}/?category=${encodeURIComponent(d.id)}`, lastmod: today, priority: '0.8'});
+  // Rayons enregistrés dans l'administration ; en cas d'erreur, ceux du code suffisent.
+  const categories = env.DB ? await categoryList(env.DB).catch(() => []) : [];
+  // Mode Femme / Mode Homme sont désormais annoncés par leurs adresses propres (/fr/femme, /fr/homme).
+  for (const d of publicDepartments()) if (d.id !== 'women' && d.id !== 'men') urls.push({loc: `${site}/?category=${encodeURIComponent(d.id)}`, lastmod: today, priority: '0.8'});
   try {
     if (env.DB) {
+      const live = await withGender(env.DB, (await withPublicVariants(env.DB, await listProducts(env.DB, false))).filter(p => !p.isDemo));
+      for (const lang of ['fr', 'ar', 'en'] as const)
+        for (const g of buildMenu(live, categories, lang).genders) if (g.count) for (const x of [g, ...g.children]) urls.push({loc: site + x.href, lastmod: today, priority: lang === 'fr' ? '0.8' : '0.6'});
       const rows = await env.DB.prepare('SELECT data_json, updated_at FROM products WHERE active = 1').all<{data_json:string;updated_at:string}>();
       for (const r of rows.results) {
         let p: any; try { p = JSON.parse(r.data_json); } catch { continue; }
@@ -190,6 +215,12 @@ export default {
     if (path === '/sitemap.xml' && (method === 'GET' || method === 'HEAD')) return sitemapResponse(env, url.origin);
     // Connecteur ChatGPT (OAuth + MCP) : ses propres contrôles d'accès, de taille et de débit.
     const mcp = await handleMcpRoutes(request, env as McpEnv, url); if (mcp) return mcp;
+    // Adresses propres /fr/homme/portefeuilles : même application, avec les métadonnées de la page.
+    if ((method === 'GET' || method === 'HEAD') && /^\/(fr|ar|en)(\/|$)/i.test(path)) {
+      const catalog = async () => env.DB ? storefrontCatalog(env) : [];
+      const page = await storefrontPage(request, env, url, catalog);
+      if (page) return page;
+    }
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     const reviewSubmission = method === 'POST' && ((path.startsWith('/api/products/') && path.endsWith('/reviews') && path.split('/').length === 5)
       || path === '/api/reviews' || /^\/api\/reviews\/rev_[a-f0-9-]{36}\/photo$/.test(path));
@@ -589,14 +620,14 @@ export default {
       }
       if (path === '/api/products' && method === 'GET') {
         // Always revalidated (price, stock), but an unchanged catalogue answers 304 without a body.
-        const body = JSON.stringify((await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true'))).map(publicProductView));
+        const body = JSON.stringify((await storefrontCatalog(env)).map(publicProductView));
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
         const etag = 'W/"' + Array.from(digest.slice(0, 12), b => b.toString(16).padStart(2, '0')).join('') + '"';
-        const headers = { ETag: etag, 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = { ETag: etag, 'Cache-Control': 'private, no-cache', 'Content-Type': 'application/json', ...(env.PREVIEW_CATALOG_ORIGIN ? { 'X-Preview-Catalogue': previewIssue || 'ok' } : {}) };
         return request.headers.get('if-none-match') === etag ? new Response(null, { status: 304, headers }) : new Response(body, { headers });
       }
       if (path === '/api/feeds/google-merchant.xml' && method === 'GET')
-        return merchantFeed((await withPublicVariants(env.DB, await listProducts(env.DB, false, false))).filter((p: any) => !p.isDemo && isPublicStoreCategory(p.category)), url.origin);
+        return await categoryList(env.DB), merchantFeed((await withGender(env.DB, await withPublicVariants(env.DB, await listProducts(env.DB, false, false)))).filter((p: any) => !p.isDemo && isPublicStoreCategory(p.category)), url.origin);
       {
         const res = await handleLibrary(request, env as any, url, () => readBody(request, MAX_PRODUCT_JSON_BYTES));
         if (res) return res;
@@ -621,17 +652,34 @@ export default {
           .filter(c => c.isActive && !HIDDEN_LEGACY_CATEGORIES.has(c.id));
         const visible = (id: string) => isPublicStoreCategory(id) || liveCategories.some(c => c.id === id);
         const result = await assistantResponse(await readBody(request), env, {
-          products: async () => (await withPublicVariants(env.DB, await listProducts(env.DB, false, env.STORE_DEMO_CATALOG === 'true')))
+          products: async () => (await storefrontCatalog(env))
             .filter((p: any) => p && p.isActive !== false && p.isActive !== 'FALSE' && visible(String(p.category || ''))),
           categories: async () => liveCategories.map(c => ({ id: c.id, name: c.name })),
         });
         return json(result.data, result.status);
       }
+      // Genre de produits existants : choix manuel ({ids, gender}) ou classement automatique des seuls cas certains ({auto:true}).
+      if (path === '/api/admin/products/gender' && method === 'POST') {
+        const g = await guard('products.edit'); if (!g.ok) return g.response;
+        const body = await readBody(request), wanted = new Map<string, Gender>(), gender = parseGender(body?.gender);
+        if (body?.auto === true) {
+          const stored = await listProducts(env.DB, true), known = new Set(stored.filter(p => parseGender(p.gender)).map(p => p.id));
+          const resolved = await withGender(env.DB, stored);
+          for (const p of resolved) { const sure = resolveGender(p); if (sure && !known.has(p.id)) wanted.set(p.id, sure); }
+          const toVerify = resolved.filter(p => !resolveGender(p)).map(p => p.id);
+          if (body.dryRun === true) return json({ wouldUpdate: Object.fromEntries(wanted), toVerify });
+          return json({ ...await assignGender(env.DB, request, g.principal, wanted), toVerify });
+        }
+        if (!gender || !Array.isArray(body?.ids) || !body.ids.length || body.ids.length > 500 || !body.ids.every((id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)))
+          return json({ error: 'Choisissez Homme ou Femme et au moins un produit.' }, 400);
+        for (const id of body.ids) wanted.set(id, gender);
+        return json(await assignGender(env.DB, request, g.principal, wanted));
+      }
       if (path === '/api/admin/products' && method === 'GET') {
         const g = await guard('products.view'); if (!g.ok) return g.response;
         // The authenticated admin catalogue must include unpublished drafts.
         // Never mix bundled demo products into the real merchant inventory.
-        const list = await withVariantSummary(env.DB, await listProducts(env.DB, true, false));
+        const list = await withGender(env.DB, await withVariantSummary(env.DB, await listProducts(env.DB, true, false)));
         // Purchase prices are hidden from staff without the product_costs.view permission.
         return json(g.principal.permissions.has('product_costs.view') ? list : list.map(withoutCosts));
       }
@@ -812,7 +860,7 @@ export default {
           const row={id,sourceUrl:source.href,supplier:'Atwache',name:{fr:p.name.fr,ar:p.name.ar||p.name.fr,en:p.name.en||p.name.fr},
             description:{fr:p.description?.fr||'',ar:p.description?.ar||'',en:p.description?.en||''},
             price:p.price,image:img.href,images:[img.href],category:String(p.category||'camping'),
-            features:{fr:[],ar:[],en:[]},inStock:true,isActive:false,rating:0,reviewsCount:0};
+            features:{fr:[],ar:[],en:[]},inStock:true,isActive:false,rating:0,reviewsCount:0,...(parseGender(p.gender)?{gender:parseGender(p.gender)}:{})};
           const result=await env.DB.prepare('INSERT OR IGNORE INTO products (id,source_url,supplier,category,name_fr,price_mad,image_url,active,data_json) VALUES (?,?,?,?,?,?,?,?,?)')
             .bind(id,source.href,'Atwache',row.category,p.name.fr,p.price,img.href,0,JSON.stringify(row)).run();
           if (result.meta.changes) created.push(id); else skipped.push(id);
